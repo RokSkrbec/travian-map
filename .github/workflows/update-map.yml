@@ -43,6 +43,7 @@ jobs:
         run: |
           mkdir -p _site
           cp travian-regions.html _site/index.html
+          cp -r history _site/history
           touch _site/.nojekyll
 
       - uses: actions/upload-pages-artifact@v3

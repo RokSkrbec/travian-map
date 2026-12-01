@@ -8,6 +8,10 @@ Interactive map of the [rog.x2.europe.travian.com](https://rog.x2.europe.travian
 
 Travian regenerates the public `map.sql` every day at midnight server time (UTC). The GitHub Actions workflow [`.github/workflows/update-map.yml`](.github/workflows/update-map.yml) downloads it, rebuilds the page and deploys it on every push to `main`. GitHub's own `schedule:` trigger never fired for this repo, so a Claude cloud routine ("Travian map nightly refresh", https://claude.ai/code/routines/trig_01VVGSmT2iiq3LzjkG5fzhqp) pushes an empty "Nightly map refresh" commit at 00:20 UTC every night. The `schedule:` entries stay as a harmless fallback. It can also be started by hand from the **Actions** tab (**Run workflow**).
 
+## Day & changes (map)
+
+The **Day & changes** panel on the Map tab shows the map at the end of any saved day (the snapshots in `history/`, deployed next to the page and loaded when picked). **Compare with** an earlier day colours every village by what changed in between: new, conquered, grew, dropped, no change, and villages that are gone drawn as ×; each kind can be hidden (Grew and No change start hidden). Hovering a village shows the change, and the Players & villages list gets a Change column. Village type and victory points aren't in the snapshots, so older days use today's. Both choices go into the link (`day`, `cmp`).
+
 ## Shareable links
 
 The page keeps its settings in the address bar: map position and zoom (`v=x,y,zoom`), display options and filters that differ from the defaults (`o`), colour mode (`by`), highlighted regions (`r`), shown tribes (`t`), player (`p`), minimum population (`pop`), alliance filter (`a`), overlay alliances hidden (`hide`) and the open side panel (`panel`, `list`). **🔗 Copy link** copies it. A link with any of these replaces the settings saved in the browser; a plain link keeps them.

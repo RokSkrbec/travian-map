@@ -122,7 +122,10 @@ def main():
     regions = json.load(open(os.path.join(HERE, 'regions.json')))
     data = {'regions': [{'id': int(k), 'n': r['n'], 'd': r['d']}
                         for k, r in sorted(regions.items(), key=lambda kv: int(kv[0]))],
-            'v': villages, 'h': hist}
+            'v': villages, 'h': hist,
+            # every saved snapshot date: the map can load any of them from history/ (deployed next to the page)
+            'days': sorted({fn[:10] for fn in (os.listdir(HIST) if os.path.isdir(HIST) else [])
+                            if re.fullmatch(r'\d{4}-\d{2}-\d{2}\.json', fn)} | {today})}
     blob = json.dumps(data, separators=(',', ':'), ensure_ascii=False).replace('</', '<\\/')
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
     html = open(os.path.join(HERE, 'template.html'), encoding='utf-8').read()

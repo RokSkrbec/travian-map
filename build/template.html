@@ -180,6 +180,11 @@
   .ftab th[data-k] { cursor:pointer; user-select:none; } .ftab th[data-k]:hover { color:var(--text); }
   .ftab th.sorted { color:var(--accent); }
   .ftab tr.fr { cursor:pointer; } .ftab tr.fr:hover td { background:#232831; }
+  .dayrow { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .dayrow select { flex:0 0 150px; }
+  #cmpLeg { display:grid; grid-template-columns:1fr 1fr; gap:2px 8px; }
+  #cmpLeg label { display:flex; align-items:center; gap:5px; }
+  #cmpLeg .n { opacity:.6; margin-left:auto; font-variant-numeric:tabular-nums; }
   .ftab td.cut { max-width:110px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .ftab tr.fr.last td { background:#2a3a52; } .ftab tr.fr.last td:first-child { box-shadow:inset 3px 0 0 var(--accent); }
   .ftab .tr { font-size:11.5px; color:var(--muted); font-variant-numeric:tabular-nums; }
@@ -204,6 +209,15 @@
 <div id="side">
   <div class="sub">rog.x2.europe.travian.com · official region outlines · villages from map.sql downloaded __DATE__ · <span id="cnt"></span></div>
   <div id="sideScroll">
+    <details class="panel" data-k="day" open>
+      <summary>Day &amp; changes <span class="badge" id="dayBadge"></span></summary>
+      <div class="body">
+        <label class="dayrow">Map at the end of <select id="daySel"></select></label>
+        <label class="dayrow">Compare with <select id="cmpSel"></select></label>
+        <div id="cmpLeg"></div>
+        <div class="note" id="dayNote"></div>
+      </div>
+    </details>
     <details class="panel" data-k="regions" open>
       <summary>Regions <span class="badge" id="regBadge"></span></summary>
       <div class="body">
@@ -386,6 +400,8 @@ const nameIdx = Object.fromEntries(names.map((n, i) => [n, i]));
 const V = DATA.v.map(a => [a[0], a[1], nameIdx[a[2]] ?? -1, ...a.slice(3)]);
 const TRIBES = {1:['Romans','#e5534b'],2:['Teutons','#4f8fe6'],3:['Gauls','#3fcf6e'],5:['Natars','#a0a0a0'],6:['Egyptians','#f0cf3a'],7:['Huns','#b56cf0'],8:['Spartans','#f58b35']};
 const vAt = new Map(); for (const v of V) vAt.set((200-v[1])*N + (v[0]-MIN), v);
+// the villages the map shows: today's, or an older snapshot picked under "Day & changes"
+let MV = V, mvAt = vAt;
 
 
 // ---------- colours ----------
@@ -632,15 +648,21 @@ function drawVillages(c0,c1,r0,r1){
     if (st==='capital' && close){ ctx.beginPath(); ctx.arc(X,Y,b*.9+1.6,0,Math.PI*2); ctx.strokeStyle='#fff'; ctx.stroke(); ctx.strokeStyle='rgba(0,0,0,.85)'; }
     if (v[9]>0 && scale>=4){ ctx.beginPath(); ctx.arc(X,Y,b*1.25+2,0,Math.PI*2); ctx.strokeStyle='#f0c36a'; ctx.lineWidth=1.5; ctx.stroke(); ctx.lineWidth=1; ctx.strokeStyle='rgba(0,0,0,.85)'; }
   }
+  if (cmp && cmpOn.has('gone')){                     // villages gone since the compared day: a cross where they were
+    const s=Math.max(2.5, b*.7); ctx.lineWidth=Math.max(1.5, s/2.2); ctx.strokeStyle=CMP.gone[1]; ctx.beginPath();
+    for (const v of cmp.gone){ const col=v[0]-MIN, row=200-v[1]; if(col<c0||col>c1||row<r0||row>r1||!vVisible(v)) continue;
+      const X=ox+(col+.5)*scale, Y=oy+(row+.5)*scale; ctx.moveTo(X-s,Y-s); ctx.lineTo(X+s,Y+s); ctx.moveTo(X+s,Y-s); ctx.lineTo(X-s,Y+s); }
+    ctx.stroke(); ctx.lineWidth=1; ctx.strokeStyle='rgba(0,0,0,.85)';
+  }
 }
 // filtered village list, recomputed only when a filter actually changes
 let visSig=null, visCache=[];
 function filterSig(){
   return [opt('stNormal'),opt('stCapital'),opt('stCity'),[...tribeOn].sort().join(','),opt('optVP'),opt('optInSel'),
     opt('optInSel')?[...checked].sort().join(','):'', document.getElementById('minPop').value, document.getElementById('who').value.trim().toLowerCase(),
-    [...allyOn].sort().join('|')].join(';');
+    [...allyOn].sort().join('|'), dayKey()].join(';');
 }
-function visible(){ const s=filterSig(); if (s!==visSig){ visSig=s; visCache=V.filter(vVisible); } return visCache; }
+function visible(){ const s=filterSig(); if (s!==visSig){ visSig=s; visCache=MV.filter(v=>vVisible(v) && cmpShown(v)); } return visCache; }
 
 // villages picked from the list get a ring on the map
 let focus=[];
@@ -655,7 +677,7 @@ function drawFocus(){
 
 function afterDraw(){
   const vis=visible();
-  document.getElementById('vcount').textContent=`Showing ${vis.length} of ${V.length} villages`;
+  document.getElementById('vcount').textContent=`Showing ${vis.length} of ${MV.length} villages`;
   const tribesOff=Object.keys(TRIBES).length-tribeOn.size, stOff=['stNormal','stCapital','stCity'].filter(id=>!opt(id)).length;
   document.getElementById('typeBadge').textContent = tribesOff||stOff ? 'filtered' : '';
   const nf=[document.getElementById('who').value.trim(), +document.getElementById('minPop').value>0, opt('optVP'), opt('optInSel')&&checked.size].filter(Boolean).length;
@@ -696,7 +718,7 @@ function playersOf(vis){
 }
 function renderResults(){
   resSig=visSig;
-  const tab=resTab(), cols=RES_COLS[tab], so=resSort[tab], vis=visible();
+  const tab=resTab(), cols=cmp&&tab==='villages' ? [...RES_COLS.villages, CHG_COL] : RES_COLS[tab], so=resSort[tab], vis=visible();
   let rows = tab==='players' ? playersOf(vis) : vis.slice();
   const q=document.getElementById('resQ').value.trim().toLowerCase();
   if (q) rows=rows.filter(r=> tab==='players' ? (r.name+' '+r.ally).toLowerCase().includes(q)
@@ -721,7 +743,7 @@ function renderResults(){
 }
 document.querySelector('#resTable thead').addEventListener('click',e=>{
   const th=e.target.closest('th'); if(!th) return; const so=resSort[resTab()];
-  if (so.k===th.dataset.k) so.dir*=-1; else { so.k=th.dataset.k; so.dir = RES_COLS[resTab()].find(c=>c.k===so.k).num ? -1 : 1; }
+  if (so.k===th.dataset.k) so.dir*=-1; else { so.k=th.dataset.k; so.dir = ([...RES_COLS[resTab()], CHG_COL].find(c=>c.k===so.k)||{}).num ? -1 : 1; }
   renderResults();
 });
 document.querySelector('#resTable tbody').addEventListener('click',e=>{
@@ -797,7 +819,7 @@ function allyColor(tag){
   if (allyOn.size){ const i=[...allyOn].indexOf(tag); return i<0 ? '#6b7280' : PAL[i%PAL.length]; }
   const r=allyRank.get(tag); return tag && r<PAL.length ? PAL[r] : '#6b7280';
 }
-function vColor(v){ return document.querySelector('input[name=colorBy]:checked').value==='ally' ? allyColor(v[6]) : (TRIBES[v[3]]||['','#fff'])[1]; }
+function vColor(v){ if (cmp) return CMP[cmpType(v)][1]; return document.querySelector('input[name=colorBy]:checked').value==='ally' ? allyColor(v[6]) : (TRIBES[v[3]]||['','#fff'])[1]; }
 function renderAllies(){
   const q=document.getElementById('allyQ').value.trim().toLowerCase(), el=document.getElementById('allyList'); el.innerHTML='';
   const byAlly=document.querySelector('input[name=colorBy]:checked').value==='ally';
@@ -835,11 +857,13 @@ window.addEventListener('mousemove',e=>{
   const rect=main.getBoundingClientRect(), t=tileAt(e.clientX-rect.left,e.clientY-rect.top);
   if(!t||e.target!==cv){ tip.style.display='none'; return; }
   tip.style.display='block';
-  const v=vAt.get(t.row*N+t.col), rr = v && v[2]>=0 ? v[2] : t.r;
+  const v=mvAt.get(t.row*N+t.col), gv=!v && cmp ? cmp.goneAt.get(t.row*N+t.col) : null, rr = v && v[2]>=0 ? v[2] : t.r;
   let html=`(${t.x}|${t.y})  ${rr>=0?esc(names[rr]):'sea / outside all regions'}`;
   if (rr>=0 && ovRegions.get(rr)) html+='\nPlan: '+ovRegions.get(rr).map(e=>esc(ovText(e))).join(' · ');
   if (v){ const st={normal:'Village',capital:'Capital',city:'City'}[vStatus(v)]+(v[8]&4?' · harbor':'');
-    html+=`\n<b>${esc(v[4])}</b>  (${st})\nPlayer: ${esc(v[5])}${v[6]?`  [${esc(v[6])}]`:''}\nTribe: ${(TRIBES[v[3]]||['?'])[0]} · Population: ${v[7]}${v[9]>0?`\nVictory points: ${v[9]}`:''}`; }
+    html+=`\n<b>${esc(v[4])}</b>  (${st})\nPlayer: ${esc(v[5])}${v[6]?`  [${esc(v[6])}]`:''}\nTribe: ${(TRIBES[v[3]]||['?'])[0]} · Population: ${v[7]}${v[9]>0?`\nVictory points: ${v[9]}`:''}`;
+    if (cmp) html+='\n'+cmpText(v); }
+  else if (gv) html+=`\n<b>${esc(gv[4])}</b>  <span style="color:${CMP.gone[1]}">gone</span>\nWas: ${esc(gv[5])}${gv[6]?`  [${esc(gv[6])}]`:''} · pop ${gv[7]} at the end of ${dayOf(cmpDate)}`;
   tip.innerHTML=html;
   let tx=e.clientX-rect.left+14, ty=e.clientY-rect.top+14;
   if (tx+tip.offsetWidth>main.clientWidth-4) tx=e.clientX-rect.left-14-tip.offsetWidth;
@@ -1598,7 +1622,7 @@ fEl('fCopy').onclick=async e=>{
 // replaces the settings saved in the browser; a plain link keeps them.
 const URL_OPTS={labels:'optLabels',borders:'optBorders',grid:'optGrid',tiles:'optTiles',villages:'optVillages',colors:'optColors',mute:'optMute',
   normal:'stNormal',capital:'stCapital',city:'stCity',vp:'optVP',insel:'optInSel'};
-const URL_KEYS=['v','o','by','r','t','p','pop','a','hide','panel','list'];
+const URL_KEYS=['v','o','by','r','t','p','pop','a','hide','panel','list','day','cmp'];
 let pendingView=null, lastView=null, urlTimer=0;
 function urlState(){
   const q=new URLSearchParams();
@@ -1614,6 +1638,7 @@ function urlState(){
   for (const tg of ovOff) q.append('hide',tg);
   const panel=!document.getElementById('res').hidden?'res':!document.getElementById('ap').hidden?'ap':''; if (panel) q.set('panel',panel);
   if (panel==='res' && resTab()!=='players') q.set('list',resTab());
+  if (dayDate) q.set('day',dayDate); if (cmpDate) q.set('cmp',cmpDate);
   farmUrl(q);
   return q.toString().replace(/%2C/g,',').replace(/%7C/g,'|');
 }
@@ -1637,6 +1662,7 @@ function applyUrl(){
   const v=(q.get('v')||'').split(',').map(Number);
   if (v.length===3 && v.every(Number.isFinite)) pendingView={x:v[0],y:v[1],z:Math.min(40,Math.max(0.8,v[2]))};
   if (q.get('list')==='villages') document.querySelector('input[name=resTab][value=villages]').checked=true;
+  urlDay={day:q.get('day')||'', cmp:q.get('cmp')||''};
   const panel=q.get('panel'), set=(id,on)=>{ document.getElementById(id).hidden=!on; document.getElementById(id==='res'?'resBtn':'apBtn').hidden=on; };
   set('res',panel==='res'); set('ap',panel==='ap');
   try{ localStorage.setItem('travian-rog-x2-list', panel==='res'?'1':''); localStorage.setItem('travian-rog-x2-ap', panel==='ap'?'1':''); }catch(e){}
@@ -1652,7 +1678,74 @@ document.getElementById('copyLink').onclick=async e=>{
 };
 document.querySelectorAll('input[name=resTab]').forEach(r=>r.addEventListener('change',syncUrlSoon));
 
+// ---------- Day & changes: show any saved day, and what changed since an earlier one ----------
+// history/YYYY-MM-DD.json is the map.sql downloaded that day (= the world at the end of the day before);
+// rows: [villageId, x, y, playerId, tribe, pop, village, player, alliance]. Village type and victory
+// points aren't in the snapshots, so older days use today's.
+const DAYS = DATA.days || [], LATEST = DAYS[DAYS.length-1];
+const CMP = {new:['New','#3fdc6e','Not on the map on the compared day: founded since'], conq:['Conquered','#ffb020','Has a different owner than on the compared day'],
+  grew:['Grew','#4da3ff','Population went up'], drop:['Dropped','#ff5ad2','Population went down'], same:['No change','#59606b','Same owner and population'],
+  gone:['Gone','#ff4d4d','On the map on the compared day but not now (destroyed or deleted); shown as ×']};
+let dayDate='', cmpDate='', cmp=null, urlDay=null;          // '' = latest
+const cmpOn = new Set(['new','conq','drop','gone']);               // growth is normal, so Grew and No change start hidden
+const snapCache = new Map(), todayById = new Map(V.map(v=>[v[10], v]));
+const dayKey = () => dayDate+'>'+cmpDate+':'+[...cmpOn].sort().join(',');
+async function loadSnap(d){
+  if (!d || d===LATEST) return V;
+  if (!snapCache.has(d)) snapCache.set(d, fetch(`history/${d}.json`).then(r=>{ if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(j=>j.v.map(r=>{ const t=todayById.get(r[0]), reg=t&&t[0]===r[1]&&t[1]===r[2] ? t[2] : grid[(200-r[2])*N+(r[1]-MIN)];
+      return [r[1], r[2], reg, r[4], r[6], r[7], r[8], r[5], t?t[8]:0, t?t[9]:0, r[0], r[3]]; }))
+    .catch(e=>{ snapCache.delete(d); throw e; }));
+  return snapCache.get(d);
+}
+function cmpType(v){ const c=cmp.by.get(v[10]); return c ? c.t : 'same'; }
+function cmpShown(v){ return !cmp || cmpOn.has(cmpType(v)); }
+function cmpText(v){ const c=cmp.by.get(v[10]), d=c&&c.d;
+  if (!c) return `<span style="color:${CMP.same[1]}">No change since ${dayOf(cmpDate)}</span>`;
+  const col=CMP[c.t][1], sd=d?` (${d>0?'+':'−'}${Math.abs(d)})`:'';
+  return c.t==='new' ? `<span style="color:${col}">New since ${dayOf(cmpDate)}</span>`
+    : c.t==='conq' ? `<span style="color:${col}">Conquered</span> from ${esc(c.from)} · pop ${c.pop} → ${v[7]}`
+    : `<span style="color:${col}">${CMP[c.t][0]}</span> since ${dayOf(cmpDate)}: ${c.pop} → ${v[7]}${sd}`;
+}
+const CHG_COL={k:'chg', h:'Change', num:1, get:v=>{ const c=cmp&&cmp.by.get(v[10]); return !c ? '' : c.t==='new' ? 'new' : c.t==='conq' ? 'conquered' : (c.d>0?'+':'')+c.d; },
+  sort:v=>{ const c=cmp&&cmp.by.get(v[10]); return !c ? 0 : c.t==='new' ? 1e6 : c.t==='conq' ? 1e6-1 : c.d; }};
+function buildCmp(A, B){
+  const a=new Map(A.map(v=>[v[10], v])), by=new Map(), inB=new Set(), n={new:0,conq:0,grew:0,drop:0,same:0,gone:0};
+  for (const v of B){ inB.add(v[10]); const o=a.get(v[10]); let c=null;
+    if (!o) c={t:'new'}; else if (o[11]!==v[11]) c={t:'conq', from:o[5]+(o[6]?` [${o[6]}]`:''), pop:o[7], d:v[7]-o[7]};
+    else if (v[7]!==o[7]) c={t:v[7]>o[7]?'grew':'drop', pop:o[7], d:v[7]-o[7]};
+    if (c) by.set(v[10], c); n[c?c.t:'same']++; }
+  const gone=A.filter(v=>!inB.has(v[10])); n.gone=gone.length;
+  const goneAt=new Map(gone.map(v=>[(200-v[1])*N+(v[0]-MIN), v]));
+  return {by, gone, goneAt, n};
+}
+function renderDayPanel(){
+  const ds=fEl('daySel'), cs=fEl('cmpSel'), cur=dayDate||LATEST;
+  ds.innerHTML=[...DAYS].reverse().map(d=>`<option value="${d===LATEST?'':d}"${d===cur?' selected':''}>${dayOf(d)}${d===LATEST?' (latest)':''}</option>`).join('');
+  cs.innerHTML='<option value="">— nothing —</option>'+[...DAYS].reverse().filter(d=>d<cur).map(d=>`<option value="${d}"${d===cmpDate?' selected':''}>${dayOf(d)}</option>`).join('');
+  fEl('cmpLeg').innerHTML = cmp ? Object.entries(CMP).map(([k,[t,c,tt]])=>`<label title="${esc(tt)}"><input type="checkbox" data-ct="${k}"${cmpOn.has(k)?' checked':''}><span class="sw" style="background:${c}"></span>${t}<span class="n">${fmt(cmp.n[k])}</span></label>`).join('') : '';
+  fEl('dayNote').textContent = cmp ? `Changes from the end of ${dayOf(cmpDate)} to the end of ${dayOf(cur)}. Villages are coloured by change; untick a kind to hide it. Gone villages are drawn as ×.`
+    : dayDate ? `The map shows the villages at the end of ${dayOf(cur)}. Village type and victory points are today's; region and alliance lists stay today's.` : `Tracking started with the world at the end of ${dayOf(DAYS[0])}.`;
+  fEl('dayBadge').textContent = cmp ? 'comparing' : dayDate ? dayOf(cur) : '';
+}
+let dayReq=0;
+async function setDay(day, cmpWith){
+  const req=++dayReq; dayDate=day===LATEST?'':day; cmpDate=cmpWith && cmpWith<(dayDate||LATEST) ? cmpWith : '';
+  fEl('dayNote').textContent='Loading…';
+  try{
+    const [B, A]=await Promise.all([loadSnap(dayDate), cmpDate?loadSnap(cmpDate):null]); if (req!==dayReq) return;
+    MV=B; mvAt=new Map(); for (const v of MV) mvAt.set((200-v[1])*N+(v[0]-MIN), v);
+    cmp = A ? buildCmp(A, B) : null;
+  }catch(e){ if (req!==dayReq) return; dayDate=''; cmpDate=''; MV=V; mvAt=vAt; cmp=null; renderDayPanel(); fEl('dayNote').textContent="Couldn't load that day's snapshot."; draw(); return; }
+  visSig=null; resSig=null; renderDayPanel(); draw();
+}
+fEl('daySel').onchange=e=>setDay(e.target.value, cmpDate);
+fEl('cmpSel').onchange=e=>setDay(dayDate, e.target.value);
+fEl('cmpLeg').onchange=e=>{ const k=e.target.dataset.ct; if (!k) return; e.target.checked?cmpOn.add(k):cmpOn.delete(k); renderDayPanel(); draw(); };
+renderDayPanel();
+
 applyUrl(); applyFarmUrl();
+if (urlDay && (urlDay.day || urlDay.cmp)) setDay(DAYS.includes(urlDay.day)?urlDay.day:'', DAYS.includes(urlDay.cmp)?urlDay.cmp:'');
 fit(); applyView(); allyChanged(); refresh();
 loadPlan();
 if (location.hash==='#plans' || location.hash==='#farms') setTab(location.hash.slice(1));   // the map was already sized above, so no re-fit is needed later
