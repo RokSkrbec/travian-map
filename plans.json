@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-06T20:54:20.235Z",
+  "updated": "2026-12-06T20:55:53.269Z",
   "alliances": [
     {
       "tag": "B.U.",
@@ -18,14 +18,13 @@
       "taken": [
         "Cherusci",
         "Castra Regina",
-        "Sparta",
-        "Philippopolis",
         "Brundisium",
         "Ravenna",
         "Syracusae",
         "Lepcis Magna",
         "Alexandria",
-        "Paraitonion"
+        "Paraitonion",
+        "Teutones"
       ],
       "planned": [],
       "notes": ""
