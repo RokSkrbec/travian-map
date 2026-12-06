@@ -1,9 +1,10 @@
 {
-  "updated": "2026-11-09T19:20:22.605Z",
+  "updated": "2026-12-06T20:48:26.613Z",
   "alliances": [
     {
       "tag": "B.U.",
       "kind": "friend",
+      "color": "#4f96d9",
       "teams": [
         {
           "name": "Delphi",
@@ -22,7 +23,9 @@
         "Philippopolis",
         "Brundisium",
         "Ravenna",
-        "Syracusae"
+        "Syracusae",
+        "Paraitonion",
+        "Lepcis Magna"
       ],
       "planned": [],
       "notes": ""
@@ -30,6 +33,7 @@
     {
       "tag": "BUPhx",
       "kind": "friend",
+      "color": "#a12c93",
       "teams": [
         {
           "name": "Delphi",
@@ -50,6 +54,7 @@
     {
       "tag": "BU-UN",
       "kind": "friend",
+      "color": "#4fa72e",
       "teams": [],
       "taken": [
         "Durnonovaria",
@@ -66,6 +71,7 @@
     {
       "tag": "NEFES",
       "kind": "enemy",
+      "color": "#ffffff",
       "teams": [],
       "taken": [
         "Segestica",
@@ -85,6 +91,7 @@
     {
       "tag": "NnFn",
       "kind": "enemy",
+      "color": "#bf0000",
       "teams": [],
       "taken": [
         "Tolosa",
@@ -111,6 +118,7 @@
     {
       "tag": "C&D",
       "kind": "enemy",
+      "color": "#cccd02",
       "teams": [],
       "taken": [
         "Tarraco",
