@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-06T20:49:51.070Z",
+  "updated": "2026-12-06T20:50:08.389Z",
   "alliances": [
     {
       "tag": "B.U.",
@@ -8,11 +8,11 @@
       "teams": [
         {
           "name": "Delphi",
-          "region": "Alexandria"
+          "region": "Syracusae"
         },
         {
           "name": "Bagacum",
-          "region": "Alexandria"
+          "region": "Syracusae"
         }
       ],
       "taken": [
