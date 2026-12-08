@@ -168,6 +168,7 @@
   #farms, #oases { flex:1; overflow:auto; }
   #oases .pwrap { max-width:none; padding:14px 16px 60px; } #oases .pcard { padding:10px 12px 12px; } #oases .ftab { font-size:12px; } #oases .ftab td, #oases .ftab th { padding:3px 5px; }
   #oases .an { font-size:11.5px; }
+  #oTab tr.stale td { opacity:.45; } #oTab tr.stale td:nth-child(2) { opacity:1; }
   #farms .pwrap { max-width:none; padding:14px 16px 60px; }
   #farms .pcard { padding:10px 12px 12px; }
   #farms .ftab { font-size:12px; } #farms .ftab td, #farms .ftab th { padding:3px 5px; }
@@ -400,6 +401,8 @@
         <label>Village <input type="text" id="oFrom" placeholder="x|y" title="The village you raid from: distances are measured from here"></label>
         <label title="Total crop upkeep of the animals (rat, spider, snake, bat 1 · boar, wolf 2 · bear, crocodile, tiger 3 · elephant 5). Your hero gets 1 XP per crop of upkeep killed">Min crop upkeep <input type="number" id="oMin" min="0" step="5" placeholder="0"></label>
         <label>Max distance <input type="number" id="oDist" min="0" step="5" placeholder="any"></label>
+        <label title="Animal counts older than this are greyed out: other players may have cleared them, and animals respawn. Load fresh map data to update">Stale after <input type="number" id="oStale" min="0" step="1" placeholder="6" style="width:52px"> h</label>
+        <label><input type="checkbox" id="oHideStale"> hide stale</label>
         <div class="pbtns"><button id="oHarBtn" class="primary" title="Load a HAR file saved from the browser's Network tab">Load HAR file</button><input type="file" id="oHar" multiple hidden><button id="oPasteBtn">Paste map data</button><button id="oCopy" title="Copy this list as tab-separated text">Copy list</button><button id="oClear" title="Forget all pasted map data">Clear</button></div>
       </div>
       <div class="note" id="oHow" style="margin-top:2px">How to get the data: open the map in Travian around your village, open the developer tools (<b>F12</b> or <b>⌥⌘I</b>) → <b>Network</b>, then pan around at <b>50% or 100%</b> zoom (at 10% the game sends no oasis details). Right-click any request → <b>Save all as HAR (sanitized)</b>, and load that file here (or drop it on this page). Only the map's <b>position</b> responses are read; the file stays on your computer and nothing is sent anywhere.</div>
@@ -1692,8 +1695,9 @@ function oParse(text){
 }
 const oUpkeep=o=>Object.entries(o.animals).reduce((s,[u,n])=>s+ANIMALS[u][1]*n,0);
 const oCount=o=>Object.values(o.animals).reduce((s,n)=>s+n,0);
-function oSave(){ try{ localStorage.setItem(OSET_KEY, JSON.stringify({from:fEl('oFrom').value, min:fEl('oMin').value, dist:fEl('oDist').value})); }catch(e){} }
-(()=>{ let o={}; try{ o=JSON.parse(localStorage.getItem(OSET_KEY)||'{}')||{}; }catch(e){} fEl('oFrom').value=o.from||''; fEl('oMin').value=o.min||''; fEl('oDist').value=o.dist||''; })();
+function oSave(){ try{ localStorage.setItem(OSET_KEY, JSON.stringify({from:fEl('oFrom').value, min:fEl('oMin').value, dist:fEl('oDist').value, stale:fEl('oStale').value, hideStale:fEl('oHideStale').checked})); }catch(e){} }
+(()=>{ let o={}; try{ o=JSON.parse(localStorage.getItem(OSET_KEY)||'{}')||{}; }catch(e){} fEl('oFrom').value=o.from||''; fEl('oMin').value=o.min||''; fEl('oDist').value=o.dist||''; fEl('oStale').value=o.stale??''; fEl('oHideStale').checked=!!o.hideStale; })();
+const oStaleMs=()=>(fEl('oStale').value===''?6:+fEl('oStale').value)*36e5;
 const ago=ms=>{ const h=(Date.now()-ms)/36e5; return h<1?Math.max(0,Math.round(h*60))+' min ago':h<48?Math.round(h)+' h ago':Math.round(h/24)+' days ago'; };
 const oCols=[
   {k:'dist',t:'Dist.',num:1,sv:r=>r.dist??1e9,f:r=>r.dist==null?'':r.dist.toFixed(1)},
@@ -1704,7 +1708,7 @@ const oCols=[
   {k:'an',t:'Which',sv:r=>r.anTxt,f:r=>`<span class="an">${esc(r.anTxt)}</span>`,txt:r=>r.anTxt},
   {k:'rep',t:'Last report',sv:r=>r.rep??-1,title:'Your last report on this oasis, as the map showed it',f:r=>r.repTxt?esc(r.repTxt):'<span class="note">none</span>',txt:r=>r.repTxt||''},
   {k:'loot',t:'Loot',num:1,sv:r=>r.loot??-1,title:'The numbers the map shows with your last report on this oasis',f:r=>r.loot==null?'':fmt(r.loot)+(r.loot2?` / ${fmt(r.loot2)}`:''),txt:r=>r.loot==null?'':r.loot+'/'+r.loot2},
-  {k:'seen',t:'Data from',sv:r=>r.seen,title:'When you pasted this tile; animals change, so paste again before raiding',f:r=>`<span class="tr">${ago(r.seen)}</span>`,txt:r=>new Date(r.seen).toISOString()},
+  {k:'seen',t:'Data from',sv:r=>r.seen,title:'When this tile was loaded; animals change, so load fresh data before raiding',f:r=>`<span class="tr">${ago(r.seen)}</span>`+(r.stale?'<span class="tag warn">stale</span>':''),txt:r=>new Date(r.seen).toISOString()},
 ];
 function oRows(){
   const from=parseXY(fEl('oFrom').value), min=+fEl('oMin').value||0, maxD=+fEl('oDist').value||0, rows=[];
@@ -1712,7 +1716,8 @@ function oRows(){
     if (!o.oasis || !o.free) continue;
     const up=oUpkeep(o); if (!up || up<min) continue;
     const dist=from?Math.hypot(o.x-from.x, o.y-from.y):null; if (maxD && dist!=null && dist>maxD) continue;
-    rows.push({...o, xy:1, dist, up, n:oCount(o),
+    const stale=oStaleMs()>0 && Date.now()-o.seen>oStaleMs(); if (stale && fEl('oHideStale').checked) continue;
+    rows.push({...o, xy:1, dist, up, n:oCount(o), stale,
       bonusTxt:o.bonus.map(([r,p])=>`${RES_NAME[r]||'r'+r} ${p}%`).join(' + '),
       anTxt:Object.entries(o.animals).sort((a,b)=>a[0]-b[0]).map(([u,n])=>`${n} ${ANIMALS[u][0].toLowerCase()}`).join(', ')});
   }
@@ -1724,14 +1729,15 @@ function renderOases(){
   const rows=oRows(); oRowsCache=rows;
   const from=parseXY(fEl('oFrom').value);
   fEl('oNote').innerHTML = all.length
-    ? `${fmt(rows.length)} oases listed · pasted data covers ${fmt(all.length)} tiles: ${fmt(oa.length)} oases, ${fmt(free.length)} free, ${fmt(wild.length)} free with animals (empty and occupied oases are left out)`+(from?'':' · <span class="warn">enter your village\'s coordinates to see distances</span>')
+    ? `${fmt(rows.length)} oas${rows.length===1?'is':'es'} listed`+(rows.some(r=>r.stale)?` (<span class="warn">${fmt(rows.filter(r=>r.stale).length)} stale</span>)`:'')+` · pasted data covers ${fmt(all.length)} tiles: ${fmt(oa.length)} oases, ${fmt(free.length)} free, ${fmt(wild.length)} free with animals (empty and occupied oases are left out)`+(from?'':' · <span class="warn">enter your village\'s coordinates to see distances</span>')
     : 'No map data yet. Load a HAR file or paste map data.';
   const th=oCols.map(c=>`<th data-k="${c.k}"${c.title?` title="${esc(c.title)}"`:''} class="${[c.num?'num':'',oSort.k===c.k?'sorted':''].join(' ').trim()}">${c.t}${oSort.k===c.k?(oSort.d>0?' ▲':' ▼'):''}</th>`).join('');
   fEl('oTab').tHead.innerHTML=`<tr>${th}</tr>`;
-  fEl('oTab').tBodies[0].innerHTML=rows.map(r=>`<tr class="fr${r.x+'|'+r.y===lastRow?' last':''}" data-x="${r.x}" data-y="${r.y}">`+oCols.map(c=>`<td class="${c.num?'num':''}">${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')+'</tr>').join('');
+  fEl('oTab').tBodies[0].innerHTML=rows.map(r=>`<tr class="fr${r.x+'|'+r.y===lastRow?' last':''}${r.stale?' stale':''}" data-x="${r.x}" data-y="${r.y}">`+oCols.map(c=>`<td class="${c.num?'num':''}">${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')+'</tr>').join('');
 }
 fEl('oTab').tHead.onclick=e=>{ const k=e.target.closest('th')?.dataset.k; if(!k) return; oSort = oSort.k===k ? {k, d:-oSort.d} : {k, d:['up','n','loot','rep','seen'].includes(k)?-1:1}; renderOases(); };
-for (const id of ['oFrom','oMin','oDist']) fEl(id).addEventListener('input', ()=>{ oSave(); renderOases(); });
+for (const id of ['oFrom','oMin','oDist','oStale','oHideStale']) fEl(id).addEventListener(id==='oHideStale'?'change':'input', ()=>{ oSave(); renderOases(); });
+setInterval(()=>{ if (curTab==='oases') renderOases(); }, 60000);   // keep "x min ago" and stale marks current
 fEl('oPasteBtn').onclick=()=>{ const p=fEl('oPaste'); p.hidden=!p.hidden; if (!p.hidden) fEl('oText').focus(); };
 function oLoad(text, src){
   const {tiles, blocks, bad, har}=oParse(text);
