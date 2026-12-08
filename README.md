@@ -32,7 +32,7 @@ Travian makes `map.sql` at about midnight UTC, so the file downloaded on a day s
 
 ## Oasis farm tab
 
-Lists free oases with animals near one of your villages. map.sql has no oases, so the data comes from the game's own map: open the map in Travian, then in the browser's developer tools (Network) copy the response of the `position` request and paste it into the tab (several responses at once are fine). Tiles are merged by coordinates and kept in this browser's localStorage only; nothing is sent anywhere and the page makes no requests to the game.
+Lists free oases with animals near one of your villages. map.sql has no oases, so the data comes from the game's own map: open the map in Travian with the browser's developer tools on the Network tab, zoom out and pan around, then right-click → Save all as HAR (sanitized) and load or drop that file into the tab. Only the `position` responses in it are read. Single responses can also be copied and pasted instead (several at once are fine); the game only loads the strip of tiles that comes into view, so the HAR file is the easy way to get a whole area. Tiles are merged by coordinates and kept in this browser's localStorage only; nothing is sent anywhere and the page makes no requests to the game.
 
 Enter your village's coordinates, a minimum crop upkeep (rat/spider/snake/bat 1, boar/wolf 2, bear/crocodile/tiger 3, elephant 5; the hero gets 1 XP per crop of upkeep killed) and optionally a max distance. Empty and occupied oases are left out. Sort by distance, crop upkeep, number of animals, your last report on the oasis or its loot, as the map showed them. Animal counts are as of the paste, so paste again before raiding.
 
