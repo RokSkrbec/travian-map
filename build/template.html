@@ -165,7 +165,9 @@
   .empty { margin:30px 0; color:var(--muted); text-align:center; }
 
   /* farms & changes tab */
-  #farms { flex:1; overflow:auto; }
+  #farms, #oases { flex:1; overflow:auto; }
+  #oases .pwrap { max-width:none; padding:14px 16px 60px; } #oases .pcard { padding:10px 12px 12px; } #oases .ftab { font-size:12px; } #oases .ftab td, #oases .ftab th { padding:3px 5px; }
+  #oases .an { font-size:11.5px; }
   #farms .pwrap { max-width:none; padding:14px 16px 60px; }
   #farms .pcard { padding:10px 12px 12px; }
   #farms .ftab { font-size:12px; } #farms .ftab td, #farms .ftab th { padding:3px 5px; }
@@ -202,7 +204,7 @@
 <body>
 <div id="top">
   <h1>Ancient Europe regions</h1>
-  <nav class="tabs"><button data-tab="map" class="on">Map</button><button data-tab="plans">Alliance plans</button><button data-tab="farms">Farms &amp; changes</button></nav>
+  <nav class="tabs"><button data-tab="map" class="on">Map</button><button data-tab="plans">Alliance plans</button><button data-tab="farms">Farms &amp; changes</button><button data-tab="oases">Oasis farm</button></nav>
   <button id="copyLink" title="Copy a link to exactly this view: position, zoom, filters, highlighted regions, overlay and open panel">🔗 Copy link</button>
 </div>
 <div id="app">
@@ -387,6 +389,27 @@
       <div class="note" id="cNote" style="margin-top:8px"></div>
       <div class="tw"><table class="ptab ftab" id="cTab"><thead></thead><tbody></tbody></table></div>
       <button class="more" id="cMore" hidden></button>
+    </div>
+  </div>
+</div>
+<div id="oases" hidden>
+  <div class="pwrap">
+    <div class="phead"><h2>Oasis farm</h2><span class="note">free oases with animals, from map data you paste · kept in this browser only</span></div>
+    <div class="pcard">
+      <div class="fctl" style="margin-top:0">
+        <label>Village <input type="text" id="oFrom" placeholder="x|y" title="The village you raid from: distances are measured from here"></label>
+        <label title="Total crop upkeep of the animals (rat, spider, snake, bat 1 · boar, wolf 2 · bear, crocodile, tiger 3 · elephant 5). Your hero gets 1 XP per crop of upkeep killed">Min crop upkeep <input type="number" id="oMin" min="0" step="5" placeholder="0"></label>
+        <label>Max distance <input type="number" id="oDist" min="0" step="5" placeholder="any"></label>
+        <div class="pbtns"><button id="oPasteBtn" class="primary">Paste map data</button><button id="oCopy" title="Copy this list as tab-separated text">Copy list</button><button id="oClear" title="Forget all pasted map data">Clear</button></div>
+      </div>
+      <div id="oPaste" hidden style="margin-top:8px">
+        <div class="note">In Travian open the map around your village and zoom out as far as you like. Open the browser's developer tools (<b>F12</b> or <b>⌥⌘I</b>) → <b>Network</b>, find the <b>position</b> request(s), right-click → <b>Copy response</b>, and paste below. Several responses can be pasted at once. Tiles are merged by coordinates; a newer paste replaces older data for the same tile. Nothing is sent anywhere.</div>
+        <textarea id="oText" class="pnotes" style="min-height:90px;margin-top:6px" placeholder='{"tiles":[…]}'></textarea>
+        <div class="bar" style="justify-content:flex-start;margin-top:6px"><button id="oRead" class="primary">Read map data</button></div>
+      </div>
+      <div class="pmsg" id="oMsg"></div>
+      <div class="note" id="oNote" style="margin-top:8px"></div>
+      <div class="tw"><table class="ptab ftab" id="oTab"><thead></thead><tbody></tbody></table></div>
     </div>
   </div>
 </div>
@@ -906,12 +929,12 @@ try{ if (localStorage.getItem('travian-rog-x2-list')){ document.getElementById('
 let needFit=false;
 let curTab='map';
 function setTab(t){
-  if (!['map','plans','farms'].includes(t)) t='map'; curTab=t;
-  document.getElementById('app').hidden=t!=='map'; document.getElementById('plans').hidden=t!=='plans'; document.getElementById('farms').hidden=t!=='farms';
+  if (!['map','plans','farms','oases'].includes(t)) t='map'; curTab=t;
+  document.getElementById('app').hidden=t!=='map'; document.getElementById('plans').hidden=t!=='plans'; document.getElementById('farms').hidden=t!=='farms'; document.getElementById('oases').hidden=t!=='oases';
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
   const hash=t==='map'?'':'#'+t;
   if (location.hash !== hash) history.replaceState(null,'', location.pathname+location.search+hash);
-  if (t==='plans') renderPlans(); else if (t==='farms') renderFarms(); else { if (needFit||!(scale>0.5)) { fit(); needFit=false; } applyView(); renderOverlayPanel(); paintBase(); draw(); }
+  if (t==='plans') renderPlans(); else if (t==='farms') renderFarms(); else if (t==='oases') renderOases(); else { if (needFit||!(scale>0.5)) { fit(); needFit=false; } applyView(); renderOverlayPanel(); paintBase(); draw(); }
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 
@@ -1606,13 +1629,110 @@ function markRow(tr){
   lastRow=tr.dataset.x+'|'+tr.dataset.y; try{ localStorage.setItem(LAST_KEY, lastRow); }catch(_){}
   document.querySelectorAll('.ftab tr.fr').forEach(r=>r.classList.toggle('last', r.dataset.x+'|'+r.dataset.y===lastRow));
 }
-for (const t of ['fTab','cTab','mTab']){
+for (const t of ['fTab','cTab','mTab','oTab']){
   const tb=fEl(t).tBodies[0];
   tb.onclick=e=>{ const tr=e.target.closest('tr.fr'); if (!tr) return; markRow(tr); if (!e.target.closest('a')) gotoXY(+tr.dataset.x, +tr.dataset.y); };
   tb.addEventListener('auxclick', e=>{ const tr=e.target.closest('tr.fr'); if (tr && e.target.closest('a')) markRow(tr); });
 }
 fEl('fCopy').onclick=async e=>{
   const L=[FCOLS.map(c=>c.t).join('\t'), ...fRowsCache.map(r=>FCOLS.map(c=>c.txt?c.txt(r):r[c.k]).join('\t'))].join('\n');
+  const btn=e.currentTarget, old=btn.textContent;
+  try{ await navigator.clipboard.writeText(L); btn.textContent='✓ Copied'; }catch(_){ window.prompt('Copy:', L); }
+  setTimeout(()=>btn.textContent=old,1600);
+};
+
+// ---------- oasis farm: free oases with animals, from map "position" responses the user pastes ----------
+// Each tile is stored by its coordinates; a newer paste replaces older data for that tile. Kept in localStorage only.
+const OA_KEY='travian-rog-x2-oases', OSET_KEY='travian-rog-x2-oasisset';
+const ANIMALS={31:['Rat',1],32:['Spider',1],33:['Snake',1],34:['Bat',1],35:['Wild boar',2],36:['Wolf',2],37:['Bear',3],38:['Crocodile',3],39:['Tiger',3],40:['Elephant',5]};
+const RES_NAME={1:'wood',2:'clay',3:'iron',4:'crop'};
+let oases={}; try{ oases=JSON.parse(localStorage.getItem(OA_KEY)||'{}')||{}; }catch(e){}
+let oSort={k:'dist', d:1}, oRowsCache=[];
+// "07.12.26, 17:02" / "today, 09:31" / "yesterday, 22:10" → ms timestamp (relative days count from the paste time)
+function oReportTime(t, now){
+  let m=t.match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4}),?\s*(\d{1,2}):(\d{2})/);
+  if (m){ const y=+m[3]<100?2000+ +m[3]:+m[3]; return new Date(y, m[2]-1, +m[1], +m[4], +m[5]).getTime(); }
+  m=t.match(/(today|yesterday)\D*(\d{1,2}):(\d{2})/i);
+  if (m){ const d=new Date(now); d.setHours(+m[2], +m[3], 0, 0); if (m[1].toLowerCase()==='yesterday') d.setDate(d.getDate()-1); return d.getTime(); }
+  return null;
+}
+function oParseTile(t, now){
+  const raw=String(t.text||''), txt=raw.replace(/&#x[0-9a-f]+;/gi,'').replace(/&minus;/g,'-');
+  const o={x:t.position.x, y:t.position.y, oasis:false, free:false, bonus:[], animals:{}, seen:now};
+  if (t.did===-1 || /\{k\.(fo|bt)\}/.test(t.title||'')){ o.oasis=true; o.free=!t.uid && /\{k\.fo\}/.test(t.title||''); }
+  if (!o.oasis) return o;
+  for (const m of txt.matchAll(/\{a\.r(\d)\}\s*(\d+)%/g)) o.bonus.push([+m[1], +m[2]]);
+  for (const m of txt.matchAll(/unit u(\d+)"><\/i><span class="value\s*">\s*(\d+)/g)) if (ANIMALS[m[1]]) o.animals[m[1]]=(o.animals[m[1]]||0)+ +m[2];
+  const r=txt.match(/\{b:ri1\}\s*(.*?)\s*\{b\.ri1\}/); if (r){ o.repTxt=r[1]; o.rep=oReportTime(r[1], now); }
+  const b=txt.match(/\{b:bi1\}\s*(\d+)\s*\/\s*(\d+)/); if (b){ o.loot=+b[1]; o.loot2=+b[2]; }
+  return o;
+}
+// accepts one or many pasted responses, also with other text between them
+function oParse(text){
+  const now=Date.now(), out=[]; let i=text.indexOf('{"tiles"'), blocks=0, bad=0;
+  while (i>=0){
+    const next=text.indexOf('{"tiles"', i+1); let chunk=text.slice(i, next<0?undefined:next).trim(), j=null;
+    for (let end=chunk.length, k=0; end>1 && !j && k<40; end=chunk.lastIndexOf('}', end-2)+1, k++){ try{ j=JSON.parse(chunk.slice(0,end)); }catch(e){} }
+    if (j && Array.isArray(j.tiles)){ blocks++; for (const t of j.tiles) if (t && t.position) out.push(oParseTile(t, now)); } else bad++;
+    i=next;
+  }
+  return {tiles:out, blocks, bad};
+}
+const oUpkeep=o=>Object.entries(o.animals).reduce((s,[u,n])=>s+ANIMALS[u][1]*n,0);
+const oCount=o=>Object.values(o.animals).reduce((s,n)=>s+n,0);
+function oSave(){ try{ localStorage.setItem(OSET_KEY, JSON.stringify({from:fEl('oFrom').value, min:fEl('oMin').value, dist:fEl('oDist').value})); }catch(e){} }
+(()=>{ let o={}; try{ o=JSON.parse(localStorage.getItem(OSET_KEY)||'{}')||{}; }catch(e){} fEl('oFrom').value=o.from||''; fEl('oMin').value=o.min||''; fEl('oDist').value=o.dist||''; })();
+const ago=ms=>{ const h=(Date.now()-ms)/36e5; return h<1?Math.max(0,Math.round(h*60))+' min ago':h<48?Math.round(h)+' h ago':Math.round(h/24)+' days ago'; };
+const oCols=[
+  {k:'dist',t:'Dist.',num:1,sv:r=>r.dist??1e9,f:r=>r.dist==null?'':r.dist.toFixed(1)},
+  {k:'xy',t:'x|y',sv:r=>r.x*1000+r.y,title:'Opens the oasis on travian.com in a new tab',f:r=>`<a class="tv" href="${TRAVIAN}/position_details.php?x=${r.x}&amp;y=${r.y}" target="_blank" rel="noopener">${r.x}|${r.y} ↗</a>`,txt:r=>r.x+'|'+r.y},
+  {k:'bonus',t:'Bonus',sv:r=>r.bonusTxt,f:r=>esc(r.bonusTxt)},
+  {k:'up',t:'Crop upkeep',num:1,title:'Total crop upkeep of the animals = hero XP for killing them all'},
+  {k:'n',t:'Animals',num:1,title:'Number of animals'},
+  {k:'an',t:'Which',sv:r=>r.anTxt,f:r=>`<span class="an">${esc(r.anTxt)}</span>`,txt:r=>r.anTxt},
+  {k:'rep',t:'Last report',sv:r=>r.rep??-1,title:'Your last report on this oasis, as the map showed it',f:r=>r.repTxt?esc(r.repTxt):'<span class="note">none</span>',txt:r=>r.repTxt||''},
+  {k:'loot',t:'Loot',num:1,sv:r=>r.loot??-1,title:'The numbers the map shows with your last report on this oasis',f:r=>r.loot==null?'':fmt(r.loot)+(r.loot2?` / ${fmt(r.loot2)}`:''),txt:r=>r.loot==null?'':r.loot+'/'+r.loot2},
+  {k:'seen',t:'Data from',sv:r=>r.seen,title:'When you pasted this tile; animals change, so paste again before raiding',f:r=>`<span class="tr">${ago(r.seen)}</span>`,txt:r=>new Date(r.seen).toISOString()},
+];
+function oRows(){
+  const from=parseXY(fEl('oFrom').value), min=+fEl('oMin').value||0, maxD=+fEl('oDist').value||0, rows=[];
+  for (const o of Object.values(oases)){
+    if (!o.oasis || !o.free) continue;
+    const up=oUpkeep(o); if (!up || up<min) continue;
+    const dist=from?Math.hypot(o.x-from.x, o.y-from.y):null; if (maxD && dist!=null && dist>maxD) continue;
+    rows.push({...o, xy:1, dist, up, n:oCount(o),
+      bonusTxt:o.bonus.map(([r,p])=>`${RES_NAME[r]||'r'+r} ${p}%`).join(' + '),
+      anTxt:Object.entries(o.animals).sort((a,b)=>a[0]-b[0]).map(([u,n])=>`${n} ${ANIMALS[u][0].toLowerCase()}`).join(', ')});
+  }
+  const c=oCols.find(c=>c.k===oSort.k)||oCols[0], key=c.sv||(r=>r[c.k]);
+  return rows.sort((a,b)=>{ const x=key(a), y=key(b); return (typeof x==='string'?x.localeCompare(y):x-y)*oSort.d || (a.dist??0)-(b.dist??0); });
+}
+function renderOases(){
+  const all=Object.values(oases), oa=all.filter(o=>o.oasis), free=oa.filter(o=>o.free), wild=free.filter(o=>oUpkeep(o)>0);
+  const rows=oRows(); oRowsCache=rows;
+  const from=parseXY(fEl('oFrom').value);
+  fEl('oNote').innerHTML = all.length
+    ? `${fmt(rows.length)} oases listed · pasted data covers ${fmt(all.length)} tiles: ${fmt(oa.length)} oases, ${fmt(free.length)} free, ${fmt(wild.length)} free with animals (empty and occupied oases are left out)`+(from?'':' · <span class="warn">enter your village\'s coordinates to see distances</span>')
+    : 'No map data yet. Press <b>Paste map data</b>.';
+  const th=oCols.map(c=>`<th data-k="${c.k}"${c.title?` title="${esc(c.title)}"`:''} class="${[c.num?'num':'',oSort.k===c.k?'sorted':''].join(' ').trim()}">${c.t}${oSort.k===c.k?(oSort.d>0?' ▲':' ▼'):''}</th>`).join('');
+  fEl('oTab').tHead.innerHTML=`<tr>${th}</tr>`;
+  fEl('oTab').tBodies[0].innerHTML=rows.map(r=>`<tr class="fr${r.x+'|'+r.y===lastRow?' last':''}" data-x="${r.x}" data-y="${r.y}">`+oCols.map(c=>`<td class="${c.num?'num':''}">${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')+'</tr>').join('');
+}
+fEl('oTab').tHead.onclick=e=>{ const k=e.target.closest('th')?.dataset.k; if(!k) return; oSort = oSort.k===k ? {k, d:-oSort.d} : {k, d:['up','n','loot','rep','seen'].includes(k)?-1:1}; renderOases(); };
+for (const id of ['oFrom','oMin','oDist']) fEl(id).addEventListener('input', ()=>{ oSave(); renderOases(); });
+fEl('oPasteBtn').onclick=()=>{ const p=fEl('oPaste'); p.hidden=!p.hidden; if (!p.hidden) fEl('oText').focus(); };
+fEl('oRead').onclick=()=>{
+  const {tiles, blocks, bad}=oParse(fEl('oText').value);
+  if (!blocks){ fEl('oMsg').textContent='No map data found. Paste the response of the "position" request: it starts with {"tiles":'; return; }
+  for (const t of tiles) oases[t.x+'|'+t.y]=t;
+  try{ localStorage.setItem(OA_KEY, JSON.stringify(oases)); }catch(e){ fEl('oMsg').textContent='Could not save in this browser (storage full?)'; }
+  const n=tiles.filter(t=>t.oasis).length;
+  fEl('oMsg').textContent=`Read ${blocks} response${blocks>1?'s':''}: ${fmt(tiles.length)} tiles, ${fmt(n)} oases.`+(bad?` ${bad} block${bad>1?'s':''} couldn't be read.`:'');
+  fEl('oText').value=''; fEl('oPaste').hidden=true; renderOases();
+};
+fEl('oClear').onclick=()=>{ if (!confirm('Forget all pasted oasis data in this browser?')) return; oases={}; try{ localStorage.removeItem(OA_KEY); }catch(e){} fEl('oMsg').textContent=''; renderOases(); };
+fEl('oCopy').onclick=async e=>{
+  const L=[oCols.map(c=>c.t).join('\t'), ...oRowsCache.map(r=>oCols.map(c=>c.txt?c.txt(r):c.k==='dist'?(r.dist==null?'':r.dist.toFixed(1)):r[c.k]).join('\t'))].join('\n');
   const btn=e.currentTarget, old=btn.textContent;
   try{ await navigator.clipboard.writeText(L); btn.textContent='✓ Copied'; }catch(_){ window.prompt('Copy:', L); }
   setTimeout(()=>btn.textContent=old,1600);
@@ -1749,7 +1869,7 @@ applyUrl(); applyFarmUrl();
 if (urlDay && (urlDay.day || urlDay.cmp)) setDay(DAYS.includes(urlDay.day)?urlDay.day:'', DAYS.includes(urlDay.cmp)?urlDay.cmp:'');
 fit(); applyView(); allyChanged(); refresh();
 loadPlan();
-if (location.hash==='#plans' || location.hash==='#farms') setTab(location.hash.slice(1));   // the map was already sized above, so no re-fit is needed later
+if (['#plans','#farms','#oases'].includes(location.hash)) setTab(location.hash.slice(1));   // the map was already sized above, so no re-fit is needed later
 </script>
 </body>
 </html>

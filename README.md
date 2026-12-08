@@ -30,6 +30,12 @@ Every build saves a compact copy of that day's `map.sql` (village, owner, popula
 
 Travian makes `map.sql` at about midnight UTC, so the file downloaded on a day shows the world at the end of the day before; the tab labels every date that way (the snapshot `history/2026-11-12.json` is the end of 11 Nov). Tracking started with that first snapshot, so the history only goes back to then. The last village clicked in any of the tables (its row or its Travian link) stays highlighted, remembered per browser.
 
+## Oasis farm tab
+
+Lists free oases with animals near one of your villages. map.sql has no oases, so the data comes from the game's own map: open the map in Travian, then in the browser's developer tools (Network) copy the response of the `position` request and paste it into the tab (several responses at once are fine). Tiles are merged by coordinates and kept in this browser's localStorage only; nothing is sent anywhere and the page makes no requests to the game.
+
+Enter your village's coordinates, a minimum crop upkeep (rat/spider/snake/bat 1, boar/wolf 2, bear/crocodile/tiger 3, elephant 5; the hero gets 1 XP per crop of upkeep killed) and optionally a max distance. Empty and occupied oases are left out. Sort by distance, crop upkeep, number of animals, your last report on the oasis or its loot, as the map showed them. Animal counts are as of the paste, so paste again before raiding.
+
 ## Files
 
 - `build/update_map.py` — downloads `map.sql`, parses every village and writes `travian-regions.html`.
