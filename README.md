@@ -36,6 +36,14 @@ Lists free oases with animals near one of your villages. map.sql has no oases, s
 
 Enter your village's coordinates, a minimum crop upkeep (rat/spider/snake/bat 1, boar/wolf 2, bear/crocodile/tiger 3, elephant 5; the hero gets 1 XP per crop of upkeep killed) and optionally a max distance. Empty and occupied oases are left out. Sort by distance, crop upkeep, number of animals, your last report on the oasis or its loot, as the map showed them. Animal counts are as of the load: oases whose data is older than the "stale after" setting (6 h by default) are greyed out and tagged, or hidden with "hide stale", so load fresh data before raiding.
 
+## Attacks tab
+
+Plans group attacks with fakes, or defence (support that has to arrive before a time). Add targets and sending villages by alliance → player → village (or all of a player's villages), or by coordinates. Per sending village set the main unit, Tournament Square level, whether the hero goes, the hero's speed, hero boots and a Titan boots artifact.
+
+Travel time = distance / (unit speed × 2 for this x2 server × artifact); beyond 20 fields the rest of the way is sped up by +20% per TS level plus the boots (boots only when the hero goes). The slowest unit sent sets the speed. Checked against the game: a Gaul swordsman over √2 fields takes 7:04.
+
+The grid shows every sender → target pair with travel and send time; click a cell to add a send. In the schedule each send gets a wave (waves land the set number of seconds apart), troop counts and the hero, and sends are listed in order with live countdowns. "Copy for <player>" gives each player's sends as text for an in-game message. All times are server time; the server's UTC offset is part of the plan. "Copy plan link" puts the whole plan in a link (nothing is stored on a server), and "Show on map" draws the sends as lines on the Map tab (red real, blue dashed fake, green support).
+
 ## Files
 
 - `build/update_map.py` — downloads `map.sql`, parses every village and writes `travian-regions.html`.

@@ -165,7 +165,20 @@
   .empty { margin:30px 0; color:var(--muted); text-align:center; }
 
   /* farms & changes tab */
-  #farms, #oases { flex:1; overflow:auto; }
+  #farms, #oases, #attacks { flex:1; overflow:auto; }
+  #attacks .pwrap { max-width:none; padding:14px 16px 60px; } #attacks .pcard { padding:10px 12px 12px; } #attacks .ftab { font-size:12px; } #attacks .ftab td, #attacks .ftab th { padding:3px 5px; }
+  .apick { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:8px 0; font-size:13px; }
+  .apick select { max-width:260px; }
+  #aGrid td.cell { cursor:pointer; text-align:center; line-height:1.25; border-left:1px solid #22262e; }
+  #aGrid td.cell:hover { background:#2a303a; }
+  #aGrid td.cell .s { font-size:10.5px; color:var(--muted); }
+  #aGrid td.cell.real { background:#5a2a2a; } #aGrid td.cell.fake { background:#2a3a5c; }
+  #aGrid td.cell.late { opacity:.4; }
+  #aGrid th.tg { text-align:center; font-size:11px; line-height:1.25; white-space:normal; min-width:84px; }
+  .kind { font-size:10.5px; border-radius:3px; padding:0 5px; } .kind.real { background:#5a2a2a; color:#ffb3ad; } .kind.fake { background:#2a3a5c; color:#a9c4ff; }
+  #aSched td.cd { font-variant-numeric:tabular-nums; } #aSched tr.past td { opacity:.45; }
+  .ftab input.sm { width:44px; } #aSched td.troops { white-space:nowrap; } #aSched input.tu { width:46px; font-size:11.5px; padding:1px 3px; margin-right:2px; }
+  .kind.support { background:#1f4a2c; color:#9be3b0; } #aGrid td.cell.support { background:#1f4a2c; } .ftab select.sm { max-width:150px; font-size:12px; padding:1px 4px; }
   #oases .pwrap { max-width:none; padding:14px 16px 60px; } #oases .pcard { padding:10px 12px 12px; } #oases .ftab { font-size:12px; } #oases .ftab td, #oases .ftab th { padding:3px 5px; }
   #oases .an { font-size:11.5px; }
   #oTab tr.stale td { opacity:.45; } #oTab tr.stale td:nth-child(2) { opacity:1; }
@@ -205,7 +218,7 @@
 <body>
 <div id="top">
   <h1>Ancient Europe regions</h1>
-  <nav class="tabs"><button data-tab="map" class="on">Map</button><button data-tab="plans">Alliance plans</button><button data-tab="farms">Farms &amp; changes</button><button data-tab="oases">Oasis farm</button></nav>
+  <nav class="tabs"><button data-tab="map" class="on">Map</button><button data-tab="plans">Alliance plans</button><button data-tab="farms">Farms &amp; changes</button><button data-tab="oases">Oasis farm</button><button data-tab="attacks">Attacks</button></nav>
   <button id="copyLink" title="Copy a link to exactly this view: position, zoom, filters, highlighted regions, overlay and open panel">🔗 Copy link</button>
 </div>
 <div id="app">
@@ -414,6 +427,39 @@
       <div class="pmsg" id="oMsg"></div>
       <div class="note" id="oNote" style="margin-top:8px"></div>
       <div class="tw"><table class="ptab ftab" id="oTab"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+</div>
+<div id="attacks" hidden>
+  <div class="pwrap">
+    <div class="phead"><h2>Attacks</h2><select id="aMode" title="Attack: hits and fakes landing at one time. Defence: support arriving before a time"><option value="attack">attack plan</option><option value="defence">defence plan</option></select><span class="note">saved in this browser; share it with <b>Copy plan link</b> · all times are server time</span>
+      <div class="pbtns"><label class="note" style="display:inline-flex;gap:5px;align-items:center"><input type="checkbox" id="aMap"> lines on map</label><button id="aShow" title="Open the Map tab zoomed to this plan">Show on map</button><button id="aLink" class="primary" title="A link that contains the whole plan: targets, attackers, settings, assignments and landing time">Copy plan link</button><button id="aClear">New plan</button></div></div>
+    <div class="pmsg" id="aMsg"></div>
+    <div class="pcard">
+      <header><h3 id="aTH">Targets</h3><span class="note" id="aTN">real or fake per target</span></header>
+      <div class="apick" id="tPick"></div>
+      <div class="tw"><table class="ptab ftab" id="tTab"><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div class="pcard">
+      <header><h3 id="aSH">Attacking villages</h3><span class="note">Tournament Square counts beyond 20 fields; hero boots only when the hero goes with the army</span></header>
+      <div class="apick" id="sPick"></div>
+      <div class="tw"><table class="ptab ftab" id="sTab"><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div class="pcard">
+      <header><h3>Travel times</h3><span class="note">click a cell to send that village to that target; click again to remove</span></header>
+      <div class="fctl">
+        <label id="aLandL" title="When the first wave should land (or support arrive), in server time. Formats: 2026-12-10 06:00:00 · 10.12.2026 06:00:00 · 06:00:00 (the next time it's 06:00)">Land at <input type="text" id="aLand" class="wide" placeholder="2026-12-10 06:00:00"></label>
+        <label title="The game server's time zone (the clock shown in the game), so everyone reads the same times. Stored in the plan link">Server time = UTC <input type="number" id="aTz" step="1" min="-12" max="14" style="width:52px"></label>
+        <label title="Wave 2 lands this many seconds after wave 1, wave 3 after wave 2, and so on">Waves <input type="number" id="aGap" min="0" step="1" style="width:52px"> s apart</label>
+        <span class="note" id="aNow"></span>
+      </div>
+      <div class="note" id="aGridNote"></div>
+      <div class="tw"><table class="ptab ftab" id="aGrid"><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div class="pcard">
+      <header><h3>Schedule</h3><span class="note">every send in order · enter troop counts (the slowest unit with a count sets the speed) · copy a player's part as an in-game message</span></header>
+      <div class="csum" id="aCopy"></div>
+      <div class="tw"><table class="ptab ftab" id="aSched"><thead></thead><tbody></tbody></table></div>
     </div>
   </div>
 </div>
@@ -643,6 +689,7 @@ function draw(){
       if (ol && fs>=10){ const f2=Math.max(9,fs*.62); ctx.font=`500 ${f2}px system-ui`; const t=ol.map(ovText).join(' / ');
         ctx.strokeText(t,X,Y+fs*.6+f2*.6); ctx.fillStyle='rgba(255,255,255,.9)'; ctx.fillText(t,X,Y+fs*.6+f2*.6); } }
   }
+  try{ drawAtkLines(); }catch(e){}
   afterDraw(); captureView(); syncUrlSoon();
 }
 // ---------- villages ----------
@@ -933,12 +980,12 @@ try{ if (localStorage.getItem('travian-rog-x2-list')){ document.getElementById('
 let needFit=false;
 let curTab='map';
 function setTab(t){
-  if (!['map','plans','farms','oases'].includes(t)) t='map'; curTab=t;
-  document.getElementById('app').hidden=t!=='map'; document.getElementById('plans').hidden=t!=='plans'; document.getElementById('farms').hidden=t!=='farms'; document.getElementById('oases').hidden=t!=='oases';
+  if (!['map','plans','farms','oases','attacks'].includes(t)) t='map'; curTab=t;
+  document.getElementById('app').hidden=t!=='map'; document.getElementById('plans').hidden=t!=='plans'; document.getElementById('farms').hidden=t!=='farms'; document.getElementById('oases').hidden=t!=='oases'; document.getElementById('attacks').hidden=t!=='attacks';
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
   const hash=t==='map'?'':'#'+t;
   if (location.hash !== hash) history.replaceState(null,'', location.pathname+location.search+hash);
-  if (t==='plans') renderPlans(); else if (t==='farms') renderFarms(); else if (t==='oases') renderOases(); else { if (needFit||!(scale>0.5)) { fit(); needFit=false; } applyView(); renderOverlayPanel(); paintBase(); draw(); }
+  if (t==='plans') renderPlans(); else if (t==='farms') renderFarms(); else if (t==='oases') renderOases(); else if (t==='attacks') renderAttacks(); else { if (needFit||!(scale>0.5)) { fit(); needFit=false; } applyView(); renderOverlayPanel(); paintBase(); draw(); }
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 
@@ -1762,6 +1809,230 @@ fEl('oCopy').onclick=async e=>{
   setTimeout(()=>btn.textContent=old,1600);
 };
 
+// ---------- attacks: group attack, fake & defence coordinator ----------
+// Plan = targets, sending villages with their speed settings, the sends (attacker → target, wave, troops, hero),
+// a landing time and the gap between waves. Saved in localStorage and shared as a link (#attacks=<base64 JSON>).
+// Villages are kept by coordinates; names come from today's map.sql. All times are server time (time zone set in the plan).
+const ATK_KEY='travian-rog-x2-attack', SRV_SPEED=2;   // x2 server: troops move twice as fast (checked: Gaul swordsman, √2 fields = 7:04)
+const UNITS={
+  1:[['Legionnaire',6],['Praetorian',5],['Imperian',7],['Equites Legati',16],['Equites Imperatoris',14],['Equites Caesaris',10],['Battering ram',4],['Fire catapult',3],['Senator',4],['Settler',5]],
+  2:[['Clubswinger',7],['Spearman',7],['Axeman',6],['Scout',9],['Paladin',10],['Teutonic Knight',9],['Ram',4],['Catapult',3],['Chief',4],['Settler',5]],
+  3:[['Phalanx',7],['Swordsman',6],['Pathfinder',17],['Theutates Thunder',19],['Druidrider',16],['Haeduan',13],['Ram',4],['Trebuchet',3],['Chieftain',5],['Settler',5]],
+  6:[['Slave Militia',7],['Ash Warden',6],['Khopesh Warrior',7],['Sopdu Explorer',16],['Anhur Guard',15],['Resheph Chariot',10],['Ram',4],['Stone Catapult',3],['Nomarch',4],['Settler',5]],
+  7:[['Mercenary',7],['Bowman',6],['Spotter',19],['Steppe Rider',16],['Marksman',15],['Marauder',14],['Ram',4],['Catapult',3],['Logades',5],['Settler',5]],
+  8:[['Hoplite',6],['Sentinel',9],['Shieldsman',8],['Twinsteel Therion',6],['Elpida Rider',16],['Corinthian Crusher',9],['Ram',4],['Ballista',3],['Ephor',4],['Settler',5]],
+};
+const unitsOf=tr=>UNITS[tr]||UNITS[2];
+const ARTS=[[1,'none'],[1.5,'great Titan boots ×1.5'],[2,'small Titan boots ×2'],[3,'unique Titan boots ×3']];
+const BOOTS=[0,25,50,75];
+const KIND_COL={real:'#ff5a5a', fake:'#6ea8ff', support:'#3fdc6e'};
+const atkDefault=()=>({mode:'attack', t:[], a:[], s:[], land:'', tz:-new Date().getTimezoneOffset()/60, gap:1, map:1});
+// a = [x, y, defaultUnitIdx, tsLevel, heroDefault(0/1), bootsPct, artifactMult, heroSpeed]
+// s = {k:'ax|ay>tx|ty', w:wave, u:[count per unit], h:hero goes(0/1)}
+function atkNorm(p){
+  const o=Object.assign(atkDefault(), p||{});
+  o.a=o.a.map(a=>{ a=a.slice(); while (a.length<8) a.push([0,0,0,0,0,0,1,7][a.length]); return a; });
+  o.s=o.s.map(x=>typeof x==='string' ? {k:x, w:1, u:[], h:(o.a.find(a=>a[0]+'|'+a[1]===x.split('>')[0])||[])[4]?1:0} : {k:x.k, w:+x.w||1, u:Array.isArray(x.u)?x.u.map(n=>+n||0):[], h:x.h?1:0});
+  return o;
+}
+let atk=atkDefault(); try{ atk=atkNorm(JSON.parse(localStorage.getItem(ATK_KEY)||'null')); }catch(e){}
+function atkSave(){ try{ localStorage.setItem(ATK_KEY, JSON.stringify(atk)); }catch(e){} }
+const isDef=()=>atk.mode==='defence';
+const b64e=str=>btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const b64d=b=>new TextDecoder().decode(Uint8Array.from(atob(b.replace(/-/g,'+').replace(/_/g,'/')), c=>c.charCodeAt(0)));
+function atkFromLink(b){
+  let p=null; try{ p=JSON.parse(b64d(b)); }catch(e){}
+  history.replaceState(null,'', location.pathname+location.search+'#attacks');
+  if (!p || !Array.isArray(p.t)){ setTimeout(()=>{ fEl('aMsg').className='pmsg err'; fEl('aMsg').textContent='This plan link is damaged; your own plan was kept.'; },0); return; }
+  const theirs=atkNorm(p);
+  if (JSON.stringify(atk)!==JSON.stringify(theirs) && (atk.t.length||atk.a.length) && !confirm('Open the plan from this link? It replaces the plan saved in this browser.')) return;
+  atk=theirs; atkSave();
+  setTimeout(()=>{ fEl('aMsg').className='pmsg ok'; fEl('aMsg').textContent=`Plan loaded from the link: ${atk.t.length} targets, ${atk.a.length} sending villages, ${atk.s.length} sends.`; },0);
+}
+const vxy=(x,y)=>vAt.get((200-y)*N+(x-MIN));
+const vLabel=(x,y)=>{ const v=vxy(x,y); return v?{name:v[4], player:v[5], ally:v[6], tribe:v[3], pop:v[7]}:{name:'?', player:'', ally:'', tribe:0, pop:0}; };
+const xyKey=(x,y)=>x+'|'+y;
+const PL=new Map();   // player → {ally, vs:[v]}
+for (const v of V){ let p=PL.get(v[5]); if (!p) PL.set(v[5], p={ally:v[6], vs:[]}); p.vs.push(v); }
+function buildPicker(id, onAdd){
+  const el=fEl(id);
+  el.innerHTML=`<label>Alliance <select data-r="ally"><option value="*">any</option><option value="">no alliance</option>${allies.filter(a=>a.tag).map(a=>`<option value="${esc(a.tag)}">${esc(a.tag)} (${a.players.size})</option>`).join('')}</select></label>
+    <label>Player <select data-r="pl"></select></label>
+    <label>Village <select data-r="vil"></select></label>
+    <button data-r="add1">Add village</button><button data-r="addAll">Add all villages</button>
+    <span class="note">or</span><label><input type="text" data-r="xy" placeholder="x|y" style="width:80px"></label><button data-r="addXY">Add</button>`;
+  const q=r=>el.querySelector(`[data-r=${r}]`);
+  const fillPl=()=>{ const a=q('ally').value; const ps=[...PL.entries()].filter(([,p])=>a==='*'||p.ally===a).sort((x,y)=>x[0].localeCompare(y[0]));
+    q('pl').innerHTML=ps.map(([n,p])=>`<option value="${esc(n)}">${esc(n)} (${p.vs.length})</option>`).join(''); fillVil(); };
+  const fillVil=()=>{ const p=PL.get(q('pl').value); q('vil').innerHTML=(p?p.vs:[]).slice().sort((a,b)=>b[7]-a[7]).map(v=>`<option value="${v[0]}|${v[1]}">${esc(v[4])} (${v[0]}|${v[1]}) ${v[7]}</option>`).join(''); };
+  q('ally').onchange=fillPl; q('pl').onchange=fillVil; fillPl();
+  q('add1').onclick=()=>{ const xy=parseXY(q('vil').value); if (xy) onAdd([xy]); };
+  q('addAll').onclick=()=>{ const p=PL.get(q('pl').value); if (p) onAdd(p.vs.map(v=>({x:v[0],y:v[1]}))); };
+  const addXY=()=>{ const xy=parseXY(q('xy').value); if (!xy){ q('xy').focus(); return; } onAdd([xy]); q('xy').value=''; };
+  q('addXY').onclick=addXY; q('xy').onkeydown=e=>{ if (e.key==='Enter') addXY(); };
+}
+function addTargets(list){ for (const {x,y} of list) if (!atk.t.some(t=>t[0]===x&&t[1]===y)) atk.t.push([x,y,isDef()?'support':'real']); atkSave(); renderAttacks(); }
+function addSources(list){ for (const {x,y} of list) if (!atk.a.some(a=>a[0]===x&&a[1]===y)){ const us=unitsOf(vLabel(x,y).tribe); const slow=us.findIndex(u=>u[1]===3);
+  atk.a.push([x,y,isDef()?0:Math.max(0,slow),0,0,0,1,7]); } atkSave(); renderAttacks(); }
+buildPicker('tPick', addTargets); buildPicker('sPick', addSources);
+const findA=k=>atk.a.find(a=>xyKey(a[0],a[1])===k.split('>')[0]);
+const findT=k=>atk.t.find(t=>xyKey(t[0],t[1])===k.split('>')[1]);
+// speed in fields/hour of what is sent: the slowest unit with a count (or the village's default unit), and the hero if he goes
+function sendSpeed(a, u, hero){
+  const us=unitsOf(vLabel(a[0],a[1]).tribe); let v=Infinity;
+  (u||[]).forEach((n,i)=>{ if (n>0 && us[i]) v=Math.min(v, us[i][1]); });
+  if (v===Infinity) v=(us[a[2]]||us[0])[1];
+  if (hero) v=Math.min(v, +a[7]||7);
+  return v;
+}
+function travelSec(a, t, u, hero){
+  const d=Math.hypot(a[0]-t[0], a[1]-t[1]), v=sendSpeed(a,u,hero)*SRV_SPEED*(+a[6]||1), f=1+(+a[3]||0)*0.2+(hero?(+a[5]||0)/100:0);
+  return Math.round((d<=20 ? d/v : 20/v+(d-20)/(v*f))*3600);
+}
+const hms=s=>{ s=Math.max(0,Math.round(s)); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return `${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`; };
+const tzMs=()=>(+atk.tz||0)*36e5;
+const pad=n=>String(n).padStart(2,'0');
+const srvFmt=(ms, withDate)=>{ const d=new Date(ms+tzMs()); return (withDate?`${pad(d.getUTCDate())}.${pad(d.getUTCMonth()+1)}.${d.getUTCFullYear()} `:'')+`${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`; };
+function landMs(){
+  const t=(atk.land||'').trim(); if (!t) return null; let m;
+  if ((m=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/))) return Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))-tzMs();
+  if ((m=t.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})\.?,?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/))) return Date.UTC(+m[3]<100?2000+ +m[3]:+m[3],m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0))-tzMs();
+  if ((m=t.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/))){ const n=new Date(Date.now()+tzMs()); let ms=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate(),+m[1],+m[2],+(m[3]||0))-tzMs(); if (ms<Date.now()) ms+=864e5; return ms; }
+  return NaN;
+}
+const sendKey=(a,t)=>xyKey(a[0],a[1])+'>'+xyKey(t[0],t[1]);
+const troopTxt=(a,s)=>{ const us=unitsOf(vLabel(a[0],a[1]).tribe); const p=(s.u||[]).map((n,i)=>n>0&&us[i]?`${n} ${us[i][0]}`:null).filter(Boolean);
+  if (!p.length) p.push((us[a[2]]||us[0])[0]+' (count not set)'); if (s.h) p.push('hero'); return p.join(', '); };
+function attackRows(){
+  const L=landMs(), rows=[];
+  atk.s.forEach((s,idx)=>{ const a=findA(s.k), t=findT(s.k); if (!a||!t) return;
+    const tr=travelSec(a,t,s.u,s.h), A=vLabel(a[0],a[1]), T=vLabel(t[0],t[1]), land=L>0?L+(s.w-1)*(+atk.gap||0)*1000:null;
+    rows.push({idx,s,a,t,A,T,tr,kind:isDef()?'support':t[2],land,send:land!=null?land-tr*1000:null}); });
+  return rows.sort((x,y)=>(x.send??0)-(y.send??0) || x.s.w-y.s.w || x.A.player.localeCompare(y.A.player));
+}
+function renderAttacks(){
+  const D=isDef();
+  fEl('aMode').value=atk.mode;
+  if (document.activeElement!==fEl('aLand')) fEl('aLand').value=atk.land||'';
+  if (document.activeElement!==fEl('aTz')) fEl('aTz').value=atk.tz;
+  if (document.activeElement!==fEl('aGap')) fEl('aGap').value=atk.gap;
+  fEl('aMap').checked=!!atk.map;
+  fEl('aTH').textContent=D?'Villages to defend':'Targets'; fEl('aTN').textContent=D?'where the support has to arrive':'real or fake per target';
+  fEl('aSH').textContent=D?'Supporting villages':'Attacking villages';
+  fEl('aLandL').firstChild.textContent=D?'Arrive by ':'Land at ';
+  // targets
+  fEl('tTab').tHead.innerHTML=`<tr>${D?'':'<th>Kind</th>'}<th>Village</th><th>x|y</th><th>Player</th><th>Alliance</th><th class="num">Pop</th><th class="num">Sends</th><th></th></tr>`;
+  fEl('tTab').tBodies[0].innerHTML=atk.t.map((t,i)=>{ const L=vLabel(t[0],t[1]); const n=atk.s.filter(s=>s.k.endsWith('>'+xyKey(t[0],t[1]))).length;
+    return `<tr>${D?'':`<td><select class="sm" data-ti="${i}" data-f="kind"><option value="real"${t[2]==='real'?' selected':''}>real</option><option value="fake"${t[2]==='fake'?' selected':''}>fake</option></select></td>`}<td>${esc(L.name)}</td><td><a class="tv" href="${TRAVIAN}/position_details.php?x=${t[0]}&amp;y=${t[1]}" target="_blank" rel="noopener">${t[0]}|${t[1]} ↗</a></td><td>${esc(L.player)}</td><td>${esc(L.ally)}</td><td class="num">${L.pop||''}</td><td class="num">${n||''}</td><td><button data-ti="${i}" data-f="del" title="Remove">✕</button></td></tr>`; }).join('')
+    || `<tr><td colspan="8" class="note">Nothing yet. Pick an alliance, player and village above, or type coordinates.</td></tr>`;
+  // senders
+  fEl('sTab').tHead.innerHTML='<tr><th>Village</th><th>x|y</th><th>Player</th><th>Tribe</th><th title="Used for the travel-time grid and for sends without troop counts">Main unit</th><th title="Tournament Square level: +20% per level beyond 20 fields">TS</th><th title="New sends from this village take the hero along">Hero</th><th title="Hero\'s own speed in fields/hour (base, with horse more)">Hero speed</th><th title="Hero boots: extra speed beyond 20 fields, only when the hero goes">Boots</th><th title="Titan boots artifact: multiplies the speed">Artifact</th><th class="num">Sends</th><th></th></tr>';
+  fEl('sTab').tBodies[0].innerHTML=atk.a.map((a,i)=>{ const L=vLabel(a[0],a[1]); const n=atk.s.filter(s=>s.k.startsWith(xyKey(a[0],a[1])+'>')).length;
+    return `<tr><td>${esc(L.name)}</td><td>${a[0]}|${a[1]}</td><td>${esc(L.player)}</td><td>${TRIBES[L.tribe]?.[0]||''}</td>
+      <td><select class="sm" data-ai="${i}" data-f="2">${unitsOf(L.tribe).map((u,j)=>`<option value="${j}"${+a[2]===j?' selected':''}>${u[0]} (${u[1]})</option>`).join('')}</select></td>
+      <td><input class="sm" type="number" min="0" max="20" data-ai="${i}" data-f="3" value="${a[3]}"></td>
+      <td><input type="checkbox" data-ai="${i}" data-f="4"${a[4]?' checked':''}></td>
+      <td><input class="sm" type="number" min="1" step="1" data-ai="${i}" data-f="7" value="${a[7]}"></td>
+      <td><select class="sm" data-ai="${i}" data-f="5">${BOOTS.map(b=>`<option value="${b}"${+a[5]===b?' selected':''}>${b?'+'+b+'%':'none'}</option>`).join('')}</select></td>
+      <td><select class="sm" data-ai="${i}" data-f="6">${ARTS.map(([m,l])=>`<option value="${m}"${+a[6]===m?' selected':''}>${l}</option>`).join('')}</select></td>
+      <td class="num">${n||''}</td><td><button data-ai="${i}" data-f="del" title="Remove">✕</button></td></tr>`; }).join('')
+    || '<tr><td colspan="12" class="note">No villages yet.</td></tr>';
+  renderAtkGrid(); renderSchedule(); if (atk.map) paintAtkLater();
+}
+function renderAtkGrid(){
+  const L=landMs(), now=Date.now(), D=isDef();
+  fEl('aNow').textContent=`server time now ${srvFmt(now,true)}`+(L===null?'':Number.isNaN(L)?' · time not understood':` · ${D?'arrive by':'landing'} ${srvFmt(L,true)}`);
+  fEl('aGridNote').textContent = !atk.t.length||!atk.a.length ? 'Add both sides to see travel times.' : (L>0 ? `Each cell: travel time with the main unit (and hero if ticked), and when to send. Greyed out: already too late.` : 'Each cell: travel time with the main unit. Enter a time to see when to send.')+' Click a cell to add a send (wave 1); click again to remove all its sends.';
+  if (!atk.t.length||!atk.a.length){ fEl('aGrid').tHead.innerHTML=''; fEl('aGrid').tBodies[0].innerHTML=''; return; }
+  const cnt=new Map(); for (const s of atk.s) cnt.set(s.k,(cnt.get(s.k)||0)+1);
+  fEl('aGrid').tHead.innerHTML='<tr><th>From \\ to</th>'+atk.t.map(t=>{ const T=vLabel(t[0],t[1]); const k=D?'support':t[2]; return `<th class="tg"><span class="kind ${k}">${k}</span><br>${esc(T.name)}<br><span class="tr">${t[0]}|${t[1]} · ${esc(T.player)}</span></th>`; }).join('')+'</tr>';
+  fEl('aGrid').tBodies[0].innerHTML=atk.a.map(a=>{ const A=vLabel(a[0],a[1]), u=unitsOf(A.tribe)[a[2]]||unitsOf(A.tribe)[0];
+    return `<tr><td><b>${esc(A.name)}</b> <span class="tr">${a[0]}|${a[1]}</span><br><span class="tr">${esc(A.player)} · ${esc(u[0])}${a[4]?' + hero':''}</span></td>`+atk.t.map(t=>{
+      const tr=travelSec(a,t,null,a[4]), k=sendKey(a,t), send=L>0?L-tr*1000:null, late=send!=null&&send<now, n=cnt.get(k)||0;
+      return `<td class="cell${n?' '+(D?'support':t[2]):''}${late?' late':''}" data-k="${k}" title="${esc(A.name)} → ${esc(vLabel(t[0],t[1]).name)}: ${Math.hypot(a[0]-t[0],a[1]-t[1]).toFixed(1)} fields">${hms(tr)}${n>1?` <span class="s">×${n}</span>`:''}${send!=null?`<br><span class="s">send ${srvFmt(send, srvFmt(send,true).slice(0,10)!==srvFmt(L,true).slice(0,10))}</span>`:''}</td>`; }).join('')+'</tr>'; }).join('');
+}
+function renderSchedule(){
+  const rows=attackRows(), now=Date.now(), D=isDef();
+  fEl('aSched').tHead.innerHTML=`<tr><th>Send at</th><th>In</th><th title="Waves land the set number of seconds apart">Wave</th><th>Player</th><th>From</th><th>Troops</th><th title="Hero goes with this send (boots count only then)">Hero</th>${D?'':'<th>Kind</th>'}<th>To</th><th>Target player</th><th>Travel</th><th>${D?'Arrives':'Lands'}</th><th></th></tr>`;
+  fEl('aSched').tBodies[0].innerHTML=rows.map(r=>{ const us=unitsOf(r.A.tribe);
+    const troops=us.map((u,i)=>`<input class="tu" type="number" min="0" placeholder="${esc(u[0].slice(0,4))}" title="${esc(u[0])} (speed ${u[1]})" data-si="${r.idx}" data-u="${i}" value="${r.s.u[i]||''}">`).join('');
+    return `<tr${r.send!=null&&r.send<now?' class="past"':''}><td>${r.send!=null?srvFmt(r.send,true):''}</td><td class="cd" data-send="${r.send??''}">${r.send!=null?(r.send<now?'missed':hms((r.send-now)/1000)):''}</td>
+      <td><select class="sm" data-si="${r.idx}" data-f="w">${[1,2,3,4,5,6,7,8,9].map(w=>`<option${w===r.s.w?' selected':''}>${w}</option>`).join('')}</select></td>
+      <td>${esc(r.A.player)}</td><td>${esc(r.A.name)} <span class="tr">${r.a[0]}|${r.a[1]}</span></td><td class="troops">${troops}</td>
+      <td><input type="checkbox" data-si="${r.idx}" data-f="h"${r.s.h?' checked':''}></td>${D?'':`<td><span class="kind ${r.kind}">${r.kind}</span></td>`}
+      <td>${esc(r.T.name)} <span class="tr">${r.t[0]}|${r.t[1]}</span></td><td>${esc(r.T.player)}</td><td>${hms(r.tr)}</td><td>${r.land!=null?srvFmt(r.land,true):''}</td>
+      <td><button data-si="${r.idx}" data-f="dup" title="Add the next wave from this village to this target">+ wave</button> <button data-si="${r.idx}" data-f="del" title="Remove this send">✕</button></td></tr>`; }).join('')
+    || `<tr><td colspan="13" class="note">No sends yet: click cells in the travel-time grid.</td></tr>`;
+  const players=[...new Set(rows.map(r=>r.A.player))].sort();
+  fEl('aCopy').innerHTML=rows.length?`<button data-p="*">Copy all</button>`+players.map(p=>`<button data-p="${esc(p)}">Copy for ${esc(p)} (${rows.filter(r=>r.A.player===p).length})</button>`).join(''):'';
+}
+function atkMessage(player){
+  const L=landMs(), D=isDef(), rows=attackRows().filter(r=>player==='*'||r.A.player===player), tz=+atk.tz||0;
+  const head=`${D?'Defence':'Attack'} plan${player==='*'?'':' for '+player}: ${D?'arrive by':'land at'} ${L>0?srvFmt(L,true):'(no time set)'} server time (UTC${tz>=0?'+':''}${tz})`+(!D&&+atk.gap?`, waves ${atk.gap} s apart`:'');
+  const lines=rows.map(r=>[r.send!=null?'Send '+srvFmt(r.send,true):'Travel '+hms(r.tr), D?'SUPPORT':`${r.kind.toUpperCase()} wave ${r.s.w}`,
+    `from ${r.A.name} (${r.a[0]}|${r.a[1]})${player==='*'?' ['+r.A.player+']':''}`, `to ${r.T.name} (${r.t[0]}|${r.t[1]}) ${r.T.player}`,
+    troopTxt(r.a,r.s), r.send!=null?`travel ${hms(r.tr)}, ${D?'arrives':'lands'} ${srvFmt(r.land)}`:''].filter(Boolean).join(' · '));
+  return [head, ...lines].join('\n');
+}
+async function copyText(btn, text){ const old=btn.textContent; try{ await navigator.clipboard.writeText(text); btn.textContent='✓ Copied'; }catch(_){ window.prompt('Copy:', text); } setTimeout(()=>btn.textContent=old,1600); }
+fEl('aCopy').onclick=e=>{ const b=e.target.closest('button'); if (b) copyText(b, atkMessage(b.dataset.p)); };
+fEl('aLink').onclick=e=>{ atkSave(); copyText(e.currentTarget, location.origin+location.pathname+'#attacks='+b64e(JSON.stringify(atk))); };
+fEl('aClear').onclick=()=>{ if (!confirm('Start a new plan? The current plan in this browser is removed (links you shared keep working).')) return; const m=atk.mode, tz=atk.tz; atk=atkDefault(); atk.mode=m; atk.tz=tz; atkSave(); fEl('aMsg').textContent=''; renderAttacks(); };
+fEl('aGrid').tBodies[0].onclick=e=>{ const c=e.target.closest('td.cell'); if (!c) return; const k=c.dataset.k, has=atk.s.filter(s=>s.k===k);
+  if (has.length){ if ((has.length>1 || has.some(s=>s.u.some(n=>n>0))) && !confirm(`Remove ${has.length} send${has.length>1?'s':''} (with troop counts) from this village to this target?`)) return; atk.s=atk.s.filter(s=>s.k!==k); }
+  else { const a=findA(k); atk.s.push({k, w:1, u:[], h:a&&a[4]?1:0}); }
+  atkSave(); renderAttacks(); };
+fEl('aMode').onchange=()=>{ atk.mode=fEl('aMode').value; atkSave(); renderAttacks(); };
+fEl('aLand').addEventListener('input', ()=>{ atk.land=fEl('aLand').value.trim(); atkSave(); renderAtkGrid(); renderSchedule(); });
+fEl('aTz').addEventListener('input', ()=>{ atk.tz=+fEl('aTz').value||0; atkSave(); renderAtkGrid(); renderSchedule(); });
+fEl('aGap').addEventListener('input', ()=>{ atk.gap=Math.max(0,+fEl('aGap').value||0); atkSave(); renderSchedule(); });
+fEl('aMap').onchange=()=>{ atk.map=fEl('aMap').checked?1:0; atkSave(); };
+fEl('aShow').onclick=()=>{ atk.map=1; atkSave(); setTab('map'); fitAtk(); };
+for (const id of ['tTab','sTab']){
+  const tb=fEl(id).tBodies[0];
+  const upd=e=>{ const el=e.target, f=el.dataset.f; if (!f) return;
+    if (el.dataset.ti!=null){ const t=atk.t[+el.dataset.ti]; if (f==='del'){ const k='>'+xyKey(t[0],t[1]); atk.s=atk.s.filter(s=>!s.k.endsWith(k)); atk.t.splice(+el.dataset.ti,1); } else if (f==='kind') t[2]=el.value; }
+    else if (el.dataset.ai!=null){ const a=atk.a[+el.dataset.ai]; if (f==='del'){ const k=xyKey(a[0],a[1])+'>'; atk.s=atk.s.filter(s=>!s.k.startsWith(k)); atk.a.splice(+el.dataset.ai,1); }
+      else a[+f] = el.type==='checkbox' ? (el.checked?1:0) : +el.value; }
+    atkSave(); renderAttacks(); };
+  tb.addEventListener('change', upd); tb.addEventListener('click', e=>{ if (e.target.dataset.f==='del') upd(e); });
+}
+{ const tb=fEl('aSched').tBodies[0];
+  tb.addEventListener('change', e=>{ const el=e.target, s=atk.s[+el.dataset.si]; if (!s) return;
+    if (el.dataset.u!=null){ s.u[+el.dataset.u]=Math.max(0,+el.value||0); }
+    else if (el.dataset.f==='w') s.w=+el.value; else if (el.dataset.f==='h') s.h=el.checked?1:0; else return;
+    atkSave(); renderAttacks(); });
+  tb.addEventListener('click', e=>{ const el=e.target, s=atk.s[+el.dataset.si]; if (!s || el.tagName!=='BUTTON') return;
+    if (el.dataset.f==='del') atk.s.splice(+el.dataset.si,1);
+    else if (el.dataset.f==='dup'){ const w=Math.max(...atk.s.filter(x=>x.k===s.k).map(x=>x.w))+1; atk.s.push({k:s.k, w:Math.min(9,w), u:s.u.slice(), h:0}); }
+    atkSave(); renderAttacks(); });
+}
+// lines on the Map tab: sender → target, coloured by kind
+function drawAtkLines(){
+  if (!atk.map || !atk.s.length) return;
+  const P=(x,y)=>[ox+(x-MIN+.5)*scale, oy+(200-y+.5)*scale], seen=new Set();
+  ctx.save(); ctx.lineCap='round';
+  for (const s of atk.s){ if (seen.has(s.k)) continue; seen.add(s.k); const a=findA(s.k), t=findT(s.k); if (!a||!t) continue;
+    const [x1,y1]=P(a[0],a[1]), [x2,y2]=P(t[0],t[1]), col=KIND_COL[isDef()?'support':t[2]]||'#fff';
+    const ang=Math.atan2(y2-y1,x2-x1), hl=Math.max(7,Math.min(14,scale*1.2)), r=Math.max(3,scale*.6);
+    const ex=x2-Math.cos(ang)*r, ey=y2-Math.sin(ang)*r;
+    ctx.strokeStyle='rgba(0,0,0,.6)'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(ex,ey); ctx.stroke();
+    ctx.strokeStyle=col; ctx.lineWidth=2; ctx.setLineDash(t[2]==='fake'&&!isDef()?[6,4]:[]); ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(ex,ey); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(ex,ey); ctx.lineTo(ex-hl*Math.cos(ang-.4),ey-hl*Math.sin(ang-.4)); ctx.lineTo(ex-hl*Math.cos(ang+.4),ey-hl*Math.sin(ang+.4)); ctx.closePath(); ctx.fill(); }
+  for (const t of atk.t){ const [x,y]=P(t[0],t[1]); ctx.strokeStyle=KIND_COL[isDef()?'support':t[2]]||'#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,Math.max(5,scale*.9),0,Math.PI*2); ctx.stroke(); }
+  ctx.restore();
+}
+function fitAtk(){
+  const pts=[...atk.t, ...atk.a]; if (!pts.length) return;
+  const xs=pts.map(p=>p[0]), ys=pts.map(p=>p[1]), x0=Math.min(...xs)-3, x1=Math.max(...xs)+3, y0=Math.min(...ys)-3, y1=Math.max(...ys)+3;
+  scale=Math.max(1, Math.min(40, Math.min(main.clientWidth/(x1-x0+1), main.clientHeight/(y1-y0+1))));
+  ox=main.clientWidth/2-((x0+x1)/2-MIN+.5)*scale; oy=main.clientHeight/2-(200-(y0+y1)/2+.5)*scale; draw();
+}
+let atkPaintT=0; function paintAtkLater(){ clearTimeout(atkPaintT); atkPaintT=setTimeout(()=>{ if (curTab==='map') draw(); },50); }
+setInterval(()=>{ if (curTab!=='attacks') return; const now=Date.now();
+  document.querySelectorAll('#aSched td.cd').forEach(td=>{ const s=+td.dataset.send; if (s) td.textContent = s<now?'missed':hms((s-now)/1000); });
+  const L=landMs(); fEl('aNow').textContent=`server time now ${srvFmt(now,true)}`+(L===null?'':Number.isNaN(L)?' · time not understood':` · ${isDef()?'arrive by':'landing'} ${srvFmt(L,true)}`); }, 1000);
+
 // ---------- shareable links: map settings live in the URL's query string ----------
 // Only settings that differ from the defaults are written. A link with any of these parameters
 // replaces the settings saved in the browser; a plain link keeps them.
@@ -1816,6 +2087,7 @@ function applyUrl(){
 function applyView(){ if (!pendingView || !main.clientWidth) return; const {x,y,z}=pendingView; pendingView=null;
   scale=z; ox=main.clientWidth/2-(x-MIN+.5)*scale; oy=main.clientHeight/2-(200-y+.5)*scale; }
 document.getElementById('copyLink').onclick=async e=>{
+  if (curTab==='attacks') return fEl('aLink').click();
   syncUrl(); const btn=e.currentTarget, old=btn.textContent;
   try{ await navigator.clipboard.writeText(location.href); btn.textContent='✓ Link copied'; }
   catch(_){ window.prompt('Copy this link:', location.href); }
@@ -1893,7 +2165,8 @@ applyUrl(); applyFarmUrl();
 if (urlDay && (urlDay.day || urlDay.cmp)) setDay(DAYS.includes(urlDay.day)?urlDay.day:'', DAYS.includes(urlDay.cmp)?urlDay.cmp:'');
 fit(); applyView(); allyChanged(); refresh();
 loadPlan();
-if (['#plans','#farms','#oases'].includes(location.hash)) setTab(location.hash.slice(1));   // the map was already sized above, so no re-fit is needed later
+if (location.hash.startsWith('#attacks=')) atkFromLink(location.hash.slice(9));
+if (['#plans','#farms','#oases','#attacks'].includes(location.hash)) setTab(location.hash.slice(1));   // the map was already sized above, so no re-fit is needed later
 </script>
 </body>
 </html>
