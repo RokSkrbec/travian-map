@@ -1461,28 +1461,30 @@ function renderFarmTable(){
 }
 const CTYPES={new:'New villages', conq:'Conquered', gone:'Gone', drop:'Pop drops', ally:'Alliance changes'};
 const allyTxt=t=>t?`[${esc(t)}]`:'<span class="note">none</span>';
+const cDistCol={k:'dist',t:'Dist.',num:1,title:'Fields from your village (From, under Potential farms)',sv:r=>r.dist??1e9,f:r=>r.dist==null?'':r.dist.toFixed(1),txt:r=>r.dist==null?'':r.dist.toFixed(1)};
 const CCOLS={
-  new:[{k:'date',t:'Day'},{k:'vname',t:'Village',f:r=>esc(r.vname)+(r.extra?'<span class="tag new">new player</span>':'')},xyCol,flCol,{k:'region',t:'Region'},{k:'player',t:'Player'},{k:'ally',t:'Alliance'},{k:'tribe',t:'Tribe'},{k:'pop',t:'Pop',num:1}],
-  conq:[{k:'date',t:'Day'},{k:'vname',t:'Village'},xyCol,flCol,{k:'region',t:'Region'},{k:'extra',t:'From'},{k:'player',t:'To'},{k:'ally',t:'Alliance'},{k:'pop',t:'Pop',num:1}],
-  gone:[{k:'date',t:'Day'},{k:'vname',t:'Village',f:r=>esc(r.vname)+(r.extra?'<span class="tag">player gone</span>':'')},xyCol,flCol,{k:'region',t:'Region'},{k:'player',t:'Player'},{k:'ally',t:'Alliance'},{k:'pop',t:'Last pop',num:1}],
-  drop:[{k:'date',t:'Last drop'},{k:'vname',t:'Village'},xyCol,flCol,{k:'region',t:'Region'},{k:'player',t:'Player'},{k:'ally',t:'Alliance'},
+  new:[{k:'date',t:'Day'},{k:'vname',t:'Village',f:r=>esc(r.vname)+(r.extra?'<span class="tag new">new player</span>':'')},xyCol,cDistCol,flCol,{k:'region',t:'Region'},{k:'player',t:'Player'},{k:'ally',t:'Alliance'},{k:'tribe',t:'Tribe'},{k:'pop',t:'Pop',num:1}],
+  conq:[{k:'date',t:'Day'},{k:'vname',t:'Village'},xyCol,cDistCol,flCol,{k:'region',t:'Region'},{k:'extra',t:'From'},{k:'player',t:'To'},{k:'ally',t:'Alliance'},{k:'pop',t:'Pop',num:1}],
+  gone:[{k:'date',t:'Day'},{k:'vname',t:'Village',f:r=>esc(r.vname)+(r.extra?'<span class="tag">player gone</span>':'')},xyCol,cDistCol,flCol,{k:'region',t:'Region'},{k:'player',t:'Player'},{k:'ally',t:'Alliance'},{k:'pop',t:'Last pop',num:1}],
+  drop:[{k:'date',t:'Last drop'},{k:'vname',t:'Village'},xyCol,cDistCol,flCol,{k:'region',t:'Region'},{k:'player',t:'Player'},{k:'ally',t:'Alliance'},
     {k:'pop',t:'Pop',num:1},{k:'extra',t:'Lost',num:1,f:r=>`<span class="down">−${fmt(r.extra)}</span>`},{k:'pct',t:'%',num:1,f:r=>`${r.pct}%`}],
   ally:[{k:'date',t:'Day'},{k:'player',t:'Player'},{k:'extra',t:'From',f:r=>allyTxt(r.extra)},{k:'ally',t:'To',f:r=>allyTxt(r.ally)},{k:'pop',t:'Player pop',num:1}],
 };
 function changeRows(){
   const since=+fEl('cSince').value||1, q=fEl('cQ').value.trim().toLowerCase(), out={new:[],conq:[],gone:[],drop:[],ally:[]};
+  const from=parseXY(fEl('fFrom').value), dOf=(x,y)=>from?Math.hypot(x-from.x,y-from.y):null;
   // population drops: every day-to-day decrease in the window, added up per village (catapults, conquest, …)
   const st=Math.max(0,HL-since);
   V.forEach((v,i)=>{ const s=H.vp[i]; if (!s) return; let drop=0, last=-1;
     for (let k=st;k<=HL;k++){ if (s[k]<0) continue; if (k>st && s[k-1]>=0 && s[k]<s[k-1]){ drop+=s[k-1]-s[k]; last=k; } }
     if (!drop) return;
     const r={type:'drop', date:dayOf(H.dates[last]), day:last, x:v[0], y:v[1], xy:`${v[0]}|${v[1]}`, region:v[2]>=0?names[v[2]]:'', vname:v[4], player:v[5], ally:v[6],
-      pop:v[7], fl:flOf(v[0],v[1]), extra:drop, pct:Math.min(100,Math.round(100*drop/Math.max(...s.slice(st)))), s};
+      pop:v[7], fl:flOf(v[0],v[1]), dist:dOf(v[0],v[1]), extra:drop, pct:Math.min(100,Math.round(100*drop/Math.max(...s.slice(st)))), s};
     if (q && !`${r.vname} ${r.player} ${r.ally} ${r.region} ${r.xy}`.toLowerCase().includes(q)) return;
     out.drop.push(r); });
   for (const e of H.ev){ if (e[1]<=HL-since) continue;
     const r={type:e[0], date:dayOf(H.dates[e[1]]), day:e[1], x:e[2], y:e[3], xy:e[0]==='ally'?'':`${e[2]}|${e[3]}`, region:e[0]==='ally'?'':regionAt(e[2],e[3]),
-      vname:e[4], player:e[5], ally:e[6], pop:e[7], tribe:(TRIBES[e[8]]||[''])[0], extra:e[9], fl:e[0]==='ally'?'':flOf(e[2],e[3])};
+      vname:e[4], player:e[5], ally:e[6], pop:e[7], tribe:(TRIBES[e[8]]||[''])[0], extra:e[9], fl:e[0]==='ally'?'':flOf(e[2],e[3]), dist:e[0]==='ally'?null:dOf(e[2],e[3])};
     if (q && !`${r.vname} ${r.player} ${r.ally} ${r.region} ${r.xy} ${r.extra}`.toLowerCase().includes(q)) continue;
     out[r.type]?.push(r); }
   return out;
@@ -1907,7 +1909,7 @@ function attackRows(){
   const L=landMs(), rows=[];
   atk.s.forEach((s,idx)=>{ const a=findA(s.k), t=findT(s.k); if (!a||!t) return;
     const tr=travelSec(a,t,s.u,s.h), A=vLabel(a[0],a[1]), T=vLabel(t[0],t[1]), land=L>0?L+(s.w-1)*(+atk.gap||0)*1000:null;
-    rows.push({idx,s,a,t,A,T,tr,kind:isDef()?'support':t[2],land,send:land!=null?land-tr*1000:null}); });
+    rows.push({idx,s,a,t,A,T,tr,d:Math.hypot(a[0]-t[0],a[1]-t[1]),kind:isDef()?'support':t[2],land,send:land!=null?land-tr*1000:null}); });
   return rows.sort((x,y)=>(x.send??0)-(y.send??0) || x.s.w-y.s.w || x.A.player.localeCompare(y.A.player));
 }
 function renderAttacks(){
@@ -1942,27 +1944,27 @@ function renderAttacks(){
 function renderAtkGrid(){
   const L=landMs(), now=Date.now(), D=isDef();
   fEl('aNow').textContent=`server time now ${srvFmt(now,true)}`+(L===null?'':Number.isNaN(L)?' · time not understood':` · ${D?'arrive by':'landing'} ${srvFmt(L,true)}`);
-  fEl('aGridNote').textContent = !atk.t.length||!atk.a.length ? 'Add both sides to see travel times.' : (L>0 ? `Each cell: travel time with the main unit (and hero if ticked), and when to send. Greyed out: already too late.` : 'Each cell: travel time with the main unit. Enter a time to see when to send.')+' Click a cell to add a send (wave 1); click again to remove all its sends.';
+  fEl('aGridNote').textContent = !atk.t.length||!atk.a.length ? 'Add both sides to see travel times.' : (L>0 ? `Each cell: travel time with the main unit (and hero if ticked), distance in fields (f), and when to send. Greyed out: already too late.` : 'Each cell: travel time with the main unit and distance in fields (f). Enter a time to see when to send.')+' Click a cell to add a send (wave 1); click again to remove all its sends.';
   if (!atk.t.length||!atk.a.length){ fEl('aGrid').tHead.innerHTML=''; fEl('aGrid').tBodies[0].innerHTML=''; return; }
   const cnt=new Map(); for (const s of atk.s) cnt.set(s.k,(cnt.get(s.k)||0)+1);
   fEl('aGrid').tHead.innerHTML='<tr><th>From \\ to</th>'+atk.t.map(t=>{ const T=vLabel(t[0],t[1]); const k=D?'support':t[2]; return `<th class="tg"><span class="kind ${k}">${k}</span><br>${esc(T.name)}<br><span class="tr">${t[0]}|${t[1]} · ${esc(T.player)}</span></th>`; }).join('')+'</tr>';
   fEl('aGrid').tBodies[0].innerHTML=atk.a.map(a=>{ const A=vLabel(a[0],a[1]), u=unitsOf(A.tribe)[a[2]]||unitsOf(A.tribe)[0];
     return `<tr><td><b>${esc(A.name)}</b> <span class="tr">${a[0]}|${a[1]}</span><br><span class="tr">${esc(A.player)} · ${esc(u[0])}${a[4]?' + hero':''}</span></td>`+atk.t.map(t=>{
       const tr=travelSec(a,t,null,a[4]), k=sendKey(a,t), send=L>0?L-tr*1000:null, late=send!=null&&send<now, n=cnt.get(k)||0;
-      return `<td class="cell${n?' '+(D?'support':t[2]):''}${late?' late':''}" data-k="${k}" title="${esc(A.name)} → ${esc(vLabel(t[0],t[1]).name)}: ${Math.hypot(a[0]-t[0],a[1]-t[1]).toFixed(1)} fields">${hms(tr)}${n>1?` <span class="s">×${n}</span>`:''}${send!=null?`<br><span class="s">send ${srvFmt(send, srvFmt(send,true).slice(0,10)!==srvFmt(L,true).slice(0,10))}</span>`:''}</td>`; }).join('')+'</tr>'; }).join('');
+      return `<td class="cell${n?' '+(D?'support':t[2]):''}${late?' late':''}" data-k="${k}" title="${esc(A.name)} → ${esc(vLabel(t[0],t[1]).name)}">${hms(tr)} <span class="s">${Math.hypot(a[0]-t[0],a[1]-t[1]).toFixed(1)} f</span>${n>1?` <span class="s">×${n}</span>`:''}${send!=null?`<br><span class="s">send ${srvFmt(send, srvFmt(send,true).slice(0,10)!==srvFmt(L,true).slice(0,10))}</span>`:''}</td>`; }).join('')+'</tr>'; }).join('');
 }
 function renderSchedule(){
   const rows=attackRows(), now=Date.now(), D=isDef();
-  fEl('aSched').tHead.innerHTML=`<tr><th>Send at</th><th>In</th><th title="Waves land the set number of seconds apart">Wave</th><th>Player</th><th>From</th><th>Troops</th><th title="Hero goes with this send (boots count only then)">Hero</th>${D?'':'<th>Kind</th>'}<th>To</th><th>Target player</th><th>Travel</th><th>${D?'Arrives':'Lands'}</th><th></th></tr>`;
+  fEl('aSched').tHead.innerHTML=`<tr><th>Send at</th><th>In</th><th title="Waves land the set number of seconds apart">Wave</th><th>Player</th><th>From</th><th>Troops</th><th title="Hero goes with this send (boots count only then)">Hero</th>${D?'':'<th>Kind</th>'}<th>To</th><th>Target player</th><th class="num" title="Distance in fields">Dist.</th><th>Travel</th><th>${D?'Arrives':'Lands'}</th><th></th></tr>`;
   fEl('aSched').tBodies[0].innerHTML=rows.map(r=>{ const us=unitsOf(r.A.tribe);
     const troops=us.map((u,i)=>`<input class="tu" type="number" min="0" placeholder="${esc(u[0].slice(0,4))}" title="${esc(u[0])} (speed ${u[1]})" data-si="${r.idx}" data-u="${i}" value="${r.s.u[i]||''}">`).join('');
     return `<tr${r.send!=null&&r.send<now?' class="past"':''}><td>${r.send!=null?srvFmt(r.send,true):''}</td><td class="cd" data-send="${r.send??''}">${r.send!=null?(r.send<now?'missed':hms((r.send-now)/1000)):''}</td>
       <td><select class="sm" data-si="${r.idx}" data-f="w">${[1,2,3,4,5,6,7,8,9].map(w=>`<option${w===r.s.w?' selected':''}>${w}</option>`).join('')}</select></td>
       <td>${esc(r.A.player)}</td><td>${esc(r.A.name)} <span class="tr">${r.a[0]}|${r.a[1]}</span></td><td class="troops">${troops}</td>
       <td><input type="checkbox" data-si="${r.idx}" data-f="h"${r.s.h?' checked':''}></td>${D?'':`<td><span class="kind ${r.kind}">${r.kind}</span></td>`}
-      <td>${esc(r.T.name)} <span class="tr">${r.t[0]}|${r.t[1]}</span></td><td>${esc(r.T.player)}</td><td>${hms(r.tr)}</td><td>${r.land!=null?srvFmt(r.land,true):''}</td>
+      <td>${esc(r.T.name)} <span class="tr">${r.t[0]}|${r.t[1]}</span></td><td>${esc(r.T.player)}</td><td class="num">${r.d.toFixed(1)}</td><td>${hms(r.tr)}</td><td>${r.land!=null?srvFmt(r.land,true):''}</td>
       <td><button data-si="${r.idx}" data-f="dup" title="Add the next wave from this village to this target">+ wave</button> <button data-si="${r.idx}" data-f="del" title="Remove this send">✕</button></td></tr>`; }).join('')
-    || `<tr><td colspan="13" class="note">No sends yet: click cells in the travel-time grid.</td></tr>`;
+    || `<tr><td colspan="14" class="note">No sends yet: click cells in the travel-time grid.</td></tr>`;
   const players=[...new Set(rows.map(r=>r.A.player))].sort();
   fEl('aCopy').innerHTML=rows.length?`<button data-p="*">Copy all</button>`+players.map(p=>`<button data-p="${esc(p)}">Copy for ${esc(p)} (${rows.filter(r=>r.A.player===p).length})</button>`).join(''):'';
 }
@@ -1971,7 +1973,7 @@ function atkMessage(player){
   const head=`${D?'Defence':'Attack'} plan${player==='*'?'':' for '+player}: ${D?'arrive by':'land at'} ${L>0?srvFmt(L,true):'(no time set)'} server time (UTC${tz>=0?'+':''}${tz})`+(!D&&+atk.gap?`, waves ${atk.gap} s apart`:'');
   const lines=rows.map(r=>[r.send!=null?'Send '+srvFmt(r.send,true):'Travel '+hms(r.tr), D?'SUPPORT':`${r.kind.toUpperCase()} wave ${r.s.w}`,
     `from ${r.A.name} (${r.a[0]}|${r.a[1]})${player==='*'?' ['+r.A.player+']':''}`, `to ${r.T.name} (${r.t[0]}|${r.t[1]}) ${r.T.player}`,
-    troopTxt(r.a,r.s), r.send!=null?`travel ${hms(r.tr)}, ${D?'arrives':'lands'} ${srvFmt(r.land)}`:''].filter(Boolean).join(' · '));
+    troopTxt(r.a,r.s), `${r.d.toFixed(1)} fields`, r.send!=null?`travel ${hms(r.tr)}, ${D?'arrives':'lands'} ${srvFmt(r.land)}`:''].filter(Boolean).join(' · '));
   return [head, ...lines].join('\n');
 }
 async function copyText(btn, text){ const old=btn.textContent; try{ await navigator.clipboard.writeText(text); btn.textContent='✓ Copied'; }catch(_){ window.prompt('Copy:', text); } setTimeout(()=>btn.textContent=old,1600); }

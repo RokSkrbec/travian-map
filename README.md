@@ -42,7 +42,7 @@ Plans group attacks with fakes, or defence (support that has to arrive before a 
 
 Travel time = distance / (unit speed × 2 for this x2 server × artifact); beyond 20 fields the rest of the way is sped up by +20% per TS level plus the boots (boots only when the hero goes). The slowest unit sent sets the speed. Checked against the game: a Gaul swordsman over √2 fields takes 7:04.
 
-The grid shows every sender → target pair with travel and send time; click a cell to add a send. In the schedule each send gets a wave (waves land the set number of seconds apart), troop counts and the hero, and sends are listed in order with live countdowns. "Copy for <player>" gives each player's sends as text for an in-game message. All times are server time; the server's UTC offset is part of the plan. "Copy plan link" puts the whole plan in a link (nothing is stored on a server), and "Show on map" draws the sends as lines on the Map tab (red real, blue dashed fake, green support).
+The grid shows every sender → target pair with travel time, distance in fields and send time; click a cell to add a send. In the schedule each send gets a wave (waves land the set number of seconds apart), troop counts and the hero, and sends are listed in order with live countdowns. "Copy for <player>" gives each player's sends as text for an in-game message. All times are server time; the server's UTC offset is part of the plan. "Copy plan link" puts the whole plan in a link (nothing is stored on a server), and "Show on map" draws the sends as lines on the Map tab (red real, blue dashed fake, green support).
 
 ## Files
 
