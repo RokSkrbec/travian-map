@@ -38,11 +38,17 @@ Enter your village's coordinates, a minimum crop upkeep (rat/spider/snake/bat 1,
 
 ## Attacks tab
 
-Plans group attacks with fakes, or defence (support that has to arrive before a time); switch with the Attack / Defence toggle. A summary strip on top shows targets, villages, sends, landing time, a countdown to the next send and the server clock. The page works in four numbered steps that tick off as they are done: 1 targets, 2 sending villages, 3 timing and the travel-time grid, 4 schedule and messages. Add targets and sending villages by alliance → player → village (or all of a player's villages), or by coordinates. Per sending village set the main unit; the speed button opens the Tournament Square level, whether the hero goes, the hero's speed, hero boots and a Titan boots artifact.
+Plans group attacks with fakes, or defence (support that has to arrive before a time); switch with the Attack / Defence toggle. A summary strip on top shows targets, villages, sends, the landing time, the earliest possible landing, a countdown to the next send and the server clock. The page works in four numbered steps that tick off as they are done: 1 targets, 2 sending villages, 3 timing and the travel-time grid, 4 schedule and messages.
 
-Travel time = distance / (unit speed × 2 for this x2 server × artifact); beyond 20 fields the rest of the way is sped up by +20% per TS level plus the boots (boots only when the hero goes). The slowest unit sent sets the speed. Checked against the game: a Gaul swordsman over √2 fields takes 7:04.
+Add targets and sending villages by alliance → player → village (or all of a player's villages), or by coordinates. Targets are real or fake (click the tag to switch). Each sending village has one unit, which sets the speed; the slowest unit is picked when the village is added. The ⚡ speed button opens Tournament Square level, whether the hero goes, the hero's speed, hero boots and a Titan boots artifact.
 
-The grid shows every sender → target pair with travel time, distance in fields and send time; click a cell to add a send. In the schedule each send gets a wave (waves land the set number of seconds apart), troop counts (click the troops button) and the hero; the next send is highlighted, and sends are listed in order with live countdowns. Under "In-game messages", each player's button copies their sends as text and shows a preview; "Copy all" copies every send. All times are server time; the server's UTC offset is part of the plan. "Copy plan link" puts the whole plan in a link (nothing is stored on a server), and "Show on map" draws the sends as lines on the Map tab (red real, blue dashed fake, green support).
+Travel time = distance / (unit speed × 2 for this x2 server × artifact); beyond 20 fields the rest of the way is sped up by +20% per TS level plus the boots (boots only when the hero goes). Checked against the game: a Gaul swordsman over √2 fields takes 7:04.
+
+The grid shows every sender → target pair with travel time, distance in fields and send time; click a cell to add or remove that send (one send per pair). Once sends exist, "Earliest" shows now + the longest travel time, and "Use" sets the landing time to the next full minute after it. The schedule lists the sends in order with live countdowns and highlights the next one. Under "In-game messages", each player's button copies their sends as text and shows a preview; "Copy all" copies every send. All times are server time; the server's UTC offset is part of the plan. "Copy plan link" puts the whole plan in a link (nothing is stored on a server), and "Show on map" draws the sends as lines on the Map tab (red real, blue dashed fake, green support).
+
+## Light and dark theme
+
+The ☀ / ☾ button in the top bar switches the whole page, including the map, between dark and light. The choice is saved in the browser; the first visit follows the system setting.
 
 ## Files
 
