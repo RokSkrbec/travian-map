@@ -209,6 +209,18 @@
   button.sbtn:hover { border-color:var(--accent); } button.sbtn:hover .car { color:var(--text); }
   button.sbtn.on { border-color:var(--accent); background:var(--sel); } button.sbtn.on .car { color:var(--text); }
   tr.sdet td { box-shadow:inset 3px 0 0 var(--accent); }
+  .alands { display:flex; flex-direction:column; gap:6px; margin:4px 0 10px; align-items:flex-start; }
+  .lrow { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; font-size:13px; padding:4px 8px; border:1px solid var(--line); border-radius:6px; background:var(--sunk); }
+  .lrow.on { border-color:var(--accent); } .lrow label { display:inline-flex; gap:6px; align-items:center; color:var(--muted); } .lrow input[type=text] { width:170px; }
+  .lid { display:inline-flex; align-items:center; justify-content:center; min-width:18px; height:18px; padding:0 4px; border-radius:4px; font-size:11px; font-weight:700; background:var(--btn); border:1px solid var(--bd2); color:var(--text); }
+  .lid.real { background:var(--real-bg); color:var(--real-fg); border-color:transparent; } .lid.fake { background:var(--fake-bg); color:var(--fake-fg); border-color:transparent; } .lid.support { background:var(--sup-bg); color:var(--sup-fg); border-color:transparent; }
+  #aGrid td.cell .lid { min-width:15px; height:15px; font-size:10px; margin-left:2px; vertical-align:1px; }
+  #aGrid td.cell.other { box-shadow:inset 0 0 0 1px var(--bd2); }
+  button.addl { background:none; border:1px dashed var(--bd2); color:var(--muted); padding:3px 10px; } button.addl:hover { color:var(--text); border-color:var(--accent); }
+  .brush { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin:4px 0 8px; font-size:12.5px; } .brush .bl { color:var(--muted); }
+  .brush .seg button { display:inline-flex; gap:5px; align-items:center; }
+  #aSched tr.clash td { background:var(--warn-bg); }
+  #aML { font-size:12px; padding:2px 4px; margin-right:6px; }
   .early { display:inline-flex; gap:6px; align-items:center; color:var(--muted); background:var(--sunk); border:1px solid var(--line); border-radius:5px; padding:2px 4px 2px 10px; }
   .early b { color:var(--text); font-variant-numeric:tabular-nums; } .early button { padding:1px 8px; }
   .asum .st.bad { border-color:var(--bad); } .asum .st.bad b { color:var(--bad); }
@@ -477,7 +489,7 @@
   <div class="pwrap">
     <div class="phead"><h2>Attacks</h2>
       <div class="seg" id="aMode" title="Attack: hits and fakes landing at one time. Defence: support arriving before a time"><button data-m="attack">Attack</button><button data-m="defence">Defence</button></div>
-      <div class="pbtns"><label class="tgl" title="Draw this plan's sends as arrows on the Map tab"><input type="checkbox" id="aMap"> Lines on map</label><button id="aShow" title="Open the Map tab zoomed to this plan">Show on map</button><button id="aLink" class="primary" title="A link that contains the whole plan: targets, villages, settings, sends and landing time">Copy plan link</button><button id="aClear" class="ghost" title="Start over (plan links you shared keep working)">New plan</button></div></div>
+      <div class="pbtns"><label class="tgl" title="Draw this plan's sends as arrows on the Map tab"><input type="checkbox" id="aMap"> Lines on map</label><select id="aML" hidden title="Which landing's sends to draw on the map"></select><button id="aShow" title="Open the Map tab zoomed to this plan">Show on map</button><button id="aLink" class="primary" title="A link that contains the whole plan: targets, villages, settings, sends and landing time">Copy plan link</button><button id="aClear" class="ghost" title="Start over (plan links you shared keep working)">New plan</button></div></div>
     <div class="pmsg" id="aMsg"></div>
     <div class="asum" id="aSum"></div>
     <div class="acols">
@@ -493,13 +505,13 @@
       </div>
     </div>
     <div class="pcard">
-      <header><span class="stepn" id="aN3">3</span><h3>Timing &amp; sends</h3><span class="note">click a cell to send that village to that target</span></header>
+      <header><span class="stepn" id="aN3">3</span><h3>Timing &amp; sends</h3><span class="note">one or more landing times · click cells to plan sends</span></header>
       <div class="atime">
-        <label id="aLandL" title="When the first wave should land (or support arrive), in server time. Formats: 2026-12-10 06:00:00 · 10.12.2026 06:00:00 · 06:00:00 (the next time it's 06:00)">Land at <input type="text" id="aLand" placeholder="2026-12-10 06:00:00"></label>
         <label title="The game server's time zone (the clock shown in the game). rog.x2 runs on UTC. Stored in the plan link">Server UTC+ <input type="number" id="aTz" step="1" min="-12" max="14" style="width:46px"></label>
-        <span class="note" id="aNow"></span>
-        <span class="early" id="aEarly" hidden title="Now plus the longest travel time among the planned sends: the soonest every send can still arrive together">Earliest <b id="aEarlyT"></b> <span class="tr" id="aEarlyW"></span> <button id="aEarlyUse" title="Set the time to the first full minute after the earliest possible">Use</button> <span class="warn" id="aEarlyL"></span></span>
+        <span class="tr">all times are server time</span>
       </div>
+      <div class="alands" id="aLands"></div>
+      <div class="brush" id="aBrush"></div>
       <div id="aGridNote"></div>
       <div class="tw"><table class="ptab ftab" id="aGrid"><thead></thead><tbody></tbody></table></div>
     </div>
@@ -1883,14 +1895,24 @@ const unitsOf=tr=>UNITS[tr]||UNITS[2];
 const ARTS=[[1,'none'],[1.5,'great Titan boots ×1.5'],[2,'small Titan boots ×2'],[3,'unique Titan boots ×3']];
 const BOOTS=[0,25,50,75];
 const KIND_COL={real:'#ff5a5a', fake:'#6ea8ff', support:'#3fdc6e'};
-const atkDefault=()=>({mode:'attack', t:[], a:[], s:[], land:'', tz:0, gap:1, map:1});
-// a = [x, y, defaultUnitIdx, tsLevel, heroDefault(0/1), bootsPct, artifactMult, heroSpeed]
-// s = {k:'ax|ay>tx|ty', w:wave, u:[count per unit], h:hero goes(0/1)}
+const LETTERS='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const atkDefault=()=>({mode:'attack', t:[], a:[], s:[], L:[{id:'A', t:''}], tz:0, map:1, ml:'', b:{l:'A', k:'real'}});
+// a = [x, y, unitIdx, tsLevel, heroGoes(0/1), bootsPct, artifactMult, heroSpeed]
+// L = landing times [{id:'A', t:'2026-12-10 22:30:00'}]; s = {k:'ax|ay>tx|ty', l:landing id, c:'real'|'fake'}: one send per pair and landing
+// b = the "brush": which landing and kind a click in the grid adds
 function atkNorm(p){
   const o=Object.assign(atkDefault(), p||{});
   o.a=o.a.map(a=>{ a=a.slice(); while (a.length<8) a.push([0,0,0,0,0,0,1,7][a.length]); return a; });
-  // one send per village → target (older plans had waves and troop counts: those collapse into one send)
-  const seen=new Set(); o.s=o.s.map(x=>({k:typeof x==='string'?x:x.k})).filter(x=>x.k && !seen.has(x.k) && seen.add(x.k));
+  if (!p || !Array.isArray(p.L) || !p.L.length) o.L=[{id:'A', t:String(p&&p.land||'')}];   // older plans had one landing time
+  o.L=o.L.map((x,i)=>({id:String(x&&x.id||LETTERS[i]), t:String(x&&x.t||'')}));
+  const ids=new Set(o.L.map(x=>x.id));
+  const tKind=k=>{ const t=o.t.find(t=>t[0]+'|'+t[1]===String(k).split('>')[1]); return t&&t[2]==='fake'?'fake':'real'; };   // older plans: kind was per target
+  const seen=new Set();
+  o.s=o.s.map(x=>{ const k=typeof x==='string'?x:x&&x.k; return {k, l:ids.has(x&&x.l)?x.l:o.L[0].id, c:x&&(x.c==='real'||x.c==='fake')?x.c:tKind(k)}; })
+    .filter(x=>x.k && !seen.has(x.k+'@'+x.l) && seen.add(x.k+'@'+x.l));
+  if (!o.b || !ids.has(o.b.l)) o.b={l:o.L[0].id, k:'real'}; if (o.b.k!=='fake') o.b.k='real';
+  if (o.ml && !ids.has(o.ml)) o.ml='';
+  delete o.land; delete o.gap;
   return o;
 }
 let atk=atkDefault(); try{ atk=atkNorm(JSON.parse(localStorage.getItem(ATK_KEY)||'null')); }catch(e){}
@@ -1950,94 +1972,136 @@ const hms=s=>{ s=Math.max(0,Math.round(s)); const h=Math.floor(s/3600), m=Math.f
 const tzMs=()=>(+atk.tz||0)*36e5;
 const pad=n=>String(n).padStart(2,'0');
 const srvFmt=(ms, withDate)=>{ const d=new Date(ms+tzMs()); return (withDate?`${pad(d.getUTCDate())}.${pad(d.getUTCMonth()+1)}.${d.getUTCFullYear()} `:'')+`${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`; };
-function landMs(){
-  const t=(atk.land||'').trim(); if (!t) return null; let m;
+function parseLand(str){
+  const t=(str||'').trim(); if (!t) return null; let m;
   if ((m=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?$/))) return Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))-tzMs();
   if ((m=t.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})\.?,?\s+(\d{1,2}):(\d{2})(?::(\d{2}))?$/))) return Date.UTC(+m[3]<100?2000+ +m[3]:+m[3],m[2]-1,+m[1],+m[4],+m[5],+(m[6]||0))-tzMs();
   if ((m=t.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/))){ const n=new Date(Date.now()+tzMs()); let ms=Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate(),+m[1],+m[2],+(m[3]||0))-tzMs(); if (ms<Date.now()) ms+=864e5; return ms; }
   return NaN;
 }
+const landOf=id=>parseLand((atk.L.find(x=>x.id===id)||{}).t);
+const landTxt=id=>{ const L=landOf(id); return L>0?srvFmt(L):'no time'; };
 const sendKey=(a,t)=>xyKey(a[0],a[1])+'>'+xyKey(t[0],t[1]);
 const unitTxt=a=>{ const us=unitsOf(vLabel(a[0],a[1]).tribe); return (us[a[2]]||us[0])[0]+(a[4]?' + hero':''); };
+const CLASH_S=20;   // two sends from one village closer than this are hard to do in time
 function attackRows(){
-  const L=landMs(), rows=[];
-  atk.s.forEach((s,idx)=>{ const a=findA(s.k), t=findT(s.k); if (!a||!t) return;
+  const rows=[], D=isDef();
+  atk.s.forEach((s,idx)=>{ const a=findA(s.k), t=findT(s.k); if (!a||!t) return; const L=landOf(s.l);
     const tr=travelSec(a,t,null,a[4]), A=vLabel(a[0],a[1]), T=vLabel(t[0],t[1]), land=L>0?L:null;
-    rows.push({idx,s,a,t,A,T,tr,d:Math.hypot(a[0]-t[0],a[1]-t[1]),kind:isDef()?'support':t[2],land,send:land!=null?land-tr*1000:null}); });
-  return rows.sort((x,y)=>(x.send??0)-(y.send??0) || y.tr-x.tr || x.A.player.localeCompare(y.A.player));
+    rows.push({idx,s,a,t,A,T,tr,lid:s.l,d:Math.hypot(a[0]-t[0],a[1]-t[1]),kind:D?'support':s.c,land,send:land!=null?land-tr*1000:null}); });
+  rows.sort((x,y)=>(x.send??0)-(y.send??0) || y.tr-x.tr || x.A.player.localeCompare(y.A.player));
+  const last=new Map();   // per sending village: sends too close together
+  for (const r of rows){ if (r.send==null) continue; const k=xyKey(r.a[0],r.a[1]), p=last.get(k);
+    if (p && r.send-p.send<CLASH_S*1000){ r.clash=p; p.clash=p.clash||r; } last.set(k,r); }
+  return rows;
 }
 const aOpen=new Set();   // villages whose speed settings are open; not saved
-// earliest possible landing: now + the longest travel time among the planned sends
-function earliest(){ const rows=attackRows(); if (!rows.length) return null; const r=rows.reduce((m,x)=>x.tr>m.tr?x:m); return {ms:Math.ceil((Date.now()+r.tr*1000)/1000)*1000, r}; }
+// earliest possible landing for one landing time: now + the longest travel time among its sends
+function earliest(lid, rows){ rows=(rows||attackRows()).filter(r=>r.lid===lid); if (!rows.length) return null; const r=rows.reduce((m,x)=>x.tr>m.tr?x:m); return {ms:Math.ceil((Date.now()+r.tr*1000)/1000)*1000, r}; }
 const two=(a,b)=>`${a}<br><span class="tr">${b}</span>`;
 const emptyRow=(n,txt)=>`<tr><td colspan="${n}"><div class="aempty">${txt}</div></td></tr>`;
+const lidTag=(id,kind)=>`<span class="lid${kind?' '+kind:''}">${esc(id)}</span>`;
+const multiL=()=>atk.L.length>1;
 function speedSum(a){ const p=[]; if (+a[3]) p.push('TS '+a[3]); if (a[4]) p.push('hero'+(+a[5]?' +'+a[5]+'% boots':'')); if (+a[6]>1) p.push('artifact ×'+a[6]); return p.join(' · ')||'no speed bonus'; }
+function kindCounts(list){ const r=list.filter(s=>s.c==='real').length, f=list.length-r;
+  return isDef() ? (list.length?String(list.length):'<span class="tr">0</span>') : (r?`<span class="kind real">${r}</span> `:'')+(f?`<span class="kind fake">${f}</span>`:'')||'<span class="tr">0</span>'; }
 function renderAttacks(){
-  const D=isDef(), L=landMs();
+  const D=isDef();
   fEl('aMode').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.m===atk.mode));
-  if (document.activeElement!==fEl('aLand')) fEl('aLand').value=atk.land||'';
   if (document.activeElement!==fEl('aTz')) fEl('aTz').value=atk.tz;
   fEl('aMap').checked=!!atk.map;
-  fEl('aTH').textContent=D?'Villages to defend':'Targets'; fEl('aTN').textContent=D?'where the support has to arrive':'click real / fake to switch';
+  fEl('aML').innerHTML=multiL()?`<option value="">all landings</option>`+atk.L.map(x=>`<option value="${esc(x.id)}"${atk.ml===x.id?' selected':''}>landing ${esc(x.id)} only</option>`).join(''):''; fEl('aML').hidden=!multiL();
+  fEl('aTH').textContent=D?'Villages to defend':'Targets'; fEl('aTN').textContent=D?'where the support has to arrive':'a target can get real attacks and fakes';
   fEl('aSH').textContent=D?'Supporting villages':'Attacking villages'; fEl('aSN').textContent='the unit sets the speed: the slowest one is picked when you add a village';
-  fEl('aLandL').firstChild.textContent=D?'Arrive by ':'Land at ';
   fEl('aN1').classList.toggle('done', atk.t.length>0); fEl('aN2').classList.toggle('done', atk.a.length>0);
-  fEl('aN3').classList.toggle('done', atk.s.length>0 && L>0); fEl('aN4').classList.toggle('done', atk.s.length>0 && L>0);
   // targets
-  const tc=D?5:6;
-  fEl('tTab').tHead.innerHTML=atk.t.length?`<tr>${D?'':'<th>Kind</th>'}<th>Village</th><th>Player</th><th class="num">Pop</th><th class="num">Sends</th><th></th></tr>`:'';
-  fEl('tTab').tBodies[0].innerHTML=atk.t.map((t,i)=>{ const L=vLabel(t[0],t[1]); const n=atk.s.filter(s=>s.k.endsWith('>'+xyKey(t[0],t[1]))).length;
-    return `<tr>${D?'':`<td><button class="kind ${t[2]}" data-ti="${i}" data-f="kindt" title="Click to switch between real and fake">${t[2]}</button></td>`}<td>${two(esc(L.name), `<a class="tv" href="${TRAVIAN}/position_details.php?x=${t[0]}&amp;y=${t[1]}" target="_blank" rel="noopener">${t[0]}|${t[1]} ↗</a>`)}</td><td>${two(esc(L.player)||'—', esc(L.ally)||'no alliance')}</td><td class="num">${L.pop||''}</td><td class="num">${n||'<span class="tr">0</span>'}</td><td><button class="x" data-ti="${i}" data-f="del" title="Remove this target and its sends">✕</button></td></tr>`; }).join('')
-    || emptyRow(tc, D?'Pick the villages that need support: alliance → player → village, or type x|y.':'Pick enemy villages: alliance → player → village, or type x|y.<br>Every target starts as <span class="kind real">real</span>; click it to make it a <span class="kind fake">fake</span>.');
+  fEl('tTab').tHead.innerHTML=atk.t.length?`<tr><th>Village</th><th>Player</th><th class="num">Pop</th><th class="num" title="${D?'Planned support':'Real attacks and fakes planned'}">Sends</th><th></th></tr>`:'';
+  fEl('tTab').tBodies[0].innerHTML=atk.t.map((t,i)=>{ const L=vLabel(t[0],t[1]); const ss=atk.s.filter(s=>s.k.endsWith('>'+xyKey(t[0],t[1])));
+    return `<tr><td>${two(esc(L.name), `<a class="tv" href="${TRAVIAN}/position_details.php?x=${t[0]}&amp;y=${t[1]}" target="_blank" rel="noopener">${t[0]}|${t[1]} ↗</a>`)}</td><td>${two(esc(L.player)||'—', esc(L.ally)||'no alliance')}</td><td class="num">${L.pop||''}</td><td class="num">${kindCounts(ss)}</td><td><button class="x" data-ti="${i}" data-f="del" title="Remove this target and its sends">✕</button></td></tr>`; }).join('')
+    || emptyRow(5, D?'Pick the villages that need support: alliance → player → village, or type x|y.':'Pick enemy villages: alliance → player → village, or type x|y.<br>Whether a send is <span class="kind real">real</span> or <span class="kind fake">fake</span> is chosen per send in step 3, so one target can get both.');
   // senders
   fEl('sTab').tHead.innerHTML=atk.a.length?'<tr><th>Village</th><th>Player</th><th title="The unit sent from this village: it sets the travel speed. The slowest one is picked when you add a village">Unit</th><th>Speed bonuses</th><th class="num">Sends</th><th></th></tr>':'';
-  fEl('sTab').tBodies[0].innerHTML=atk.a.map((a,i)=>{ const L=vLabel(a[0],a[1]), key=xyKey(a[0],a[1]), n=atk.s.filter(s=>s.k.startsWith(key+'>')).length, open=aOpen.has(key);
+  fEl('sTab').tBodies[0].innerHTML=atk.a.map((a,i)=>{ const L=vLabel(a[0],a[1]), key=xyKey(a[0],a[1]), ss=atk.s.filter(s=>s.k.startsWith(key+'>')), open=aOpen.has(key);
     return `<tr><td>${two(esc(L.name), `${a[0]}|${a[1]}`)}</td><td>${two(esc(L.player), TRIBES[L.tribe]?.[0]||'')}</td>
       <td><select class="sm" data-ai="${i}" data-f="2">${unitsOf(L.tribe).map((u,j)=>`<option value="${j}"${+a[2]===j?' selected':''}>${u[0]} (${u[1]})</option>`).join('')}</select></td>
       <td><button class="sbtn${open?' on':''}" data-ai="${i}" data-f="open" title="${open?'Close':'Set Tournament Square, hero, boots and artifact'}"><span class="ic">⚡</span><span class="sl">${speedSum(a)}</span><span class="car">${open?'Close ▴':'Edit ▾'}</span></button></td>
-      <td class="num">${n||'<span class="tr">0</span>'}</td><td><button class="x" data-ai="${i}" data-f="del" title="Remove this village and its sends">✕</button></td></tr>`+
+      <td class="num">${kindCounts(ss)}</td><td><button class="x" data-ai="${i}" data-f="del" title="Remove this village and its sends">✕</button></td></tr>`+
       (open?`<tr class="adet sdet"><td colspan="6"><div class="fctl">
       <label title="Tournament Square level: +20% per level beyond 20 fields">Tournament Square <input class="sm" type="number" min="0" max="20" data-ai="${i}" data-f="3" value="${a[3]}"></label>
-      <label title="New sends from this village take the hero along; boots only count then">Hero goes <input type="checkbox" data-ai="${i}" data-f="4"${a[4]?' checked':''}></label>
+      <label title="Sends from this village take the hero along; boots only count then">Hero goes <input type="checkbox" data-ai="${i}" data-f="4"${a[4]?' checked':''}></label>
       <label title="Hero's own speed in fields/hour (base, with horse more)">Hero speed <input class="sm" type="number" min="1" step="1" data-ai="${i}" data-f="7" value="${a[7]}"></label>
       <label title="Hero boots: extra speed beyond 20 fields, only when the hero goes">Boots <select class="sm" data-ai="${i}" data-f="5">${BOOTS.map(b=>`<option value="${b}"${+a[5]===b?' selected':''}>${b?'+'+b+'%':'none'}</option>`).join('')}</select></label>
       <label title="Titan boots artifact: multiplies the speed">Artifact <select class="sm" data-ai="${i}" data-f="6">${ARTS.map(([m,l])=>`<option value="${m}"${+a[6]===m?' selected':''}>${l}</option>`).join('')}</select></label>
       </div></td></tr>`:''); }).join('')
-    || emptyRow(6, D?'Add the villages that send support.':'Add the villages that attack. Each gets a main unit (the slowest by default) and its own speed bonuses.');
-  renderAtkGrid(); renderSchedule(); renderSum(); if (atk.map) paintAtkLater();
+    || emptyRow(6, D?'Add the villages that send support.':'Add the villages that attack. Each gets a unit (the slowest by default) and its own speed bonuses.');
+  renderLands(); renderRest();
 }
-function landNote(L){ return L===null?'':Number.isNaN(L)?'<span class="warn">time not understood</span>':''; }
+// everything that depends on the landing times (called while typing a time, without rebuilding the time inputs)
+function renderRest(){
+  const ok=atk.s.length>0 && [...new Set(atk.s.map(s=>s.l))].every(id=>landOf(id)>0);
+  fEl('aN3').classList.toggle('done', ok); fEl('aN4').classList.toggle('done', ok);
+  renderBrush(); renderAtkGrid(); renderSchedule(); renderSum(); tickLands(); if (atk.map) paintAtkLater();
+}
+function renderLands(){
+  const D=isDef(), one=!multiL();
+  fEl('aLands').innerHTML=atk.L.map(x=>`<div class="lrow" data-l="${esc(x.id)}">${lidTag(x.id)}
+    <label title="In server time. Formats: 2026-12-10 22:30:00 · 10.12.2026 22:30:00 · 22:30:00 (the next time it's 22:30)">${D?'Arrive by':'Land at'} <input type="text" data-f="lt" value="${esc(x.t)}" placeholder="2026-12-10 22:30:00"></label>
+    <span class="lsum"></span>
+    <span class="early" hidden title="Now plus the longest travel time among this landing's sends: the soonest they can all arrive together">Earliest <b class="eT"></b> <span class="tr eW"></span> <button data-f="use" title="Set this landing to the first full minute after the earliest possible">Use</button></span>
+    <span class="warn eL"></span>${one?'':`<button class="x" data-f="dell" title="Remove landing ${esc(x.id)} and its sends">✕</button>`}</div>`).join('')
+    +(atk.L.length<LETTERS.length?`<button class="addl" data-f="addl" title="Another landing time in the same plan, e.g. a second strike 15 minutes later">+ Add landing time</button>`:'');
+}
+function tickLands(){
+  const rows=attackRows(), now=Date.now();
+  for (const el of fEl('aLands').querySelectorAll('.lrow')){ const id=el.dataset.l, L=landOf(id), mine=rows.filter(r=>r.lid===id), E=earliest(id, rows);
+    el.querySelector('.lsum').innerHTML=mine.length?kindCounts(mine.map(r=>r.s))+` <span class="tr">send${mine.length>1?'s':''}</span>`:'<span class="tr">no sends yet</span>';
+    const ee=el.querySelector('.early'); ee.hidden=!E;
+    if (E){ ee.querySelector('.eT').textContent=srvFmt(E.ms,true); ee.querySelector('.eW').textContent=`longest: ${E.r.A.name} → ${E.r.T.name}, ${hms(E.r.tr)}`; }
+    const late=L>0?mine.filter(r=>r.send<now).length:0;
+    el.querySelector('.eL').textContent=Number.isNaN(L)?'time not understood':late?`${late} send${late>1?'s':''} already too late`:'';
+    el.classList.toggle('on', atk.b.l===id && multiL()); }
+}
+function renderBrush(){
+  const D=isDef();
+  fEl('aBrush').hidden=!atk.t.length||!atk.a.length;
+  fEl('aBrush').innerHTML=`<span class="bl">Click a cell to add</span>`
+    +(multiL()?`<span class="seg" id="aBL">${atk.L.map(x=>`<button data-bl="${esc(x.id)}" class="${atk.b.l===x.id?'on':''}" title="Sends you add now land at ${esc(landTxt(x.id))}">${lidTag(x.id)} ${esc(landTxt(x.id))}</button>`).join('')}</span>`:'')
+    +(D?'':`<span class="seg" id="aBK"><button data-bk="real" class="${atk.b.k==='real'?'on':''}">Real</button><button data-bk="fake" class="${atk.b.k==='fake'?'on':''}">Fake</button></span>`)
+    +`<span class="tr">${D?'support':'a '+atk.b.k+' send'}${multiL()?' landing at '+esc(landTxt(atk.b.l))+' ('+esc(atk.b.l)+')':''} · click again to remove${D?'':', or with the other kind to switch it'}</span>`;
+}
 function renderSum(){
-  const rows=attackRows(), now=Date.now(), L=landMs(), D=isDef(), nx=rows.find(r=>r.send!=null&&r.send>=now), E=earliest();
+  const rows=attackRows(), now=Date.now(), D=isDef(), nx=rows.find(r=>r.send!=null&&r.send>=now);
   const st=(v,l,c='',t='')=>`<div class="st ${c}"${t?` title="${esc(t)}"`:''}><span>${l}</span><b>${v}</b></div>`;
-  const real=rows.filter(r=>r.kind==='real').length, fake=rows.filter(r=>r.kind==='fake').length;
+  const real=rows.filter(r=>r.kind==='real').length, fake=rows.filter(r=>r.kind==='fake').length, clash=rows.filter(r=>r.clash).length;
+  const tooEarly=atk.L.filter(x=>{ const L=landOf(x.id), E=earliest(x.id,rows); return L>0&&E&&L<E.ms; }).map(x=>x.id);
+  const lands=atk.L.map(x=>{ const L=landOf(x.id); return (multiL()?x.id+' ':'')+(L>0?srvFmt(L):'—'); }).join(' · ');
   fEl('aSum').innerHTML=st(atk.t.length, D?'To defend':'Targets', atk.t.length?'':'off')+st(atk.a.length, D?'Supporting':'Villages', atk.a.length?'':'off')
     +st(atk.s.length+(!D&&atk.s.length?`<small>${real} real · ${fake} fake</small>`:''), 'Sends', atk.s.length?'':'off')
-    +st(L>0?srvFmt(L,true):'not set', D?'Arrive by':'Lands at', L>0?(E&&L<E.ms?'bad':''):'off', E&&L>0&&L<E.ms?'Earlier than possible: some sends would have to leave in the past':'')
-    +st(E?srvFmt(E.ms,true):'—', D?'Earliest arrival':'Earliest landing', E?'':'off', E?`Now + the longest travel time: ${E.r.A.name} → ${E.r.T.name}, ${hms(E.r.tr)}`:'Add sends to see it')
+    +st(lands, D?(multiL()?'Arrivals':'Arrive by'):(multiL()?'Landings':'Lands at'), atk.L.some(x=>landOf(x.id)>0)?(tooEarly.length?'bad':''):'off', tooEarly.length?`Earlier than possible (${tooEarly.join(', ')}): some sends would have to leave in the past`:atk.L.map(x=>x.id+': '+(landOf(x.id)>0?srvFmt(landOf(x.id),true):'not set')).join('\n'))
+    +(clash?st(clash, 'Tight sends', 'bad', `Sends from the same village less than ${CLASH_S} s apart: marked ⚠ in the schedule`):'')
     +st(nx?hms((nx.send-now)/1000):'—', 'Next send in', nx?'hot':'off', nx?`${nx.A.player}: ${nx.A.name} → ${nx.T.name}, at ${srvFmt(nx.send,true)}`:'')
     +st(srvFmt(now), 'Server time', '', srvFmt(now,true)+' (UTC'+((+atk.tz||0)>=0?'+':'')+(+atk.tz||0)+')');
-  fEl('aNow').innerHTML=landNote(L);
-  const el=fEl('aEarly'); el.hidden=!E;
-  if (E){ fEl('aEarlyT').textContent=srvFmt(E.ms,true); fEl('aEarlyW').textContent=`longest: ${E.r.A.name} → ${E.r.T.name}, ${hms(E.r.tr)}`;
-    const late=L>0?rows.filter(r=>r.send<now).length:0; fEl('aEarlyL').textContent=late?`${late} send${late>1?'s':''} already too late for the set time`:''; }
 }
 function renderAtkGrid(){
-  const L=landMs(), now=Date.now(), D=isDef();
+  const now=Date.now(), D=isDef(), bl=atk.b.l, L=landOf(bl), many=multiL();
   if (!atk.t.length||!atk.a.length){ fEl('aGridNote').innerHTML=`<div class="aempty">Add at least one ${D?'village to defend':'target'} (1) and one ${D?'supporting':'attacking'} village (2).<br>A grid of travel times appears here; click a cell to plan that send.</div>`; fEl('aGrid').tHead.innerHTML=''; fEl('aGrid').tBodies[0].innerHTML=''; return; }
-  fEl('aGridNote').innerHTML=`<div class="legend"><span>Travel time with the village's unit · distance in fields${L>0?' · when to send':''}</span>${D?'<span class="kind support">planned</span>':'<span class="kind real">real</span><span class="kind fake">fake</span>'}${L>0?'<span style="opacity:.45">greyed: too late</span>':'<span>set a time to see when to send</span>'}</div>`;
-  const cnt=new Map(); for (const s of atk.s) cnt.set(s.k,(cnt.get(s.k)||0)+1);
-  fEl('aGrid').tHead.innerHTML='<tr><th></th>'+atk.t.map(t=>{ const T=vLabel(t[0],t[1]); const k=D?'support':t[2]; return `<th class="tg">${D?'':`<span class="kind ${k}">${k}</span><br>`}<b>${esc(T.name)}</b><br><span class="tr">${t[0]}|${t[1]} · ${esc(T.player)}</span></th>`; }).join('')+'</tr>';
-  fEl('aGrid').tBodies[0].innerHTML=atk.a.map(a=>{ const A=vLabel(a[0],a[1]), u=unitsOf(A.tribe)[a[2]]||unitsOf(A.tribe)[0];
-    return `<tr><td><b>${esc(A.name)}</b> <span class="tr">${a[0]}|${a[1]}</span><br><span class="tr">${esc(A.player)} · ${esc(u[0])}${a[4]?' + hero':''}</span></td>`+atk.t.map(t=>{
-      const tr=travelSec(a,t,null,a[4]), k=sendKey(a,t), send=L>0?L-tr*1000:null, late=send!=null&&send<now, n=cnt.get(k)||0;   // n: 0 or 1
-      return `<td class="cell${n?' '+(D?'support':t[2]):''}${late?' late':''}" data-k="${k}" title="${esc(A.name)} → ${esc(vLabel(t[0],t[1]).name)}: ${n?'click to remove':'click to add a send'}"><b>${hms(tr)}</b><br><span class="s">${Math.hypot(a[0]-t[0],a[1]-t[1]).toFixed(1)} f${send!=null?' · send '+srvFmt(send, srvFmt(send,true).slice(0,10)!==srvFmt(L,true).slice(0,10)):''}</span></td>`; }).join('')+'</tr>'; }).join('');
+  fEl('aGridNote').innerHTML=`<div class="legend"><span>Travel time with the village's unit · distance in fields${L>0?` · when to send for ${many?'landing '+esc(bl):'the set time'}`:''}</span>${D?'<span class="kind support">planned</span>':'<span class="kind real">real</span><span class="kind fake">fake</span>'}${many?`<span>${lidTag('A','real')}${lidTag('B','fake')} sends in each landing</span>`:''}${L>0?'<span style="opacity:.45">greyed: too late</span>':'<span>set a time to see when to send</span>'}</div>`;
+  const by=new Map(); for (const s of atk.s){ if (!by.has(s.k)) by.set(s.k,[]); by.get(s.k).push(s); }
+  fEl('aGrid').tHead.innerHTML='<tr><th></th>'+atk.t.map(t=>{ const T=vLabel(t[0],t[1]); return `<th class="tg"><b>${esc(T.name)}</b><br><span class="tr">${t[0]}|${t[1]} · ${esc(T.player)}</span></th>`; }).join('')+'</tr>';
+  fEl('aGrid').tBodies[0].innerHTML=atk.a.map(a=>{ const A=vLabel(a[0],a[1]);
+    return `<tr><td><b>${esc(A.name)}</b> <span class="tr">${a[0]}|${a[1]}</span><br><span class="tr">${esc(A.player)} · ${esc(unitTxt(a))}</span></td>`+atk.t.map(t=>{
+      const tr=travelSec(a,t,null,a[4]), k=sendKey(a,t), send=L>0?L-tr*1000:null, late=send!=null&&send<now, ss=by.get(k)||[], cur=ss.find(s=>s.l===bl);
+      const tags=many&&ss.length?' '+atk.L.filter(x=>ss.some(s=>s.l===x.id)).map(x=>lidTag(x.id, D?'support':ss.find(s=>s.l===x.id).c)).join(''):'';
+      const tip=cur?(D||cur.c===atk.b.k?'click to remove':`click to make it ${atk.b.k}`):'click to add a '+(D?'support':atk.b.k)+' send'+(many?' for landing '+bl:'');
+      return `<td class="cell${cur?' '+(D?'support':cur.c):(ss.length?' other':'')}${late?' late':''}" data-k="${k}" title="${esc(A.name)} → ${esc(vLabel(t[0],t[1]).name)}: ${esc(tip)}"><b>${hms(tr)}</b>${tags}<br><span class="s">${Math.hypot(a[0]-t[0],a[1]-t[1]).toFixed(1)} f${send!=null?' · send '+srvFmt(send, srvFmt(send,true).slice(0,10)!==srvFmt(L,true).slice(0,10)):''}</span></td>`; }).join('')+'</tr>'; }).join('');
 }
 function renderSchedule(){
-  const rows=attackRows(), now=Date.now(), D=isDef(), nx=rows.find(r=>r.send!=null&&r.send>=now), nc=D?8:9;
-  fEl('aSched').tHead.innerHTML=rows.length?`<tr><th>Send at</th><th>From</th><th>Unit</th>${D?'':'<th>Kind</th>'}<th>To</th><th class="num" title="Distance in fields">Dist.</th><th>Travel</th><th>${D?'Arrives':'Lands'}</th><th></th></tr>`:'';
-  fEl('aSched').tBodies[0].innerHTML=rows.map(r=>{ const cls=[r.send!=null&&r.send<now?'past':'', r===nx?'next':''].filter(Boolean).join(' ');
-    return `<tr${cls?` class="${cls}"`:''}><td>${r.send!=null?two(`<b>${srvFmt(r.send,true)}</b>`, `<span class="cd" data-send="${r.send}">${r.send<now?'missed':'in '+hms((r.send-now)/1000)}</span>`):'<span class="tr">set a time</span>'}</td>
+  const rows=attackRows(), now=Date.now(), D=isDef(), many=multiL(), nx=rows.find(r=>r.send!=null&&r.send>=now), nc=(D?8:9)+(many?1:0);
+  fEl('aSched').tHead.innerHTML=rows.length?`<tr><th>Send at</th>${many?'<th>Landing</th>':''}<th>From</th><th>Unit</th>${D?'':'<th>Kind</th>'}<th>To</th><th class="num" title="Distance in fields">Dist.</th><th>Travel</th><th>${D?'Arrives':'Lands'}</th><th></th></tr>`:'';
+  fEl('aSched').tBodies[0].innerHTML=rows.map(r=>{ const cls=[r.send!=null&&r.send<now?'past':'', r===nx?'next':'', r.clash?'clash':''].filter(Boolean).join(' ');
+    const cw=r.clash?` <span class="warn" title="This village also sends at ${srvFmt(r.clash.send)} (to ${esc(r.clash.T.name)}): less than ${CLASH_S} s apart">⚠</span>`:'';
+    return `<tr${cls?` class="${cls}"`:''}><td>${r.send!=null?two(`<b>${srvFmt(r.send,true)}</b>${cw}`, `<span class="cd" data-send="${r.send}">${r.send<now?'missed':'in '+hms((r.send-now)/1000)}</span>`):'<span class="tr">set a time</span>'}</td>
+      ${many?`<td>${lidTag(r.lid)} <span class="tr">${esc(landTxt(r.lid))}</span></td>`:''}
       <td>${two(`${esc(r.A.name)} <span class="tr">${r.a[0]}|${r.a[1]}</span>`, esc(r.A.player))}</td><td>${esc(unitTxt(r.a))}</td>${D?'':`<td><span class="kind ${r.kind}">${r.kind}</span></td>`}
       <td>${two(`${esc(r.T.name)} <span class="tr">${r.t[0]}|${r.t[1]}</span>`, esc(r.T.player))}</td><td class="num">${r.d.toFixed(1)}</td><td>${hms(r.tr)}</td><td>${r.land!=null?srvFmt(r.land):''}</td>
       <td><button class="x" data-si="${r.idx}" data-f="del" title="Remove this send">✕</button></td></tr>`; }).join('')
@@ -2047,51 +2111,62 @@ function renderSchedule(){
   fEl('aCopy').innerHTML=rows.length?`<button data-p="*" class="primary">Copy all (${rows.length})</button>`+players.map(p=>`<button data-p="${esc(p)}">${esc(p)} (${rows.filter(r=>r.A.player===p).length})</button>`).join(''):'';
 }
 function atkMessage(player){
-  const L=landMs(), D=isDef(), rows=attackRows().filter(r=>player==='*'||r.A.player===player), tz=+atk.tz||0;
-  const head=`${D?'Defence':'Attack'} plan${player==='*'?'':' for '+player}: ${D?'arrive by':'land at'} ${L>0?srvFmt(L,true):'(no time set)'} server time (UTC${tz>=0?'+':''}${tz})`;
-  const lines=rows.map(r=>[r.send!=null?'Send '+srvFmt(r.send,true):'Travel '+hms(r.tr), D?'SUPPORT':r.kind.toUpperCase(),
-    `from ${r.A.name} (${r.a[0]}|${r.a[1]})${player==='*'?' ['+r.A.player+']':''}`, `to ${r.T.name} (${r.t[0]}|${r.t[1]}) ${r.T.player}`,
-    unitTxt(r.a), `${r.d.toFixed(1)} fields`, r.send!=null?`travel ${hms(r.tr)}, ${D?'arrives':'lands'} ${srvFmt(r.land)}`:''].filter(Boolean).join(' · '));
-  return [head, ...lines].join('\n');
+  const D=isDef(), rows=attackRows().filter(r=>player==='*'||r.A.player===player), tz=+atk.tz||0;
+  const out=[`${D?'Defence':'Attack'} plan${player==='*'?'':' for '+player} · server time (UTC${tz>=0?'+':''}${tz})`];
+  for (const x of atk.L){ const mine=rows.filter(r=>r.lid===x.id); if (!mine.length) continue; const L=landOf(x.id);
+    out.push('', `${multiL()?'Landing '+x.id+': ':''}${D?'arrive by':'land at'} ${L>0?srvFmt(L,true):'(no time set)'}`);
+    for (const r of mine) out.push([r.send!=null?'Send '+srvFmt(r.send,true):'Travel '+hms(r.tr), D?'SUPPORT':r.kind.toUpperCase(),
+      `from ${r.A.name} (${r.a[0]}|${r.a[1]})${player==='*'?' ['+r.A.player+']':''}`, `to ${r.T.name} (${r.t[0]}|${r.t[1]}) ${r.T.player}`,
+      unitTxt(r.a), `${r.d.toFixed(1)} fields`, `travel ${hms(r.tr)}`].join(' · ')); }
+  return out.join('\n');
 }
 async function copyText(btn, text){ const old=btn.textContent; try{ await navigator.clipboard.writeText(text); btn.textContent='✓ Copied'; }catch(_){ window.prompt('Copy:', text); } setTimeout(()=>btn.textContent=old,1600); }
 fEl('aCopy').onclick=e=>{ const b=e.target.closest('button'); if (!b) return; const m=atkMessage(b.dataset.p); copyText(b, m); fEl('aPrev').textContent=m; fEl('aPrev').hidden=false; };
 fEl('aLink').onclick=e=>{ atkSave(); copyText(e.currentTarget, location.origin+location.pathname+'#attacks='+b64e(JSON.stringify(atk))); };
 fEl('aClear').onclick=()=>{ if (!confirm('Start a new plan? The current plan in this browser is removed (links you shared keep working).')) return; const m=atk.mode, tz=atk.tz; atk=atkDefault(); atk.mode=m; atk.tz=tz; atkSave(); fEl('aMsg').textContent=''; renderAttacks(); };
-fEl('aGrid').tBodies[0].onclick=e=>{ const c=e.target.closest('td.cell'); if (!c) return; const k=c.dataset.k, has=atk.s.filter(s=>s.k===k);
-  if (has.length) atk.s=atk.s.filter(s=>s.k!==k); else atk.s.push({k});
+fEl('aGrid').tBodies[0].onclick=e=>{ const c=e.target.closest('td.cell'); if (!c) return; const k=c.dataset.k, bl=atk.b.l, bk=atk.b.k, i=atk.s.findIndex(s=>s.k===k&&s.l===bl);
+  if (i<0) atk.s.push({k, l:bl, c:bk}); else if (isDef() || atk.s[i].c===bk) atk.s.splice(i,1); else atk.s[i].c=bk;
   atkSave(); renderAttacks(); };
+fEl('aBrush').onclick=e=>{ const b=e.target.closest('button'); if (!b) return; if (b.dataset.bl) atk.b.l=b.dataset.bl; else if (b.dataset.bk) atk.b.k=b.dataset.bk; else return; atkSave(); renderRest(); };
+fEl('aLands').addEventListener('input', e=>{ if (e.target.dataset.f!=='lt') return; const x=atk.L.find(x=>x.id===e.target.closest('.lrow').dataset.l); x.t=e.target.value.trim(); atkSave(); renderRest(); });
+fEl('aLands').addEventListener('click', e=>{ const b=e.target.closest('button'); if (!b) return; const row=b.closest('.lrow'), id=row&&row.dataset.l;
+  if (b.dataset.f==='addl'){ const used=new Set(atk.L.map(x=>x.id)), nid=[...LETTERS].find(c=>!used.has(c)); if (!nid) return; atk.L.push({id:nid, t:''}); atk.b.l=nid; }
+  else if (b.dataset.f==='use'){ const E=earliest(id); if (!E) return; const m=Math.ceil(E.ms/60000)*60000; atk.L.find(x=>x.id===id).t=srvFmt(m,true).replace(/^(\d\d)\.(\d\d)\.(\d{4})/,'$3-$2-$1'); }
+  else if (b.dataset.f==='dell'){ const n=atk.s.filter(s=>s.l===id).length; if (n && !confirm(`Remove landing ${id} and its ${n} send${n>1?'s':''}?`)) return;
+    atk.L=atk.L.filter(x=>x.id!==id); atk.s=atk.s.filter(s=>s.l!==id); if (atk.b.l===id) atk.b.l=atk.L[0].id; if (atk.ml===id) atk.ml=''; }
+  else return;
+  atkSave(); renderAttacks(); });
 fEl('aMode').onclick=e=>{ const b=e.target.closest('button'); if (!b || b.dataset.m===atk.mode) return; atk.mode=b.dataset.m; atkSave(); renderAttacks(); };
-fEl('aLand').addEventListener('input', ()=>{ atk.land=fEl('aLand').value.trim(); atkSave(); renderAttacks(); });
-fEl('aTz').addEventListener('input', ()=>{ atk.tz=+fEl('aTz').value||0; atkSave(); renderAttacks(); });
-fEl('aEarlyUse').onclick=()=>{ const E=earliest(); if (!E) return; const m=Math.ceil(E.ms/60000)*60000; atk.land=srvFmt(m,true).replace(/^(\d\d)\.(\d\d)\.(\d{4})/,'$3-$2-$1'); atkSave(); fEl('aLand').value=atk.land; renderAttacks(); };
+fEl('aTz').addEventListener('input', ()=>{ atk.tz=+fEl('aTz').value||0; atkSave(); renderRest(); });
 fEl('aMap').onchange=()=>{ atk.map=fEl('aMap').checked?1:0; atkSave(); };
+fEl('aML').onchange=()=>{ atk.ml=fEl('aML').value; atk.map=1; atkSave(); fEl('aMap').checked=true; };
 fEl('aShow').onclick=()=>{ atk.map=1; atkSave(); setTab('map'); fitAtk(); };
 for (const id of ['tTab','sTab']){
   const tb=fEl(id).tBodies[0];
   const upd=e=>{ const el=e.target, f=el.dataset.f; if (!f) return;
     if (f==='open'){ const a=atk.a[+el.dataset.ai], k=xyKey(a[0],a[1]); aOpen.has(k)?aOpen.delete(k):aOpen.add(k); renderAttacks(); return; }
-    if (el.dataset.ti!=null){ const t=atk.t[+el.dataset.ti]; if (f==='kindt') t[2]=t[2]==='real'?'fake':'real'; else if (f==='del'){ const k='>'+xyKey(t[0],t[1]); atk.s=atk.s.filter(s=>!s.k.endsWith(k)); atk.t.splice(+el.dataset.ti,1); } else if (f==='kind') t[2]=el.value; }
+    if (el.dataset.ti!=null){ const t=atk.t[+el.dataset.ti]; if (f==='del'){ const k='>'+xyKey(t[0],t[1]); atk.s=atk.s.filter(s=>!s.k.endsWith(k)); atk.t.splice(+el.dataset.ti,1); } }
     else if (el.dataset.ai!=null){ const a=atk.a[+el.dataset.ai]; if (f==='del'){ const k=xyKey(a[0],a[1])+'>'; atk.s=atk.s.filter(s=>!s.k.startsWith(k)); atk.a.splice(+el.dataset.ai,1); }
       else a[+f] = el.type==='checkbox' ? (el.checked?1:0) : +el.value; }
     atkSave(); renderAttacks(); };
-  tb.addEventListener('change', upd); tb.addEventListener('click', e=>{ const b=e.target.closest('button'); if (b && ['del','open','kindt'].includes(b.dataset.f)) upd({target:b}); });
+  tb.addEventListener('change', upd); tb.addEventListener('click', e=>{ const b=e.target.closest('button'); if (b && ['del','open'].includes(b.dataset.f)) upd({target:b}); });
 }
 fEl('aSched').tBodies[0].addEventListener('click', e=>{ const el=e.target.closest('button'); if (!el || el.dataset.f!=='del' || !atk.s[+el.dataset.si]) return;
   atk.s.splice(+el.dataset.si,1); atkSave(); renderAttacks(); });
-// lines on the Map tab: sender → target, coloured by kind
+// lines on the Map tab: sender → target, coloured by the send's kind (optionally one landing only)
 function drawAtkLines(){
   if (!atk.map || !atk.s.length) return;
-  const P=(x,y)=>[ox+(x-MIN+.5)*scale, oy+(200-y+.5)*scale], seen=new Set();
+  const P=(x,y)=>[ox+(x-MIN+.5)*scale, oy+(200-y+.5)*scale], D=isDef(), list=atk.s.filter(s=>!atk.ml||s.l===atk.ml), tk=new Map();
   ctx.save(); ctx.lineCap='round';
-  for (const s of atk.s){ if (seen.has(s.k)) continue; seen.add(s.k); const a=findA(s.k), t=findT(s.k); if (!a||!t) continue;
-    const [x1,y1]=P(a[0],a[1]), [x2,y2]=P(t[0],t[1]), col=KIND_COL[isDef()?'support':t[2]]||'#fff';
+  for (const s of list){ const a=findA(s.k), t=findT(s.k); if (!a||!t) continue;
+    const kind=D?'support':s.c, tkey=xyKey(t[0],t[1]); if (tk.get(tkey)!=='real' && tk.get(tkey)!=='support') tk.set(tkey,kind);
+    const [x1,y1]=P(a[0],a[1]), [x2,y2]=P(t[0],t[1]), col=KIND_COL[kind]||'#fff';
     const ang=Math.atan2(y2-y1,x2-x1), hl=Math.max(7,Math.min(14,scale*1.2)), r=Math.max(3,scale*.6);
     const ex=x2-Math.cos(ang)*r, ey=y2-Math.sin(ang)*r;
     ctx.strokeStyle='rgba(0,0,0,.6)'; ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(ex,ey); ctx.stroke();
-    ctx.strokeStyle=col; ctx.lineWidth=2; ctx.setLineDash(t[2]==='fake'&&!isDef()?[6,4]:[]); ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(ex,ey); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle=col; ctx.lineWidth=2; ctx.setLineDash(kind==='fake'?[6,4]:[]); ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(ex,ey); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(ex,ey); ctx.lineTo(ex-hl*Math.cos(ang-.4),ey-hl*Math.sin(ang-.4)); ctx.lineTo(ex-hl*Math.cos(ang+.4),ey-hl*Math.sin(ang+.4)); ctx.closePath(); ctx.fill(); }
-  for (const t of atk.t){ const [x,y]=P(t[0],t[1]); ctx.strokeStyle=KIND_COL[isDef()?'support':t[2]]||'#fff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,Math.max(5,scale*.9),0,Math.PI*2); ctx.stroke(); }
+  for (const t of atk.t){ const [x,y]=P(t[0],t[1]); ctx.strokeStyle=KIND_COL[tk.get(xyKey(t[0],t[1]))]||'rgba(160,160,160,.8)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,Math.max(5,scale*.9),0,Math.PI*2); ctx.stroke(); }
   ctx.restore();
 }
 function fitAtk(){
@@ -2103,7 +2178,7 @@ function fitAtk(){
 let atkPaintT=0; function paintAtkLater(){ clearTimeout(atkPaintT); atkPaintT=setTimeout(()=>{ if (curTab==='map') draw(); },50); }
 setInterval(()=>{ if (curTab!=='attacks') return; const now=Date.now();
   document.querySelectorAll('#aSched .cd').forEach(el=>{ const s=+el.dataset.send; if (s) el.textContent = s<now?'missed':'in '+hms((s-now)/1000); });
-  renderSum(); }, 1000);
+  renderSum(); tickLands(); }, 1000);
 
 // ---------- shareable links: map settings live in the URL's query string ----------
 // Only settings that differ from the defaults are written. A link with any of these parameters
