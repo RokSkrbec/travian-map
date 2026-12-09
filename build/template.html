@@ -135,7 +135,7 @@
   .pcard h4 { margin:16px 0 6px; font-size:12px; color:var(--accent); text-transform:uppercase; letter-spacing:.05em; display:flex; align-items:center; gap:10px; }
   .pcard h4 .note { text-transform:none; letter-spacing:0; font-weight:400; }
   .pcard .sw { width:12px; height:12px; border-radius:2px; flex:none; display:inline-block; }
-  .tw { overflow-x:auto; }
+  .tw { overflow-x:auto; scrollbar-color:#3a414d transparent; }
   .ptab { width:100%; border-collapse:collapse; font-size:12.5px; }
   .ptab th { text-align:left; color:var(--muted); font-weight:500; padding:4px 6px; border-bottom:1px solid var(--line); white-space:nowrap; }
   .ptab td { padding:4px 6px; border-bottom:1px solid #22262e; white-space:nowrap; }
@@ -166,7 +166,7 @@
 
   /* farms & changes tab */
   #farms, #oases, #attacks { flex:1; overflow:auto; }
-  #attacks .pwrap { max-width:none; padding:14px 16px 60px; } #attacks .pcard { padding:10px 12px 12px; } #attacks .ftab { font-size:12px; } #attacks .ftab td, #attacks .ftab th { padding:3px 5px; }
+  #attacks .pwrap { max-width:1500px; padding:16px 20px 60px; } #attacks .pcard { padding:10px 12px 12px; } #attacks .ftab { font-size:12px; } #attacks .ftab td, #attacks .ftab th { padding:3px 5px; }
   .apick { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:8px 0; font-size:13px; }
   .apick select { max-width:260px; }
   #aGrid td.cell { cursor:pointer; text-align:center; line-height:1.25; border-left:1px solid #22262e; }
@@ -178,7 +178,36 @@
   .kind { font-size:10.5px; border-radius:3px; padding:0 5px; } .kind.real { background:#5a2a2a; color:#ffb3ad; } .kind.fake { background:#2a3a5c; color:#a9c4ff; }
   #aSched td.cd { font-variant-numeric:tabular-nums; } #aSched tr.past td { opacity:.45; }
   .ftab input.sm { width:44px; } #aSched td.troops { white-space:nowrap; } #aSched input.tu { width:46px; font-size:11.5px; padding:1px 3px; margin-right:2px; }
-  .kind.support { background:#1f4a2c; color:#9be3b0; } #aGrid td.cell.support { background:#1f4a2c; } .ftab select.sm { max-width:150px; font-size:12px; padding:1px 4px; }
+  .kind.support { background:#1f4a2c; color:#9be3b0; }
+  .seg { display:inline-flex; border:1px solid #3a414d; border-radius:6px; overflow:hidden; }
+  .seg button { border:0; border-radius:0; padding:5px 14px; background:#1a1e24; color:var(--muted); font-size:12.5px; }
+  .seg button + button { border-left:1px solid #3a414d; } .seg button.on { background:#3a414d; color:var(--text); }
+  button.ghost { background:none; border-color:transparent; color:var(--muted); } button.ghost:hover { color:#ff8a80; border-color:#5a2a2a; }
+  label.tgl { display:inline-flex; gap:6px; align-items:center; font-size:12.5px; color:var(--muted); margin-right:4px; cursor:pointer; }
+  .asum { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0 4px; }
+  .asum .st { background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 14px 7px; min-width:84px; }
+  .asum .st span { display:block; font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .asum .st b { font-size:17px; font-weight:600; font-variant-numeric:tabular-nums; } .asum .st small { color:var(--muted); font-size:11.5px; margin-left:6px; }
+  .asum .st.hot { border-color:var(--accent); } .asum .st.hot b { color:var(--accent); } .asum .st.off b { color:var(--muted); }
+  .acols { display:grid; grid-template-columns:1fr; gap:0 16px; align-items:start; } @media (min-width:1250px){ .acols { grid-template-columns:1fr 1fr; } }
+  .stepn { flex:none; width:22px; height:22px; border-radius:50%; background:#2a303a; border:1px solid #3a414d; display:inline-flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; color:var(--muted); }
+  .stepn.done { background:#1f4a2c; border-color:#2f6b40; color:#9be3b0; font-size:0; } .stepn.done::after { content:'✓'; font-size:12px; }
+  #attacks .pcard > header { margin-bottom:2px; } #attacks .pcard h3 { font-size:15px; } #attacks .pcard > header .note { font-size:12px; }
+  .aempty { padding:16px; text-align:center; color:var(--muted); border:1px dashed #3a414d; border-radius:6px; margin:8px 0 2px; font-size:13px; white-space:normal; }
+  #attacks .apick { background:#171a20; border:1px solid #262b33; border-radius:6px; padding:6px 8px; margin:8px 0 6px; gap:6px; }
+  #attacks .apick select { max-width:160px; } #attacks .apick .or { color:var(--muted); font-size:12px; padding:0 2px; }
+  button.kind { border:0; cursor:pointer; font-size:11px; padding:1px 8px; min-width:40px; }
+  button.spd { background:none; border:1px dashed #3a414d; color:var(--muted); font-size:11.5px; padding:1px 8px; max-width:340px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  button.spd:hover, button.spd.on { color:var(--text); border-color:var(--accent); }
+  tr.adet td { background:#171a20; } tr.adet .fctl { margin:3px 0; font-size:12px; gap:6px 14px; } tr.adet .fctl input.tu { width:58px; }
+  #attacks .ftab button.x { background:none; border:0; color:var(--muted); padding:0 4px; } #attacks .ftab button.x:hover { color:#ff8a80; }
+  .atime { display:flex; flex-wrap:wrap; gap:8px 18px; align-items:center; margin:10px 0 8px; font-size:13px; }
+  .atime label { display:inline-flex; gap:6px; align-items:center; color:var(--muted); } .atime input[type=text] { width:170px; font-size:13px; }
+  .legend { display:flex; gap:10px; align-items:center; font-size:11.5px; color:var(--muted); margin:0 0 6px; flex-wrap:wrap; }
+  #aGrid td.cell b { font-weight:600; font-variant-numeric:tabular-nums; }
+  #aSched tr.next td { background:#2b2717; } #aSched td b { font-variant-numeric:tabular-nums; }
+  #aPrev { background:#111419; border:1px solid #2b3039; border-radius:6px; padding:8px 10px; font-size:12px; white-space:pre-wrap; margin:8px 0 0; max-height:220px; overflow:auto; }
+  .pcard h4.ah { color:var(--muted); margin:14px 0 0; } #aGrid td.cell.support { background:#1f4a2c; } .ftab select.sm { max-width:150px; font-size:12px; padding:1px 4px; }
   #oases .pwrap { max-width:none; padding:14px 16px 60px; } #oases .pcard { padding:10px 12px 12px; } #oases .ftab { font-size:12px; } #oases .ftab td, #oases .ftab th { padding:3px 5px; }
   #oases .an { font-size:11.5px; }
   #oTab tr.stale td { opacity:.45; } #oTab tr.stale td:nth-child(2) { opacity:1; }
@@ -432,34 +461,38 @@
 </div>
 <div id="attacks" hidden>
   <div class="pwrap">
-    <div class="phead"><h2>Attacks</h2><select id="aMode" title="Attack: hits and fakes landing at one time. Defence: support arriving before a time"><option value="attack">attack plan</option><option value="defence">defence plan</option></select><span class="note">saved in this browser; share it with <b>Copy plan link</b> · all times are server time</span>
-      <div class="pbtns"><label class="note" style="display:inline-flex;gap:5px;align-items:center"><input type="checkbox" id="aMap"> lines on map</label><button id="aShow" title="Open the Map tab zoomed to this plan">Show on map</button><button id="aLink" class="primary" title="A link that contains the whole plan: targets, attackers, settings, assignments and landing time">Copy plan link</button><button id="aClear">New plan</button></div></div>
+    <div class="phead"><h2>Attacks</h2>
+      <div class="seg" id="aMode" title="Attack: hits and fakes landing at one time. Defence: support arriving before a time"><button data-m="attack">Attack</button><button data-m="defence">Defence</button></div>
+      <div class="pbtns"><label class="tgl" title="Draw this plan's sends as arrows on the Map tab"><input type="checkbox" id="aMap"> Lines on map</label><button id="aShow" title="Open the Map tab zoomed to this plan">Show on map</button><button id="aLink" class="primary" title="A link that contains the whole plan: targets, villages, settings, sends and landing time">Copy plan link</button><button id="aClear" class="ghost" title="Start over (plan links you shared keep working)">New plan</button></div></div>
     <div class="pmsg" id="aMsg"></div>
-    <div class="pcard">
-      <header><h3 id="aTH">Targets</h3><span class="note" id="aTN">real or fake per target</span></header>
-      <div class="apick" id="tPick"></div>
-      <div class="tw"><table class="ptab ftab" id="tTab"><thead></thead><tbody></tbody></table></div>
+    <div class="asum" id="aSum"></div>
+    <div class="acols">
+      <div class="pcard">
+        <header><span class="stepn" id="aN1">1</span><h3 id="aTH">Targets</h3><span class="note" id="aTN"></span></header>
+        <div class="apick" id="tPick"></div>
+        <div class="tw"><table class="ptab ftab" id="tTab"><thead></thead><tbody></tbody></table></div>
+      </div>
+      <div class="pcard">
+        <header><span class="stepn" id="aN2">2</span><h3 id="aSH">Attacking villages</h3><span class="note" id="aSN"></span></header>
+        <div class="apick" id="sPick"></div>
+        <div class="tw"><table class="ptab ftab" id="sTab"><thead></thead><tbody></tbody></table></div>
+      </div>
     </div>
     <div class="pcard">
-      <header><h3 id="aSH">Attacking villages</h3><span class="note">Tournament Square counts beyond 20 fields; hero boots only when the hero goes with the army</span></header>
-      <div class="apick" id="sPick"></div>
-      <div class="tw"><table class="ptab ftab" id="sTab"><thead></thead><tbody></tbody></table></div>
-    </div>
-    <div class="pcard">
-      <header><h3>Travel times</h3><span class="note">click a cell to send that village to that target; click again to remove</span></header>
-      <div class="fctl">
-        <label id="aLandL" title="When the first wave should land (or support arrive), in server time. Formats: 2026-12-10 06:00:00 · 10.12.2026 06:00:00 · 06:00:00 (the next time it's 06:00)">Land at <input type="text" id="aLand" class="wide" placeholder="2026-12-10 06:00:00"></label>
-        <label title="The game server's time zone (the clock shown in the game), so everyone reads the same times. Stored in the plan link">Server time = UTC <input type="number" id="aTz" step="1" min="-12" max="14" style="width:52px"></label>
-        <label title="Wave 2 lands this many seconds after wave 1, wave 3 after wave 2, and so on">Waves <input type="number" id="aGap" min="0" step="1" style="width:52px"> s apart</label>
+      <header><span class="stepn" id="aN3">3</span><h3>Timing &amp; sends</h3><span class="note">click a cell to send that village to that target</span></header>
+      <div class="atime">
+        <label id="aLandL" title="When the first wave should land (or support arrive), in server time. Formats: 2026-12-10 06:00:00 · 10.12.2026 06:00:00 · 06:00:00 (the next time it's 06:00)">Land at <input type="text" id="aLand" placeholder="2026-12-10 06:00:00"></label>
+        <label id="aGapL" title="Wave 2 lands this many seconds after wave 1, wave 3 after wave 2, and so on">Waves <input type="number" id="aGap" min="0" step="1" style="width:52px"> s apart</label>
+        <label title="The game server's time zone (the clock shown in the game). rog.x2 runs on UTC. Stored in the plan link">Server UTC+ <input type="number" id="aTz" step="1" min="-12" max="14" style="width:46px"></label>
         <span class="note" id="aNow"></span>
       </div>
-      <div class="note" id="aGridNote"></div>
+      <div id="aGridNote"></div>
       <div class="tw"><table class="ptab ftab" id="aGrid"><thead></thead><tbody></tbody></table></div>
     </div>
     <div class="pcard">
-      <header><h3>Schedule</h3><span class="note">every send in order · enter troop counts (the slowest unit with a count sets the speed) · copy a player's part as an in-game message</span></header>
-      <div class="csum" id="aCopy"></div>
+      <header><span class="stepn" id="aN4">4</span><h3>Schedule &amp; messages</h3><span class="note">every send in order · set troop counts · copy each player's part for an in-game message</span></header>
       <div class="tw"><table class="ptab ftab" id="aSched"><thead></thead><tbody></tbody></table></div>
+      <div id="aMsgs" hidden><h4 class="ah">In-game messages</h4><div class="csum" id="aCopy"></div><pre id="aPrev" hidden></pre></div>
     </div>
   </div>
 </div>
@@ -1858,11 +1891,10 @@ const PL=new Map();   // player → {ally, vs:[v]}
 for (const v of V){ let p=PL.get(v[5]); if (!p) PL.set(v[5], p={ally:v[6], vs:[]}); p.vs.push(v); }
 function buildPicker(id, onAdd){
   const el=fEl(id);
-  el.innerHTML=`<label>Alliance <select data-r="ally"><option value="*">any</option><option value="">no alliance</option>${allies.filter(a=>a.tag).map(a=>`<option value="${esc(a.tag)}">${esc(a.tag)} (${a.players.size})</option>`).join('')}</select></label>
-    <label>Player <select data-r="pl"></select></label>
-    <label>Village <select data-r="vil"></select></label>
-    <button data-r="add1">Add village</button><button data-r="addAll">Add all villages</button>
-    <span class="note">or</span><label><input type="text" data-r="xy" placeholder="x|y" style="width:80px"></label><button data-r="addXY">Add</button>`;
+  el.innerHTML=`<select data-r="ally" title="Alliance"><option value="*">Any alliance</option><option value="">No alliance</option>${allies.filter(a=>a.tag).map(a=>`<option value="${esc(a.tag)}">${esc(a.tag)} (${a.players.size})</option>`).join('')}</select>
+    <select data-r="pl" title="Player"></select><select data-r="vil" title="Village"></select>
+    <button data-r="add1" title="Add the chosen village">+ Village</button><button data-r="addAll" title="Add every village of the chosen player">+ All of player</button>
+    <span class="or">or</span><input type="text" data-r="xy" placeholder="x|y" style="width:74px" title="Type coordinates and press Enter"><button data-r="addXY">Add</button>`;
   const q=r=>el.querySelector(`[data-r=${r}]`);
   const fillPl=()=>{ const a=q('ally').value; const ps=[...PL.entries()].filter(([,p])=>a==='*'||p.ally===a).sort((x,y)=>x[0].localeCompare(y[0]));
     q('pl').innerHTML=ps.map(([n,p])=>`<option value="${esc(n)}">${esc(n)} (${p.vs.length})</option>`).join(''); fillVil(); };
@@ -1912,61 +1944,85 @@ function attackRows(){
     rows.push({idx,s,a,t,A,T,tr,d:Math.hypot(a[0]-t[0],a[1]-t[1]),kind:isDef()?'support':t[2],land,send:land!=null?land-tr*1000:null}); });
   return rows.sort((x,y)=>(x.send??0)-(y.send??0) || x.s.w-y.s.w || x.A.player.localeCompare(y.A.player));
 }
+const aOpen=new Set(), tOpen=new WeakSet();   // expanded speed settings (by village) and troop editors (by send); not saved
+const two=(a,b)=>`${a}<br><span class="tr">${b}</span>`;
+const emptyRow=(n,txt)=>`<tr><td colspan="${n}"><div class="aempty">${txt}</div></td></tr>`;
+function speedSum(a){ const p=[]; if (+a[3]) p.push('TS '+a[3]); if (a[4]) p.push('hero'+(+a[5]?' +'+a[5]+'% boots':'')); if (+a[6]>1) p.push('artifact ×'+a[6]); return p.join(' · ')||'no speed bonus'; }
 function renderAttacks(){
-  const D=isDef();
-  fEl('aMode').value=atk.mode;
+  const D=isDef(), L=landMs();
+  fEl('aMode').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.m===atk.mode));
   if (document.activeElement!==fEl('aLand')) fEl('aLand').value=atk.land||'';
   if (document.activeElement!==fEl('aTz')) fEl('aTz').value=atk.tz;
   if (document.activeElement!==fEl('aGap')) fEl('aGap').value=atk.gap;
   fEl('aMap').checked=!!atk.map;
-  fEl('aTH').textContent=D?'Villages to defend':'Targets'; fEl('aTN').textContent=D?'where the support has to arrive':'real or fake per target';
-  fEl('aSH').textContent=D?'Supporting villages':'Attacking villages';
-  fEl('aLandL').firstChild.textContent=D?'Arrive by ':'Land at ';
+  fEl('aTH').textContent=D?'Villages to defend':'Targets'; fEl('aTN').textContent=D?'where the support has to arrive':'click real / fake to switch';
+  fEl('aSH').textContent=D?'Supporting villages':'Attacking villages'; fEl('aSN').textContent='click the speed button to set TS, hero, boots, artifact';
+  fEl('aLandL').firstChild.textContent=D?'Arrive by ':'Land at '; fEl('aGapL').hidden=D;
+  fEl('aN1').classList.toggle('done', atk.t.length>0); fEl('aN2').classList.toggle('done', atk.a.length>0);
+  fEl('aN3').classList.toggle('done', atk.s.length>0 && L>0); fEl('aN4').classList.toggle('done', atk.s.length>0 && atk.s.every(s=>s.u.some(n=>n>0)));
   // targets
-  fEl('tTab').tHead.innerHTML=`<tr>${D?'':'<th>Kind</th>'}<th>Village</th><th>x|y</th><th>Player</th><th>Alliance</th><th class="num">Pop</th><th class="num">Sends</th><th></th></tr>`;
+  const tc=D?5:6;
+  fEl('tTab').tHead.innerHTML=atk.t.length?`<tr>${D?'':'<th>Kind</th>'}<th>Village</th><th>Player</th><th class="num">Pop</th><th class="num">Sends</th><th></th></tr>`:'';
   fEl('tTab').tBodies[0].innerHTML=atk.t.map((t,i)=>{ const L=vLabel(t[0],t[1]); const n=atk.s.filter(s=>s.k.endsWith('>'+xyKey(t[0],t[1]))).length;
-    return `<tr>${D?'':`<td><select class="sm" data-ti="${i}" data-f="kind"><option value="real"${t[2]==='real'?' selected':''}>real</option><option value="fake"${t[2]==='fake'?' selected':''}>fake</option></select></td>`}<td>${esc(L.name)}</td><td><a class="tv" href="${TRAVIAN}/position_details.php?x=${t[0]}&amp;y=${t[1]}" target="_blank" rel="noopener">${t[0]}|${t[1]} ↗</a></td><td>${esc(L.player)}</td><td>${esc(L.ally)}</td><td class="num">${L.pop||''}</td><td class="num">${n||''}</td><td><button data-ti="${i}" data-f="del" title="Remove">✕</button></td></tr>`; }).join('')
-    || `<tr><td colspan="8" class="note">Nothing yet. Pick an alliance, player and village above, or type coordinates.</td></tr>`;
+    return `<tr>${D?'':`<td><button class="kind ${t[2]}" data-ti="${i}" data-f="kindt" title="Click to switch between real and fake">${t[2]}</button></td>`}<td>${two(esc(L.name), `<a class="tv" href="${TRAVIAN}/position_details.php?x=${t[0]}&amp;y=${t[1]}" target="_blank" rel="noopener">${t[0]}|${t[1]} ↗</a>`)}</td><td>${two(esc(L.player)||'—', esc(L.ally)||'no alliance')}</td><td class="num">${L.pop||''}</td><td class="num">${n||'<span class="tr">0</span>'}</td><td><button class="x" data-ti="${i}" data-f="del" title="Remove this target and its sends">✕</button></td></tr>`; }).join('')
+    || emptyRow(tc, D?'Pick the villages that need support: alliance → player → village, or type x|y.':'Pick enemy villages: alliance → player → village, or type x|y.<br>Every target starts as <span class="kind real">real</span>; click it to make it a <span class="kind fake">fake</span>.');
   // senders
-  fEl('sTab').tHead.innerHTML='<tr><th>Village</th><th>x|y</th><th>Player</th><th>Tribe</th><th title="Used for the travel-time grid and for sends without troop counts">Main unit</th><th title="Tournament Square level: +20% per level beyond 20 fields">TS</th><th title="New sends from this village take the hero along">Hero</th><th title="Hero\'s own speed in fields/hour (base, with horse more)">Hero speed</th><th title="Hero boots: extra speed beyond 20 fields, only when the hero goes">Boots</th><th title="Titan boots artifact: multiplies the speed">Artifact</th><th class="num">Sends</th><th></th></tr>';
-  fEl('sTab').tBodies[0].innerHTML=atk.a.map((a,i)=>{ const L=vLabel(a[0],a[1]); const n=atk.s.filter(s=>s.k.startsWith(xyKey(a[0],a[1])+'>')).length;
-    return `<tr><td>${esc(L.name)}</td><td>${a[0]}|${a[1]}</td><td>${esc(L.player)}</td><td>${TRIBES[L.tribe]?.[0]||''}</td>
+  fEl('sTab').tHead.innerHTML=atk.a.length?'<tr><th>Village</th><th>Player</th><th title="Used for the travel-time grid and for sends without troop counts">Main unit</th><th>Speed</th><th class="num">Sends</th><th></th></tr>':'';
+  fEl('sTab').tBodies[0].innerHTML=atk.a.map((a,i)=>{ const L=vLabel(a[0],a[1]), key=xyKey(a[0],a[1]), n=atk.s.filter(s=>s.k.startsWith(key+'>')).length, open=aOpen.has(key);
+    return `<tr><td>${two(esc(L.name), `${a[0]}|${a[1]}`)}</td><td>${two(esc(L.player), TRIBES[L.tribe]?.[0]||'')}</td>
       <td><select class="sm" data-ai="${i}" data-f="2">${unitsOf(L.tribe).map((u,j)=>`<option value="${j}"${+a[2]===j?' selected':''}>${u[0]} (${u[1]})</option>`).join('')}</select></td>
-      <td><input class="sm" type="number" min="0" max="20" data-ai="${i}" data-f="3" value="${a[3]}"></td>
-      <td><input type="checkbox" data-ai="${i}" data-f="4"${a[4]?' checked':''}></td>
-      <td><input class="sm" type="number" min="1" step="1" data-ai="${i}" data-f="7" value="${a[7]}"></td>
-      <td><select class="sm" data-ai="${i}" data-f="5">${BOOTS.map(b=>`<option value="${b}"${+a[5]===b?' selected':''}>${b?'+'+b+'%':'none'}</option>`).join('')}</select></td>
-      <td><select class="sm" data-ai="${i}" data-f="6">${ARTS.map(([m,l])=>`<option value="${m}"${+a[6]===m?' selected':''}>${l}</option>`).join('')}</select></td>
-      <td class="num">${n||''}</td><td><button data-ai="${i}" data-f="del" title="Remove">✕</button></td></tr>`; }).join('')
-    || '<tr><td colspan="12" class="note">No villages yet.</td></tr>';
-  renderAtkGrid(); renderSchedule(); if (atk.map) paintAtkLater();
+      <td><button class="spd${open?' on':''}" data-ai="${i}" data-f="open" title="Tournament Square, hero, boots and artifact">${open?'▾':'▸'} ${speedSum(a)}</button></td>
+      <td class="num">${n||'<span class="tr">0</span>'}</td><td><button class="x" data-ai="${i}" data-f="del" title="Remove this village and its sends">✕</button></td></tr>`+
+      (open?`<tr class="adet"><td colspan="6"><div class="fctl">
+      <label title="Tournament Square level: +20% per level beyond 20 fields">Tournament Square <input class="sm" type="number" min="0" max="20" data-ai="${i}" data-f="3" value="${a[3]}"></label>
+      <label title="New sends from this village take the hero along; boots only count then">Hero goes <input type="checkbox" data-ai="${i}" data-f="4"${a[4]?' checked':''}></label>
+      <label title="Hero's own speed in fields/hour (base, with horse more)">Hero speed <input class="sm" type="number" min="1" step="1" data-ai="${i}" data-f="7" value="${a[7]}"></label>
+      <label title="Hero boots: extra speed beyond 20 fields, only when the hero goes">Boots <select class="sm" data-ai="${i}" data-f="5">${BOOTS.map(b=>`<option value="${b}"${+a[5]===b?' selected':''}>${b?'+'+b+'%':'none'}</option>`).join('')}</select></label>
+      <label title="Titan boots artifact: multiplies the speed">Artifact <select class="sm" data-ai="${i}" data-f="6">${ARTS.map(([m,l])=>`<option value="${m}"${+a[6]===m?' selected':''}>${l}</option>`).join('')}</select></label>
+      </div></td></tr>`:''); }).join('')
+    || emptyRow(6, D?'Add the villages that send support.':'Add the villages that attack. Each gets a main unit (the slowest by default) and its own speed bonuses.');
+  renderAtkGrid(); renderSchedule(); renderSum(); if (atk.map) paintAtkLater();
+}
+function landNote(L){ return L===null?'':Number.isNaN(L)?'<span class="warn">time not understood</span>':''; }
+function renderSum(){
+  const rows=attackRows(), now=Date.now(), L=landMs(), D=isDef(), nx=rows.find(r=>r.send!=null&&r.send>=now);
+  const st=(v,l,c='',t='')=>`<div class="st ${c}"${t?` title="${esc(t)}"`:''}><span>${l}</span><b>${v}</b></div>`;
+  const real=rows.filter(r=>r.kind==='real').length, fake=rows.filter(r=>r.kind==='fake').length;
+  fEl('aSum').innerHTML=st(atk.t.length, D?'To defend':'Targets', atk.t.length?'':'off')+st(atk.a.length, D?'Supporting':'Villages', atk.a.length?'':'off')
+    +st(atk.s.length+(!D&&atk.s.length?`<small>${real} real · ${fake} fake</small>`:''), 'Sends', atk.s.length?'':'off')
+    +st(L>0?srvFmt(L,true):'not set', D?'Arrive by':'Lands at', L>0?'':'off')
+    +st(nx?hms((nx.send-now)/1000):'—', 'Next send in', nx?'hot':'off', nx?`${nx.A.player}: ${nx.A.name} → ${nx.T.name}, at ${srvFmt(nx.send,true)}`:'')
+    +st(srvFmt(now), 'Server time', '', srvFmt(now,true)+' (UTC'+((+atk.tz||0)>=0?'+':'')+(+atk.tz||0)+')');
+  fEl('aNow').innerHTML=landNote(L);
 }
 function renderAtkGrid(){
   const L=landMs(), now=Date.now(), D=isDef();
-  fEl('aNow').textContent=`server time now ${srvFmt(now,true)}`+(L===null?'':Number.isNaN(L)?' · time not understood':` · ${D?'arrive by':'landing'} ${srvFmt(L,true)}`);
-  fEl('aGridNote').textContent = !atk.t.length||!atk.a.length ? 'Add both sides to see travel times.' : (L>0 ? `Each cell: travel time with the main unit (and hero if ticked), distance in fields (f), and when to send. Greyed out: already too late.` : 'Each cell: travel time with the main unit and distance in fields (f). Enter a time to see when to send.')+' Click a cell to add a send (wave 1); click again to remove all its sends.';
-  if (!atk.t.length||!atk.a.length){ fEl('aGrid').tHead.innerHTML=''; fEl('aGrid').tBodies[0].innerHTML=''; return; }
+  if (!atk.t.length||!atk.a.length){ fEl('aGridNote').innerHTML=`<div class="aempty">Add at least one ${D?'village to defend':'target'} (1) and one ${D?'supporting':'attacking'} village (2).<br>A grid of travel times appears here; click a cell to plan that send.</div>`; fEl('aGrid').tHead.innerHTML=''; fEl('aGrid').tBodies[0].innerHTML=''; return; }
+  fEl('aGridNote').innerHTML=`<div class="legend"><span>Travel time with the main unit · distance in fields${L>0?' · when to send':''}</span>${D?'<span class="kind support">planned</span>':'<span class="kind real">real</span><span class="kind fake">fake</span>'}${L>0?'<span style="opacity:.45">greyed: too late</span>':'<span>set a time to see when to send</span>'}</div>`;
   const cnt=new Map(); for (const s of atk.s) cnt.set(s.k,(cnt.get(s.k)||0)+1);
-  fEl('aGrid').tHead.innerHTML='<tr><th>From \\ to</th>'+atk.t.map(t=>{ const T=vLabel(t[0],t[1]); const k=D?'support':t[2]; return `<th class="tg"><span class="kind ${k}">${k}</span><br>${esc(T.name)}<br><span class="tr">${t[0]}|${t[1]} · ${esc(T.player)}</span></th>`; }).join('')+'</tr>';
+  fEl('aGrid').tHead.innerHTML='<tr><th></th>'+atk.t.map(t=>{ const T=vLabel(t[0],t[1]); const k=D?'support':t[2]; return `<th class="tg">${D?'':`<span class="kind ${k}">${k}</span><br>`}<b>${esc(T.name)}</b><br><span class="tr">${t[0]}|${t[1]} · ${esc(T.player)}</span></th>`; }).join('')+'</tr>';
   fEl('aGrid').tBodies[0].innerHTML=atk.a.map(a=>{ const A=vLabel(a[0],a[1]), u=unitsOf(A.tribe)[a[2]]||unitsOf(A.tribe)[0];
     return `<tr><td><b>${esc(A.name)}</b> <span class="tr">${a[0]}|${a[1]}</span><br><span class="tr">${esc(A.player)} · ${esc(u[0])}${a[4]?' + hero':''}</span></td>`+atk.t.map(t=>{
       const tr=travelSec(a,t,null,a[4]), k=sendKey(a,t), send=L>0?L-tr*1000:null, late=send!=null&&send<now, n=cnt.get(k)||0;
-      return `<td class="cell${n?' '+(D?'support':t[2]):''}${late?' late':''}" data-k="${k}" title="${esc(A.name)} → ${esc(vLabel(t[0],t[1]).name)}">${hms(tr)} <span class="s">${Math.hypot(a[0]-t[0],a[1]-t[1]).toFixed(1)} f</span>${n>1?` <span class="s">×${n}</span>`:''}${send!=null?`<br><span class="s">send ${srvFmt(send, srvFmt(send,true).slice(0,10)!==srvFmt(L,true).slice(0,10))}</span>`:''}</td>`; }).join('')+'</tr>'; }).join('');
+      return `<td class="cell${n?' '+(D?'support':t[2]):''}${late?' late':''}" data-k="${k}" title="${esc(A.name)} → ${esc(vLabel(t[0],t[1]).name)}: ${n?'click to remove':'click to add a send'}"><b>${hms(tr)}</b>${n>1?` <span class="s">×${n}</span>`:''}<br><span class="s">${Math.hypot(a[0]-t[0],a[1]-t[1]).toFixed(1)} f${send!=null?' · send '+srvFmt(send, srvFmt(send,true).slice(0,10)!==srvFmt(L,true).slice(0,10)):''}</span></td>`; }).join('')+'</tr>'; }).join('');
 }
 function renderSchedule(){
-  const rows=attackRows(), now=Date.now(), D=isDef();
-  fEl('aSched').tHead.innerHTML=`<tr><th>Send at</th><th>In</th><th title="Waves land the set number of seconds apart">Wave</th><th>Player</th><th>From</th><th>Troops</th><th title="Hero goes with this send (boots count only then)">Hero</th>${D?'':'<th>Kind</th>'}<th>To</th><th>Target player</th><th class="num" title="Distance in fields">Dist.</th><th>Travel</th><th>${D?'Arrives':'Lands'}</th><th></th></tr>`;
-  fEl('aSched').tBodies[0].innerHTML=rows.map(r=>{ const us=unitsOf(r.A.tribe);
-    const troops=us.map((u,i)=>`<input class="tu" type="number" min="0" placeholder="${esc(u[0].slice(0,4))}" title="${esc(u[0])} (speed ${u[1]})" data-si="${r.idx}" data-u="${i}" value="${r.s.u[i]||''}">`).join('');
-    return `<tr${r.send!=null&&r.send<now?' class="past"':''}><td>${r.send!=null?srvFmt(r.send,true):''}</td><td class="cd" data-send="${r.send??''}">${r.send!=null?(r.send<now?'missed':hms((r.send-now)/1000)):''}</td>
-      <td><select class="sm" data-si="${r.idx}" data-f="w">${[1,2,3,4,5,6,7,8,9].map(w=>`<option${w===r.s.w?' selected':''}>${w}</option>`).join('')}</select></td>
-      <td>${esc(r.A.player)}</td><td>${esc(r.A.name)} <span class="tr">${r.a[0]}|${r.a[1]}</span></td><td class="troops">${troops}</td>
+  const rows=attackRows(), now=Date.now(), D=isDef(), nx=rows.find(r=>r.send!=null&&r.send>=now), nc=D?10:11;
+  fEl('aSched').tHead.innerHTML=rows.length?`<tr><th>Send at</th><th title="Waves land the set number of seconds apart">Wave</th><th>From</th><th>Troops</th><th title="Hero goes with this send (boots count only then)">Hero</th>${D?'':'<th>Kind</th>'}<th>To</th><th class="num" title="Distance in fields">Dist.</th><th>Travel</th><th>${D?'Arrives':'Lands'}</th><th></th></tr>`:'';
+  fEl('aSched').tBodies[0].innerHTML=rows.map(r=>{ const us=unitsOf(r.A.tribe), has=r.s.u.some(n=>n>0), open=tOpen.has(r.s);
+    const cls=[r.send!=null&&r.send<now?'past':'', r===nx?'next':''].filter(Boolean).join(' ');
+    return `<tr${cls?` class="${cls}"`:''}><td>${r.send!=null?two(`<b>${srvFmt(r.send,true)}</b>`, `<span class="cd" data-send="${r.send}">${r.send<now?'missed':'in '+hms((r.send-now)/1000)}</span>`):'<span class="tr">set a time</span>'}</td>
+      <td><select class="sm" data-si="${r.idx}" data-f="w"${D?' disabled':''}>${[1,2,3,4,5,6,7,8,9].map(w=>`<option${w===r.s.w?' selected':''}>${w}</option>`).join('')}</select></td>
+      <td>${two(`${esc(r.A.name)} <span class="tr">${r.a[0]}|${r.a[1]}</span>`, esc(r.A.player))}</td>
+      <td><button class="spd${open?' on':''}" data-si="${r.idx}" data-f="tr" title="Set troop counts: the slowest unit with a count sets the speed">${open?'▾':'▸'} ${has?esc(troopTxt(r.a,{u:r.s.u,h:0})):`<span class="warn">set troops</span> <span class="tr">(${esc((us[r.a[2]]||us[0])[0])})</span>`}</button></td>
       <td><input type="checkbox" data-si="${r.idx}" data-f="h"${r.s.h?' checked':''}></td>${D?'':`<td><span class="kind ${r.kind}">${r.kind}</span></td>`}
-      <td>${esc(r.T.name)} <span class="tr">${r.t[0]}|${r.t[1]}</span></td><td>${esc(r.T.player)}</td><td class="num">${r.d.toFixed(1)}</td><td>${hms(r.tr)}</td><td>${r.land!=null?srvFmt(r.land,true):''}</td>
-      <td><button data-si="${r.idx}" data-f="dup" title="Add the next wave from this village to this target">+ wave</button> <button data-si="${r.idx}" data-f="del" title="Remove this send">✕</button></td></tr>`; }).join('')
-    || `<tr><td colspan="14" class="note">No sends yet: click cells in the travel-time grid.</td></tr>`;
+      <td>${two(`${esc(r.T.name)} <span class="tr">${r.t[0]}|${r.t[1]}</span>`, esc(r.T.player))}</td><td class="num">${r.d.toFixed(1)}</td><td>${hms(r.tr)}</td><td>${r.land!=null?srvFmt(r.land):''}</td>
+      <td style="white-space:nowrap">${D?'':`<button data-si="${r.idx}" data-f="dup" title="Add the next wave from this village to this target">+ wave</button> `}<button class="x" data-si="${r.idx}" data-f="del" title="Remove this send">✕</button></td></tr>`+
+      (open?`<tr class="adet"><td colspan="${nc}"><div class="fctl">${us.map((u,i)=>`<label title="speed ${u[1]} fields/hour">${esc(u[0])} <input class="tu" type="number" min="0" data-si="${r.idx}" data-u="${i}" value="${r.s.u[i]||''}"></label>`).join('')}</div></td></tr>`:''); }).join('')
+    || emptyRow(nc, 'No sends yet. Click cells in the grid (3) to plan them.');
   const players=[...new Set(rows.map(r=>r.A.player))].sort();
-  fEl('aCopy').innerHTML=rows.length?`<button data-p="*">Copy all</button>`+players.map(p=>`<button data-p="${esc(p)}">Copy for ${esc(p)} (${rows.filter(r=>r.A.player===p).length})</button>`).join(''):'';
+  fEl('aMsgs').hidden=!rows.length;
+  fEl('aCopy').innerHTML=rows.length?`<button data-p="*" class="primary">Copy all (${rows.length})</button>`+players.map(p=>`<button data-p="${esc(p)}">${esc(p)} (${rows.filter(r=>r.A.player===p).length})</button>`).join(''):'';
 }
 function atkMessage(player){
   const L=landMs(), D=isDef(), rows=attackRows().filter(r=>player==='*'||r.A.player===player), tz=+atk.tz||0;
@@ -1977,34 +2033,39 @@ function atkMessage(player){
   return [head, ...lines].join('\n');
 }
 async function copyText(btn, text){ const old=btn.textContent; try{ await navigator.clipboard.writeText(text); btn.textContent='✓ Copied'; }catch(_){ window.prompt('Copy:', text); } setTimeout(()=>btn.textContent=old,1600); }
-fEl('aCopy').onclick=e=>{ const b=e.target.closest('button'); if (b) copyText(b, atkMessage(b.dataset.p)); };
+fEl('aCopy').onclick=e=>{ const b=e.target.closest('button'); if (!b) return; const m=atkMessage(b.dataset.p); copyText(b, m); fEl('aPrev').textContent=m; fEl('aPrev').hidden=false; };
 fEl('aLink').onclick=e=>{ atkSave(); copyText(e.currentTarget, location.origin+location.pathname+'#attacks='+b64e(JSON.stringify(atk))); };
 fEl('aClear').onclick=()=>{ if (!confirm('Start a new plan? The current plan in this browser is removed (links you shared keep working).')) return; const m=atk.mode, tz=atk.tz; atk=atkDefault(); atk.mode=m; atk.tz=tz; atkSave(); fEl('aMsg').textContent=''; renderAttacks(); };
 fEl('aGrid').tBodies[0].onclick=e=>{ const c=e.target.closest('td.cell'); if (!c) return; const k=c.dataset.k, has=atk.s.filter(s=>s.k===k);
   if (has.length){ if ((has.length>1 || has.some(s=>s.u.some(n=>n>0))) && !confirm(`Remove ${has.length} send${has.length>1?'s':''} (with troop counts) from this village to this target?`)) return; atk.s=atk.s.filter(s=>s.k!==k); }
   else { const a=findA(k); atk.s.push({k, w:1, u:[], h:a&&a[4]?1:0}); }
   atkSave(); renderAttacks(); };
-fEl('aMode').onchange=()=>{ atk.mode=fEl('aMode').value; atkSave(); renderAttacks(); };
-fEl('aLand').addEventListener('input', ()=>{ atk.land=fEl('aLand').value.trim(); atkSave(); renderAtkGrid(); renderSchedule(); });
-fEl('aTz').addEventListener('input', ()=>{ atk.tz=+fEl('aTz').value||0; atkSave(); renderAtkGrid(); renderSchedule(); });
-fEl('aGap').addEventListener('input', ()=>{ atk.gap=Math.max(0,+fEl('aGap').value||0); atkSave(); renderSchedule(); });
+fEl('aMode').onclick=e=>{ const b=e.target.closest('button'); if (!b || b.dataset.m===atk.mode) return; atk.mode=b.dataset.m; atkSave(); renderAttacks(); };
+fEl('aLand').addEventListener('input', ()=>{ atk.land=fEl('aLand').value.trim(); atkSave(); renderAttacks(); });
+fEl('aTz').addEventListener('input', ()=>{ atk.tz=+fEl('aTz').value||0; atkSave(); renderAttacks(); });
+fEl('aGap').addEventListener('input', ()=>{ atk.gap=Math.max(0,+fEl('aGap').value||0); atkSave(); renderSchedule(); renderSum(); });
 fEl('aMap').onchange=()=>{ atk.map=fEl('aMap').checked?1:0; atkSave(); };
 fEl('aShow').onclick=()=>{ atk.map=1; atkSave(); setTab('map'); fitAtk(); };
 for (const id of ['tTab','sTab']){
   const tb=fEl(id).tBodies[0];
   const upd=e=>{ const el=e.target, f=el.dataset.f; if (!f) return;
-    if (el.dataset.ti!=null){ const t=atk.t[+el.dataset.ti]; if (f==='del'){ const k='>'+xyKey(t[0],t[1]); atk.s=atk.s.filter(s=>!s.k.endsWith(k)); atk.t.splice(+el.dataset.ti,1); } else if (f==='kind') t[2]=el.value; }
+    if (f==='open'){ const a=atk.a[+el.dataset.ai], k=xyKey(a[0],a[1]); aOpen.has(k)?aOpen.delete(k):aOpen.add(k); renderAttacks(); return; }
+    if (el.dataset.ti!=null){ const t=atk.t[+el.dataset.ti]; if (f==='kindt') t[2]=t[2]==='real'?'fake':'real'; else if (f==='del'){ const k='>'+xyKey(t[0],t[1]); atk.s=atk.s.filter(s=>!s.k.endsWith(k)); atk.t.splice(+el.dataset.ti,1); } else if (f==='kind') t[2]=el.value; }
     else if (el.dataset.ai!=null){ const a=atk.a[+el.dataset.ai]; if (f==='del'){ const k=xyKey(a[0],a[1])+'>'; atk.s=atk.s.filter(s=>!s.k.startsWith(k)); atk.a.splice(+el.dataset.ai,1); }
       else a[+f] = el.type==='checkbox' ? (el.checked?1:0) : +el.value; }
     atkSave(); renderAttacks(); };
-  tb.addEventListener('change', upd); tb.addEventListener('click', e=>{ if (e.target.dataset.f==='del') upd(e); });
+  tb.addEventListener('change', upd); tb.addEventListener('click', e=>{ const b=e.target.closest('button'); if (b && ['del','open','kindt'].includes(b.dataset.f)) upd({target:b}); });
 }
 { const tb=fEl('aSched').tBodies[0];
   tb.addEventListener('change', e=>{ const el=e.target, s=atk.s[+el.dataset.si]; if (!s) return;
     if (el.dataset.u!=null){ s.u[+el.dataset.u]=Math.max(0,+el.value||0); }
     else if (el.dataset.f==='w') s.w=+el.value; else if (el.dataset.f==='h') s.h=el.checked?1:0; else return;
-    atkSave(); renderAttacks(); });
-  tb.addEventListener('click', e=>{ const el=e.target, s=atk.s[+el.dataset.si]; if (!s || el.tagName!=='BUTTON') return;
+    atkSave();
+    // re-render after the focus has moved (Tab to the next troop box), then put the focus back on the same box
+    setTimeout(()=>{ const f=document.activeElement, si=f&&f.dataset&&f.dataset.si, u=f&&f.dataset&&f.dataset.u; renderAttacks();
+      if (si!=null && u!=null){ const n=fEl('aSched').querySelector(`input[data-si="${si}"][data-u="${u}"]`); if (n){ n.focus(); n.select(); } } },0); });
+  tb.addEventListener('click', e=>{ const el=e.target.closest('button'), s=el&&atk.s[+el.dataset.si]; if (!s) return;
+    if (el.dataset.f==='tr'){ tOpen.has(s)?tOpen.delete(s):tOpen.add(s); renderSchedule(); return; }
     if (el.dataset.f==='del') atk.s.splice(+el.dataset.si,1);
     else if (el.dataset.f==='dup'){ const w=Math.max(...atk.s.filter(x=>x.k===s.k).map(x=>x.w))+1; atk.s.push({k:s.k, w:Math.min(9,w), u:s.u.slice(), h:0}); }
     atkSave(); renderAttacks(); });
@@ -2032,8 +2093,8 @@ function fitAtk(){
 }
 let atkPaintT=0; function paintAtkLater(){ clearTimeout(atkPaintT); atkPaintT=setTimeout(()=>{ if (curTab==='map') draw(); },50); }
 setInterval(()=>{ if (curTab!=='attacks') return; const now=Date.now();
-  document.querySelectorAll('#aSched td.cd').forEach(td=>{ const s=+td.dataset.send; if (s) td.textContent = s<now?'missed':hms((s-now)/1000); });
-  const L=landMs(); fEl('aNow').textContent=`server time now ${srvFmt(now,true)}`+(L===null?'':Number.isNaN(L)?' · time not understood':` · ${isDef()?'arrive by':'landing'} ${srvFmt(L,true)}`); }, 1000);
+  document.querySelectorAll('#aSched .cd').forEach(el=>{ const s=+el.dataset.send; if (s) el.textContent = s<now?'missed':'in '+hms((s-now)/1000); });
+  renderSum(); }, 1000);
 
 // ---------- shareable links: map settings live in the URL's query string ----------
 // Only settings that differ from the defaults are written. A link with any of these parameters
