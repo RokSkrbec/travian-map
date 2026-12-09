@@ -1826,7 +1826,7 @@ const unitsOf=tr=>UNITS[tr]||UNITS[2];
 const ARTS=[[1,'none'],[1.5,'great Titan boots ×1.5'],[2,'small Titan boots ×2'],[3,'unique Titan boots ×3']];
 const BOOTS=[0,25,50,75];
 const KIND_COL={real:'#ff5a5a', fake:'#6ea8ff', support:'#3fdc6e'};
-const atkDefault=()=>({mode:'attack', t:[], a:[], s:[], land:'', tz:-new Date().getTimezoneOffset()/60, gap:1, map:1});
+const atkDefault=()=>({mode:'attack', t:[], a:[], s:[], land:'', tz:0, gap:1, map:1});
 // a = [x, y, defaultUnitIdx, tsLevel, heroDefault(0/1), bootsPct, artifactMult, heroSpeed]
 // s = {k:'ax|ay>tx|ty', w:wave, u:[count per unit], h:hero goes(0/1)}
 function atkNorm(p){
