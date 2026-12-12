@@ -221,6 +221,9 @@
   .brush .seg button { display:inline-flex; gap:5px; align-items:center; }
   #aSched tr.clash td { background:var(--warn-bg); }
   .remind { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:0 0 8px; font-size:12.5px; }
+  #remToast { position:fixed; right:16px; bottom:16px; z-index:9999; display:flex; flex-direction:column; gap:8px; max-width:380px; }
+  .rtoast { background:var(--panel); color:var(--text); border:2px solid var(--accent); border-radius:6px; padding:10px 12px; box-shadow:0 6px 24px rgba(0,0,0,.45); font-size:13px; cursor:pointer; }
+  .rtoast b { display:inline-block; margin-bottom:4px; } .rtoast .x { float:right; margin-left:10px; }
   .remind input.sm { width:44px; } .remind .ok { color:var(--good); } .remind select { max-width:180px; }
   #aSched td.bell { text-align:center; } #aSched td.bell input { width:16px; height:16px; cursor:pointer; } #aSched tr.mine td:first-child { box-shadow:inset 3px 0 var(--accent); }
   #aML { font-size:12px; padding:2px 4px; margin-right:6px; }
@@ -2179,11 +2182,12 @@ function renderRem(rows){
   fEl('aRem').innerHTML=`<span>🔔 Remind me <input class="sm" type="number" min="1" max="120" data-f="lead" value="${remLead()}"> min before the sends I tick</span>${state}
     <span class="tr">${n?n+' ticked':'none ticked'} · keep this page open in a tab</span>
     ${players.length>1?`<select data-f="pl"><option value="">tick all of a player…</option>${players.map(p=>`<option value="${esc(p)}">${esc(p)} (${rows.filter(r=>r.A.player===p).length})</option>`).join('')}</select>`:''}
-    ${perm==='granted'?'<button data-f="test" class="ghost" title="Show a test notification now">Test</button>':''}`;
+    <button data-f="test" class="ghost" title="Show a test reminder now: banner, sound and system notification">Test</button><div class="pmsg" id="aRemOut" hidden style="flex-basis:100%;margin:2px 0 0"></div>`;
 }
 fEl('aRem').addEventListener('click', async e=>{ const b=e.target.closest('button'); if (!b) return;
   if (b.dataset.f==='perm'){ try{ await Notification.requestPermission(); }catch(_){} renderSchedule(); }
-  else if (b.dataset.f==='test') remShow('Test reminder', 'Notifications work. You get one '+remLead()+' min before each send you tick.', 'test'); });
+  else if (b.dataset.f==='test'){ const out=fEl('aRemOut'); out.hidden=false; out.textContent='Sending a test…';
+    remShow('Test reminder', 'You get a reminder like this '+remLead()+' min before each send you tick.', 'test', t=>{ out.textContent=t; }); } });
 fEl('aRem').addEventListener('change', e=>{ const el=e.target;
   if (el.dataset.f==='lead'){ rem.lead=Math.max(1, Math.min(120, +el.value||10)); remSave(); remCheck(); renderSchedule(); }
   else if (el.dataset.f==='pl' && el.value){ attackRows().filter(r=>r.A.player===el.value).forEach(r=>remOn.add(remId(r))); remSave(); remAsk(); renderSchedule(); } });
@@ -2193,10 +2197,26 @@ fEl('aSched').addEventListener('change', e=>{ const el=e.target;
   else return;
   remSave(); if (el.checked) remAsk(); renderSchedule(); });
 function remAsk(){ if (canNotify() && Notification.permission==='default') Notification.requestPermission().then(()=>renderSchedule()).catch(()=>{}); }
-function remShow(title, body, tag){
-  if (canNotify() && Notification.permission==='granted'){
-    try{ const n=new Notification(title, {body, tag, requireInteraction:true}); n.onclick=()=>{ window.focus(); if (curTab!=='attacks') setTab('attacks'); n.close(); }; return; }catch(_){} }
-  alert(title+'\n\n'+body);
+// Every reminder shows a banner in the page with a short sound, and also a system notification when allowed.
+// The operating system can still hide the notification (Mac: System Settings → Notifications → the browser; Focus / Do Not Disturb), so the banner is the safe part.
+function remBeep(){ try{ const C=new (window.AudioContext||window.webkitAudioContext)(), t=C.currentTime;
+  [0,.25,.5].forEach(d=>{ const o=C.createOscillator(), g=C.createGain(); o.frequency.value=880; g.gain.setValueAtTime(.0001,t+d); g.gain.exponentialRampToValueAtTime(.25,t+d+.02); g.gain.exponentialRampToValueAtTime(.0001,t+d+.2); o.connect(g).connect(C.destination); o.start(t+d); o.stop(t+d+.22); });
+  setTimeout(()=>C.close(),1500); }catch(_){} }
+function remBanner(title, body){ let box=document.getElementById('remToast'); if (!box){ box=document.createElement('div'); box.id='remToast'; document.body.appendChild(box); }
+  const d=document.createElement('div'); d.className='rtoast'; d.innerHTML=`<b>🔔 ${esc(title)}</b><button class="x" title="Close">✕</button><div>${esc(body).replace(/\n/g,'<br>')}</div>`;
+  d.querySelector('button').onclick=()=>d.remove(); d.onclick=e=>{ if (e.target.tagName!=='BUTTON' && curTab!=='attacks') setTab('attacks'); }; box.appendChild(d); }
+function remShow(title, body, tag, report){
+  remBanner(title, body); remBeep();
+  const say=t=>{ if (report) report(t); };
+  if (!canNotify()){ say('This browser has no system notifications; the banner and sound are used.'); return; }
+  if (Notification.permission!=='granted'){ say('System notifications are not allowed for this site ('+Notification.permission+'); the banner and sound are used.'); return; }
+  let shown=false;
+  try{ const n=new Notification(title, {body, tag:tag+'-'+Date.now(), requireInteraction:true});
+    n.onshow=()=>{ shown=true; say('The browser sent the system notification. If you did not see it, the operating system hid it: on a Mac open System Settings → Notifications → your browser → Allow notifications (alert style "Persistent" keeps it on screen), and turn off Focus / Do Not Disturb.'); };
+    n.onerror=()=>say('The browser refused the system notification; the banner and sound still work.');
+    n.onclick=()=>{ window.focus(); if (curTab!=='attacks') setTab('attacks'); n.close(); };
+    setTimeout(()=>{ if (!shown) say('No confirmation from the browser that the system notification was shown. Check the browser\'s and the operating system\'s notification settings; the banner and sound still work.'); }, 2500);
+  }catch(err){ say('System notifications are not available here ('+(err&&err.message||err)+'), for example on Android. The banner and sound are used.'); }
 }
 let remTitle='';
 function remCheck(){
