@@ -220,6 +220,9 @@
   .brush { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin:4px 0 8px; font-size:12.5px; } .brush .bl { color:var(--muted); }
   .brush .seg button { display:inline-flex; gap:5px; align-items:center; }
   #aSched tr.clash td { background:var(--warn-bg); }
+  .remind { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:0 0 8px; font-size:12.5px; }
+  .remind input.sm { width:44px; } .remind .ok { color:var(--good); } .remind select { max-width:180px; }
+  #aSched td.bell { text-align:center; } #aSched td.bell input { width:16px; height:16px; cursor:pointer; } #aSched tr.mine td:first-child { box-shadow:inset 3px 0 var(--accent); }
   #aML { font-size:12px; padding:2px 4px; margin-right:6px; }
   .early { display:inline-flex; gap:6px; align-items:center; color:var(--muted); background:var(--sunk); border:1px solid var(--line); border-radius:5px; padding:2px 4px 2px 10px; }
   .early b { color:var(--text); font-variant-numeric:tabular-nums; } .early button { padding:1px 8px; }
@@ -517,6 +520,7 @@
     </div>
     <div class="pcard">
       <header><span class="stepn" id="aN4">4</span><h3>Schedule &amp; messages</h3><span class="note">every send in order · copy each player's part for an in-game message</span></header>
+      <div class="remind" id="aRem"></div>
       <div class="tw"><table class="ptab ftab" id="aSched"><thead></thead><tbody></tbody></table></div>
       <div id="aMsgs" hidden><h4 class="ah">In-game messages</h4><div class="csum" id="aCopy"></div><pre id="aPrev" hidden></pre></div>
     </div>
@@ -2098,11 +2102,13 @@ function renderAtkGrid(){
       return `<td class="cell${cur?' '+(D?'support':cur.c):(ss.length?' other':'')}${late?' late':''}" data-k="${k}" title="${esc(A.name)} → ${esc(vLabel(t[0],t[1]).name)}: ${esc(tip)}"><b>${hms(tr)}</b>${tags}<br><span class="s">${Math.hypot(a[0]-t[0],a[1]-t[1]).toFixed(1)} f${send!=null?' · send '+srvFmt(send, srvFmt(send,true).slice(0,10)!==srvFmt(L,true).slice(0,10)):''}</span></td>`; }).join('')+'</tr>'; }).join('');
 }
 function renderSchedule(){
-  const rows=attackRows(), now=Date.now(), D=isDef(), many=multiL(), nx=rows.find(r=>r.send!=null&&r.send>=now), nc=(D?8:9)+(many?1:0);
-  fEl('aSched').tHead.innerHTML=rows.length?`<tr><th>Send at</th>${many?'<th>Landing</th>':''}<th>From</th><th>Unit</th>${D?'':'<th>Kind</th>'}<th>To</th><th class="num" title="Distance in fields">Dist.</th><th>Travel</th><th>${D?'Arrives':'Lands'}</th><th></th></tr>`:'';
+  const rows=attackRows(), now=Date.now(), D=isDef(), many=multiL(), nx=rows.find(r=>r.send!=null&&r.send>=now), nc=(D?9:10)+(many?1:0);
+  renderRem(rows);
+  fEl('aSched').tHead.innerHTML=rows.length?`<tr><th title="Tick your own sends: a browser notification comes ${remLead()} min before each one"><input type="checkbox" data-f="remall"${rows.every(r=>remOn.has(remId(r)))?' checked':''} title="Tick or untick all"> 🔔</th><th>Send at</th>${many?'<th>Landing</th>':''}<th>From</th><th>Unit</th>${D?'':'<th>Kind</th>'}<th>To</th><th class="num" title="Distance in fields">Dist.</th><th>Travel</th><th>${D?'Arrives':'Lands'}</th><th></th></tr>`:'';
   fEl('aSched').tBodies[0].innerHTML=rows.map(r=>{ const cls=[r.send!=null&&r.send<now?'past':'', r===nx?'next':'', r.clash?'clash':''].filter(Boolean).join(' ');
     const cw=r.clash?` <span class="warn" title="This village also sends at ${srvFmt(r.clash.send)} (to ${esc(r.clash.T.name)}): less than ${CLASH_S} s apart">⚠</span>`:'';
-    return `<tr${cls?` class="${cls}"`:''}><td>${r.send!=null?two(`<b>${srvFmt(r.send,true)}</b>${cw}`, `<span class="cd" data-send="${r.send}">${r.send<now?'missed':'in '+hms((r.send-now)/1000)}</span>`):'<span class="tr">set a time</span>'}</td>
+    const mine=remOn.has(remId(r));
+    return `<tr class="${cls}${mine?' mine':''}"><td class="bell"><input type="checkbox" data-f="rem" data-id="${esc(remId(r))}"${mine?' checked':''} title="Notify me ${remLead()} min before this send"></td><td>${r.send!=null?two(`<b>${srvFmt(r.send,true)}</b>${cw}`, `<span class="cd" data-send="${r.send}">${r.send<now?'missed':'in '+hms((r.send-now)/1000)}</span>`):'<span class="tr">set a time</span>'}</td>
       ${many?`<td>${lidTag(r.lid)} <span class="tr">${esc(landTxt(r.lid))}</span></td>`:''}
       <td>${two(`${esc(r.A.name)} <span class="tr">${r.a[0]}|${r.a[1]}</span>`, esc(r.A.player))}</td><td>${esc(unitTxt(r.a))}</td>${D?'':`<td><span class="kind ${r.kind}">${r.kind}</span></td>`}
       <td>${two(`${esc(r.T.name)} <span class="tr">${r.t[0]}|${r.t[1]}</span>`, esc(r.T.player))}</td><td class="num">${r.d.toFixed(1)}</td><td>${hms(r.tr)}</td><td>${r.land!=null?srvFmt(r.land):''}</td>
@@ -2155,6 +2161,55 @@ for (const id of ['tTab','sTab']){
 }
 fEl('aSched').tBodies[0].addEventListener('click', e=>{ const el=e.target.closest('button'); if (!el || el.dataset.f!=='del' || !atk.s[+el.dataset.si]) return;
   atk.s.splice(+el.dataset.si,1); atkSave(); renderAttacks(); });
+// ---------- reminders: a browser notification some minutes before each send you tick ----------
+// Personal, kept in this browser only (not in the plan link). Works while this page is open in a tab.
+const REM_KEY='travian-rog-x2-remind';
+let rem={on:[], lead:10, done:[]}; try{ rem=Object.assign(rem, JSON.parse(localStorage.getItem(REM_KEY)||'{}')); }catch(e){}
+const remOn=new Set(rem.on), remDone=new Set(rem.done);
+const remId=r=>r.s.k+'@'+r.lid, remLead=()=>Math.max(1, Math.min(120, +rem.lead||10));
+const canNotify=()=>'Notification' in window;
+function remSave(){ rem.on=[...remOn]; rem.done=[...remDone].slice(-300); try{ localStorage.setItem(REM_KEY, JSON.stringify(rem)); }catch(e){} }
+function renderRem(rows){
+  const n=rows.filter(r=>remOn.has(remId(r))).length, perm=canNotify()?Notification.permission:'none', players=[...new Set(rows.map(r=>r.A.player))].sort();
+  if (!rows.length){ fEl('aRem').innerHTML=''; return; }
+  const state = perm==='granted' ? '<span class="ok">✓ notifications on</span>'
+    : perm==='denied' ? '<span class="warn" title="Allow notifications for this site in the browser\'s site settings (the icon left of the address)">⚠ notifications blocked in this browser</span>'
+    : perm==='none' ? '<span class="warn">this browser has no notifications: an alert in the page is used</span>'
+    : '<button data-f="perm" class="primary">Turn on notifications</button>';
+  fEl('aRem').innerHTML=`<span>🔔 Remind me <input class="sm" type="number" min="1" max="120" data-f="lead" value="${remLead()}"> min before the sends I tick</span>${state}
+    <span class="tr">${n?n+' ticked':'none ticked'} · keep this page open in a tab</span>
+    ${players.length>1?`<select data-f="pl"><option value="">tick all of a player…</option>${players.map(p=>`<option value="${esc(p)}">${esc(p)} (${rows.filter(r=>r.A.player===p).length})</option>`).join('')}</select>`:''}
+    ${perm==='granted'?'<button data-f="test" class="ghost" title="Show a test notification now">Test</button>':''}`;
+}
+fEl('aRem').addEventListener('click', async e=>{ const b=e.target.closest('button'); if (!b) return;
+  if (b.dataset.f==='perm'){ try{ await Notification.requestPermission(); }catch(_){} renderSchedule(); }
+  else if (b.dataset.f==='test') remShow('Test reminder', 'Notifications work. You get one '+remLead()+' min before each send you tick.', 'test'); });
+fEl('aRem').addEventListener('change', e=>{ const el=e.target;
+  if (el.dataset.f==='lead'){ rem.lead=Math.max(1, Math.min(120, +el.value||10)); remSave(); remCheck(); renderSchedule(); }
+  else if (el.dataset.f==='pl' && el.value){ attackRows().filter(r=>r.A.player===el.value).forEach(r=>remOn.add(remId(r))); remSave(); remAsk(); renderSchedule(); } });
+fEl('aSched').addEventListener('change', e=>{ const el=e.target;
+  if (el.dataset.f==='rem'){ el.checked?remOn.add(el.dataset.id):remOn.delete(el.dataset.id); }
+  else if (el.dataset.f==='remall'){ attackRows().forEach(r=>el.checked?remOn.add(remId(r)):remOn.delete(remId(r))); }
+  else return;
+  remSave(); if (el.checked) remAsk(); renderSchedule(); });
+function remAsk(){ if (canNotify() && Notification.permission==='default') Notification.requestPermission().then(()=>renderSchedule()).catch(()=>{}); }
+function remShow(title, body, tag){
+  if (canNotify() && Notification.permission==='granted'){
+    try{ const n=new Notification(title, {body, tag, requireInteraction:true}); n.onclick=()=>{ window.focus(); if (curTab!=='attacks') setTab('attacks'); n.close(); }; return; }catch(_){} }
+  alert(title+'\n\n'+body);
+}
+let remTitle='';
+function remCheck(){
+  if (!remOn.size) return; const now=Date.now(), lead=remLead()*60000, due=[];
+  for (const r of attackRows()){ if (r.send==null || !remOn.has(remId(r))) continue; const key=remId(r)+'#'+r.send;
+    if (remDone.has(key) || now<r.send-lead || now>=r.send) continue; remDone.add(key); due.push(r); }
+  if (!due.length) return; remSave();
+  for (const r of due){ const m=Math.max(0, Math.round((r.send-now)/60000));
+    remShow(`${isDef()?'Support':r.kind.toUpperCase()} send in ${m} min · ${srvFmt(r.send,true).slice(11)}`,
+      `From ${r.A.name} (${r.a[0]}|${r.a[1]}) to ${r.T.name} (${r.t[0]}|${r.t[1]})\n${unitTxt(r.a)} · travel ${hms(r.tr)} · lands ${srvFmt(r.land,true).slice(11)}${r.A.player?' · '+r.A.player:''}`, remId(r)); }
+  if (!remTitle){ remTitle=document.title; document.title='🔔 Send soon · '+remTitle; setTimeout(()=>{ document.title=remTitle; remTitle=''; }, 60000); }
+}
+setInterval(remCheck, 5000); remCheck();
 // lines on the Map tab: sender → target, coloured by the send's kind (optionally one landing only)
 function drawAtkLines(){
   if (!atk.map || !atk.s.length) return;

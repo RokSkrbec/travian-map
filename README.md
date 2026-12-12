@@ -50,6 +50,8 @@ Travel time = distance / (unit speed × 2 for this x2 server × artifact); beyon
 
 The schedule lists every send in order of send time (with the landing when there are several), live countdowns and the next send highlighted. Sends from the same village less than 20 s apart are marked ⚠ and counted in the summary. Under "In-game messages", each player's button copies their sends grouped by landing and shows a preview; "Copy all" copies every send. All times are server time; the server's UTC offset is part of the plan. "Copy plan link" puts the whole plan in a link (nothing is stored on a server), and "Show on map" draws the sends as lines on the Map tab (red real, blue dashed fake, green support), for all landings or one. Older plans and links open as a single landing A.
 
+**Reminders.** Tick the 🔔 box on your own sends in the schedule (or tick all of one player's sends from the list above it) and the browser shows a notification 10 minutes before each send; the number of minutes can be changed. The first tick asks for notification permission, and "Test" shows a sample. Ticks stay in this browser only and are not part of the plan link. The page has to stay open in a tab (it can be in the background); without notification permission an alert in the page is shown instead, and the tab title changes to "🔔 Send soon".
+
 ## Light and dark theme
 
 The ☀ / ☾ button in the top bar switches the whole page, including the map, between dark and light. The choice is saved in the browser; the first visit follows the system setting.
