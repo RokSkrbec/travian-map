@@ -1978,6 +1978,10 @@ function travelSec(a, t, u, hero){
 }
 const hms=s=>{ s=Math.max(0,Math.round(s)); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return `${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`; };
 const tzMs=()=>(+atk.tz||0)*36e5;
+// this computer's clock for the same moment; the date is added when it is another day than on the server
+const locFmt=ms=>{ const d=new Date(ms), sd=new Date(ms+tzMs()), p2=n=>String(n).padStart(2,'0');
+  const day=d.getDate()!==sd.getUTCDate() ? `${p2(d.getDate())}.${p2(d.getMonth()+1)}. ` : '';
+  return day+`${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`; };
 const pad=n=>String(n).padStart(2,'0');
 const srvFmt=(ms, withDate)=>{ const d=new Date(ms+tzMs()); return (withDate?`${pad(d.getUTCDate())}.${pad(d.getUTCMonth()+1)}.${d.getUTCFullYear()} `:'')+`${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`; };
 function parseLand(str){
@@ -2111,7 +2115,7 @@ function renderSchedule(){
   fEl('aSched').tBodies[0].innerHTML=rows.map(r=>{ const cls=[r.send!=null&&r.send<now?'past':'', r===nx?'next':'', r.clash?'clash':''].filter(Boolean).join(' ');
     const cw=r.clash?` <span class="warn" title="This village also sends at ${srvFmt(r.clash.send)} (to ${esc(r.clash.T.name)}): less than ${CLASH_S} s apart">⚠</span>`:'';
     const mine=remOn.has(remId(r));
-    return `<tr class="${cls}${mine?' mine':''}"><td class="bell"><input type="checkbox" data-f="rem" data-id="${esc(remId(r))}"${mine?' checked':''} title="${r.send!=null?'Reminder at '+srvFmt(r.send-remLead()*60000,true)+' (server time)':'Notify me '+remLead()+' min before this send'}"></td><td>${r.send!=null?two(`<b>${srvFmt(r.send,true)}</b>${cw}`, `<span class="cd" data-send="${r.send}">${r.send<now?'missed':'in '+hms((r.send-now)/1000)}</span>`):'<span class="tr">set a time</span>'}</td>
+    return `<tr class="${cls}${mine?' mine':''}"><td class="bell"><input type="checkbox" data-f="rem" data-id="${esc(remId(r))}"${mine?' checked':''} title="${r.send!=null?'Reminder at '+srvFmt(r.send-remLead()*60000,true)+' (server time)':'Notify me '+remLead()+' min before this send'}"></td><td>${r.send!=null?two(`<b>${srvFmt(r.send,true)}</b> <span class="tr" title="Your local time (this computer's clock)">(${locFmt(r.send)} local)</span>${cw}`, `<span class="cd" data-send="${r.send}">${r.send<now?'missed':'in '+hms((r.send-now)/1000)}</span>`):'<span class="tr">set a time</span>'}</td>
       ${many?`<td>${lidTag(r.lid)} <span class="tr">${esc(landTxt(r.lid))}</span></td>`:''}
       <td>${two(`${esc(r.A.name)} <span class="tr">${r.a[0]}|${r.a[1]}</span>`, esc(r.A.player))}</td><td>${esc(unitTxt(r.a))}</td>${D?'':`<td><span class="kind ${r.kind}">${r.kind}</span></td>`}
       <td>${two(`${esc(r.T.name)} <span class="tr">${r.t[0]}|${r.t[1]}</span>`, esc(r.T.player))}</td><td class="num">${r.d.toFixed(1)}</td><td>${hms(r.tr)}</td><td>${r.land!=null?srvFmt(r.land):''}</td>
