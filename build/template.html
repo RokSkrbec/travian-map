@@ -169,7 +169,7 @@
   .empty { margin:30px 0; color:var(--muted); text-align:center; }
 
   /* farms & changes tab */
-  #farms, #oases, #attacks { flex:1; overflow:auto; }
+  #farms, #oases, #attacks, #builder { flex:1; overflow:auto; }
   #attacks .pwrap { max-width:1500px; padding:16px 20px 60px; } #attacks .pcard { padding:10px 12px 12px; } #attacks .ftab { font-size:12px; } #attacks .ftab td, #attacks .ftab th { padding:3px 5px; }
   .apick { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:8px 0; font-size:13px; }
   .apick select { max-width:260px; }
@@ -244,6 +244,9 @@
   .bsum { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:10px; font-size:13px; } .bsum .ok { color:var(--good); }
   .bprog { flex-basis:100%; height:8px; background:var(--sunk); border:1px solid var(--line); border-radius:4px; overflow:hidden; } .bprog span { display:block; height:100%; background:var(--accent); }
   #bSteps td { padding:4px 6px; } #bSteps tr.done td { opacity:.45; } #bSteps tr.done td b { text-decoration:line-through; } #bSteps tr.next td { background:var(--next-bg); }
+  #bSteps tr.skipped td { opacity:.55; } #bSteps tr.skipped td b { font-style:italic; } #bSteps tr:not(:hover) .bskc button:not(:focus) { opacity:.35; }
+  .bst { font-size:10.5px; padding:0 5px; border-radius:3px; margin-left:4px; } .bst.done { background:var(--ok-bg); color:var(--good); } .bst.skip { background:var(--warn-bg); color:var(--warnc); }
+  .bprog { display:flex; } .bprog span.sk { background:var(--warnc); opacity:.5; }
   #bSteps input[type=checkbox] { width:16px; height:16px; cursor:pointer; } .kind.fk { background:var(--sup-bg); color:var(--sup-fg); margin-right:6px; }
   .blv { display:flex; flex-direction:column; gap:6px; margin:10px 0; } .bfr { display:flex; flex-wrap:wrap; align-items:center; gap:4px; } .bfr .bl { width:100px; color:var(--muted); font-size:12.5px; }
   .blv input, .bbg input { width:42px; } .bbg { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12.5px; } .bbg label { display:inline-flex; align-items:center; gap:5px; color:var(--muted); }
@@ -532,8 +535,8 @@
       <div class="pmsg" id="bMsg"></div>
     </div>
     <div class="pcard">
-      <header><h3>Build order</h3><span class="note">top to bottom · ticking a step sets the levels to it, unticking sets them back</span><label class="note" style="margin-left:auto"><input type="checkbox" id="bHide"> hide done</label></header>
-      <div class="tw"><table class="ptab ftab" id="bSteps"><thead><tr><th style="width:28px"></th><th class="num" style="width:36px">#</th><th>Step</th><th>Why</th></tr></thead><tbody></tbody></table></div>
+      <header><h3>Build order</h3><span class="note">top to bottom · ticking a step sets the levels to it, unticking sets them back</span><label class="note" style="margin-left:auto"><input type="checkbox" id="bHide"> hide done and skipped</label></header>
+      <div class="tw"><table class="ptab ftab" id="bSteps"><thead><tr><th style="width:28px"></th><th class="num" style="width:36px">#</th><th>Step</th><th>Why</th><th style="width:64px"></th></tr></thead><tbody></tbody></table></div>
     </div>
     <details class="pcard" id="bLvBox"><summary><h3 style="display:inline">Current levels</h3> <span class="note">set by ticking steps, pasting, or by hand here</span></summary>
       <div id="bLevels"></div><div class="bar" style="justify-content:flex-start;margin-top:8px"><button id="bReset" class="ghost">Reset to a new village</button></div>
@@ -2423,11 +2426,13 @@ function bSave(){ try{ localStorage.setItem(BLD_KEY, JSON.stringify(bst)); }catc
 // field levels: one number per field of each type (missing = 0)
 function fLv(v,t){ const n=layoutCounts(v.layout)[t], a=v.f[t]||[]; return Array.from({length:n},(_,i)=>+a[i]||0); }
 const fMin=(v,t)=>{ const a=fLv(v,t); return a.length?Math.min(...a):99; };
+const stepKey=s=>s.k==='f'?`f${s.t}:${s.lvl}`:`${s.id}:${s.lvl}`, isSkip=(v,s)=>(v.skip||[]).includes(stepKey(s));
 const stepDone=(v,s)=>s.k==='f' ? fMin(v,s.t)>=s.lvl : (+v.b[s.id]||0)>=s.lvl;
 function stepTxt(s,tribe){ return s.k==='f' ? `<b>All ${FT[s.t][1].toLowerCase()}</b> to level ${s.lvl}` : `<b>${esc(bName(s.id,tribe))}</b> to level ${s.lvl}`; }
 let bHideDone=false, bOpenLv=false;
 function renderBuilder(){
-  const v=bCur(), tribe=+v.tribe, steps=bldPlan(v), done=steps.map(s=>stepDone(v,s)), nd=done.filter(Boolean).length, nx=done.indexOf(false);
+  const v=bCur(), tribe=+v.tribe, steps=bldPlan(v), done=steps.map(s=>stepDone(v,s)), skip=steps.map((s,i)=>!done[i]&&isSkip(v,s));
+  const nd=done.filter(Boolean).length, nk=skip.filter(Boolean).length, nx=steps.findIndex((s,i)=>!done[i]&&!skip[i]);
   fEl('bVil').innerHTML=bst.v.map(x=>`<option value="${x.id}"${x.id===v.id?' selected':''}>${esc(x.name)}</option>`).join('');
   if (document.activeElement!==fEl('bName')) fEl('bName').value=v.name;
   fEl('bTribe').innerHTML=Object.entries(TRIBES).filter(([id])=>id!=='5').map(([id,[n]])=>`<option value="${id}"${id===String(v.tribe)?' selected':''}>${n}</option>`).join('');
@@ -2436,15 +2441,17 @@ function renderBuilder(){
   fEl('bRole').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.r===v.role));
   fEl('bCap').checked=!!v.cap; fEl('bHide').checked=bHideDone;
   const slots=new Set(steps.filter(s=>s.k==='b' && !['rp','wall'].includes(s.id)).map(s=>s.id)).size;
-  fEl('bSum').innerHTML=`<div class="bprog"><span style="width:${(100*nd/steps.length).toFixed(1)}%"></span></div>
-    <span><b>${nd}</b> of ${steps.length} steps done</span>`+(nx>=0?` · next: ${stepTxt(steps[nx],tribe)}`:' · <span class="ok">all done</span>')+
+  fEl('bSum').innerHTML=`<div class="bprog"><span style="width:${(100*nd/steps.length).toFixed(1)}%"></span><span class="sk" style="width:${(100*nk/steps.length).toFixed(1)}%"></span></div>
+    <span><b>${nd}</b> of ${steps.length} steps done</span>`+(nk?` · <span class="tr">${nk} skipped</span>`:'')+(nx>=0?` · next: ${stepTxt(steps[nx],tribe)}`:' · <span class="ok">all done</span>')+
     ` · <span class="tr" title="Building slots in the village centre, not counting the rally point and wall">uses ${slots} of 22 building slots</span>`;
   let rows='', shown=0;
-  steps.forEach((s,i)=>{ if (bHideDone && done[i]) return; shown++;
+  steps.forEach((s,i)=>{ if (bHideDone && (done[i]||skip[i])) return; shown++;
     const why=s.why?`<span class="tr">for ${esc(s.why)}</span>`:(s.k==='b'&&NOTE[s.id]&&s.from===0?`<span class="tr">${esc(NOTE[s.id])}</span>`:'');
-    rows+=`<tr class="${done[i]?'done':''}${i===nx?' next':''}"><td><input type="checkbox" data-i="${i}"${done[i]?' checked':''}></td><td class="num tr">${i+1}</td>
-      <td>${s.k==='f'?'<span class="kind fk">fields</span>':''}${stepTxt(s,tribe)} <span class="tr">from ${s.from}</span></td><td>${why}</td></tr>`; });
-  fEl('bSteps').tBodies[0].innerHTML=rows||'<tr><td colspan="4"><div class="aempty">Everything in this plan is built.</div></td></tr>';
+    const st=done[i]?'<span class="bst done">✓ done</span>':skip[i]?'<span class="bst skip">skipped</span>':'';
+    rows+=`<tr class="${done[i]?'done':skip[i]?'skipped':''}${i===nx?' next':''}"><td><input type="checkbox" data-i="${i}"${done[i]?' checked':''} title="Built"></td><td class="num tr">${i+1}</td>
+      <td>${s.k==='f'?'<span class="kind fk">fields</span>':''}${stepTxt(s,tribe)} <span class="tr">from ${s.from}</span> ${st}</td><td>${why}</td>
+      <td class="bskc">${done[i]?'':`<button class="ghost sm" data-skip="${i}" title="${skip[i]?'Plan this step again':'Leave this step out: it stays in the list as skipped and is not next'}">${skip[i]?'Unskip':'Skip'}</button>`}</td></tr>`; });
+  fEl('bSteps').tBodies[0].innerHTML=rows||'<tr><td colspan="5"><div class="aempty">Everything in this plan is built or skipped.</div></td></tr>';
   renderBLevels(v, steps);
 }
 function renderBLevels(v, steps){
@@ -2463,6 +2470,8 @@ fEl('bRole').onclick=e=>{ const b=e.target.closest('button'); if (!b) return; bC
 fEl('bCap').onchange=e=>{ bCur().cap=e.target.checked; bSave(); renderBuilder(); };
 fEl('bHide').onchange=e=>{ bHideDone=e.target.checked; renderBuilder(); };
 // ticking a step raises the levels to it; unticking lowers them to where the step starts
+fEl('bSteps').tBodies[0].addEventListener('click', e=>{ const b=e.target.closest('button[data-skip]'); if (!b) return; const v=bCur(), k=stepKey(bldPlan(v)[+b.dataset.skip]);
+  v.skip=v.skip||[]; v.skip=v.skip.includes(k)?v.skip.filter(x=>x!==k):[...v.skip,k]; bSave(); renderBuilder(); });
 fEl('bSteps').tBodies[0].addEventListener('change', e=>{ const i=e.target.dataset.i; if (i==null) return; const v=bCur(), s=bldPlan(v)[+i], on=e.target.checked;
   if (s.k==='f'){ v.f[s.t]=fLv(v,s.t).map(x=>on?Math.max(x,s.lvl):Math.min(x,s.from)); }
   else v.b[s.id]=on?Math.max(+v.b[s.id]||0,s.lvl):Math.min(+v.b[s.id]||0,s.from);
