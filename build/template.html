@@ -1547,7 +1547,7 @@ function renderFarmTable(){
   const [h,b]=tableHtml(FCOLS, rows, fLimit); fEl('fTab').tHead.innerHTML=h; fEl('fTab').tBodies[0].innerHTML=b; stackDays('fTab', FCOLS);
   fEl('fMore').hidden=rows.length<=fLimit; fEl('fMore').textContent=`Show all ${fmt(rows.length)}`;
 }
-const CTYPES={new:'New villages', conq:'Conquered', gone:'Gone', drop:'Pop drops', ally:'Alliance changes'};
+const CTYPES={new:'New villages', conq:'Conquered', gone:'Gone', quit:'Deleted accounts', drop:'Pop drops', ally:'Alliance changes'};
 const allyTxt=t=>t?`[${esc(t)}]`:'<span class="note">none</span>';
 const cDistCol={k:'dist',t:'Dist.',num:1,title:'Fields from your village (From, under Potential farms)',sv:r=>r.dist??1e9,f:r=>r.dist==null?'':r.dist.toFixed(1),txt:r=>r.dist==null?'':r.dist.toFixed(1)};
 const CCOLS={
@@ -1556,10 +1556,13 @@ const CCOLS={
   gone:[{k:'date',t:'Day'},{k:'vname',t:'Village',f:r=>esc(r.vname)+(r.extra?'<span class="tag">player gone</span>':'')},xyCol,cDistCol,flCol,{k:'region',t:'Region'},{k:'player',t:'Player'},{k:'ally',t:'Alliance'},{k:'pop',t:'Last pop',num:1}],
   drop:[{k:'date',t:'Last drop'},{k:'vname',t:'Village'},xyCol,cDistCol,flCol,{k:'region',t:'Region'},{k:'player',t:'Player'},{k:'ally',t:'Alliance'},
     {k:'pop',t:'Pop',num:1},{k:'extra',t:'Lost',num:1,f:r=>`<span class="down">−${fmt(r.extra)}</span>`},{k:'pct',t:'%',num:1,f:r=>`${r.pct}%`}],
+  quit:[{k:'date',t:'Day'},{k:'player',t:'Player'},{k:'ally',t:'Alliance',f:r=>allyTxt(r.ally)},{k:'tribe',t:'Tribe'},{k:'nv',t:'Villages',num:1,title:'Villages that disappeared with the account'},
+    {k:'pop',t:'Last pop',num:1,title:'Population of those villages the day before'},{k:'xy',t:'Biggest',sv:r=>r.x*1000+r.y,title:'Their biggest village (opens on travian.com); the row opens it on the map',f:r=>esc(r.vname)+' '+xyCol.f(r)},
+    {k:'region',t:'Region'},{...cDistCol, title:'Fields from your village (From, under Potential farms) to their nearest village'}],
   ally:[{k:'date',t:'Day'},{k:'player',t:'Player'},{k:'extra',t:'From',f:r=>allyTxt(r.extra)},{k:'ally',t:'To',f:r=>allyTxt(r.ally)},{k:'pop',t:'Player pop',num:1}],
 };
 function changeRows(){
-  const since=+fEl('cSince').value||1, q=fEl('cQ').value.trim().toLowerCase(), out={new:[],conq:[],gone:[],drop:[],ally:[]};
+  const since=+fEl('cSince').value||1, q=fEl('cQ').value.trim().toLowerCase(), out={new:[],conq:[],gone:[],quit:[],drop:[],ally:[]};
   const from=parseXY(fEl('fFrom').value), dOf=(x,y)=>from?Math.hypot(x-from.x,y-from.y):null;
   // population drops: every day-to-day decrease in the window, added up per village (catapults, conquest, …)
   const st=Math.max(0,HL-since);
@@ -1575,6 +1578,13 @@ function changeRows(){
       vname:e[4], player:e[5], ally:e[6], pop:e[7], tribe:(TRIBES[e[8]]||[''])[0], extra:e[9], fl:e[0]==='ally'?'':flOf(e[2],e[3]), dist:e[0]==='ally'?null:dOf(e[2],e[3])};
     if (q && !`${r.vname} ${r.player} ${r.ally} ${r.region} ${r.xy} ${r.extra}`.toLowerCase().includes(q)) continue;
     out[r.type]?.push(r); }
+  // deleted accounts: players whose villages all vanished (the player is gone from the map the next day, not conquered out)
+  const qm=new Map();
+  for (const e of H.ev){ if (e[0]!=='gone' || !e[9] || e[1]<=HL-since) continue; const k=e[1]+'|'+e[5]; let r=qm.get(k);
+    if (!r){ r={type:'quit', date:dayOf(H.dates[e[1]]), day:e[1], player:e[5], ally:e[6], tribe:(TRIBES[e[8]]||[''])[0], nv:0, pop:0, big:-1, dist:null, vl:[]}; qm.set(k,r); }
+    r.nv++; r.pop+=e[7]; r.vl.push(e[4]+' '+e[2]+'|'+e[3]); const d=dOf(e[2],e[3]); if (d!=null && (r.dist==null || d<r.dist)) r.dist=d;
+    if (e[7]>r.big){ r.big=e[7]; r.x=e[2]; r.y=e[3]; r.xy=`${e[2]}|${e[3]}`; r.vname=e[4]; r.region=regionAt(e[2],e[3]); } }
+  for (const r of qm.values()) if (!q || `${r.player} ${r.ally} ${r.vl.join(' ')}`.toLowerCase().includes(q)) out.quit.push(r);
   return out;
 }
 let cSort={k:'date', d:-1};
@@ -1583,7 +1593,7 @@ function renderChanges(){
   const all=changeRows();
   fEl('cSum').innerHTML=Object.entries(CTYPES).map(([k,t])=>`<button data-ct="${k}" class="${k===cType?'on':''}">${t} <b>${fmt(all[k].length)}</b></button>`).join('');
   const newPl=new Set(all.new.filter(r=>r.extra).map(r=>r.player)).size;
-  fEl('cNote').textContent = cType==='new' ? `${newPl} new players.` : cType==='gone' ? 'Villages that are no longer on the map (destroyed or deleted).' : cType==='conq' ? 'Villages that changed owner.' : cType==='drop' ? 'Villages whose population went down (catapults, conquest, or the owner demolishing). Lost = all the day-to-day drops added up; % = of its highest population in that time.' : 'Players who joined, left or switched alliance.';
+  fEl('cNote').textContent = cType==='new' ? `${newPl} new players.` : cType==='gone' ? 'Villages that are no longer on the map (destroyed or deleted).' : cType==='quit' ? `${fmt(all.quit.reduce((n,r)=>n+r.nv,0))} villages. Players whose villages all disappeared from the map and who are gone from it themselves: the account was deleted (or banned). Players conquered out of their last village are not counted. Click a row to see their biggest village on the map.` : cType==='conq' ? 'Villages that changed owner.' : cType==='drop' ? 'Villages whose population went down (catapults, conquest, or the owner demolishing). Lost = all the day-to-day drops added up; % = of its highest population in that time.' : 'Players who joined, left or switched alliance.';
   const cols=cType==='drop' ? [...CCOLS.drop, ...dayCols(HL-(+fEl('cSince').value||1))] : CCOLS[cType], save=fSort; fSort=cSort;
   const rows=sortTable(all[cType], cols.map(c=>c.k==='date'?{...c, sv:r=>r.day}:c));
   const [h,b]=tableHtml(cols, rows, cLimit); fSort=save;
@@ -1764,7 +1774,7 @@ fEl('fMore').onclick=()=>{ fLimit=1e9; renderFarmTable(); };
 fEl('cMore').onclick=()=>{ cLimit=1e9; renderChanges(); };
 fEl('cSum').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; cType=b.dataset.ct; cSort=cType==='drop'?{k:'extra',d:-1}:{k:'date',d:-1}; cLimit=200; renderChanges(); };
 fEl('fTab').tHead.onclick=e=>{ const k=e.target.closest('th')?.dataset.k; if(!k) return; fSort = fSort.k===k ? {k, d:-fSort.d} : {k, d:['pop','idle','pn','ppop'].includes(k)?-1:1}; renderFarmTable(); };
-fEl('cTab').tHead.onclick=e=>{ const k=e.target.closest('th')?.dataset.k; if(!k) return; cSort = cSort.k===k ? {k, d:-cSort.d} : {k, d:['pop','extra','pct','trend'].includes(k)?-1:1}; renderChanges(); };
+fEl('cTab').tHead.onclick=e=>{ const k=e.target.closest('th')?.dataset.k; if(!k) return; cSort = cSort.k===k ? {k, d:-cSort.d} : {k, d:['pop','extra','pct','trend','nv'].includes(k)?-1:1}; renderChanges(); };
 // the last village clicked (row or Travian link) stays highlighted in every table, remembered per browser
 function markRow(tr){
   lastRow=tr.dataset.x+'|'+tr.dataset.y; try{ localStorage.setItem(LAST_KEY, lastRow); }catch(_){}
