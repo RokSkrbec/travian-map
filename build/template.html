@@ -253,6 +253,11 @@
   .fcard.closed > header .sp { display:none; }
   .fctl { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; margin:10px 0 4px; font-size:13px; }
   .fctl label { display:inline-flex; align-items:center; gap:6px; color:var(--muted); }
+  .rpick { position:relative; display:inline-block; } #oRegBtn { min-width:70px; text-align:left; } #oRegBtn.on { border-color:var(--accent); color:var(--accent); }
+  .rpop { position:absolute; top:calc(100% + 4px); left:0; z-index:50; background:var(--panel); border:1px solid var(--bd2); border-radius:6px; box-shadow:0 8px 24px rgba(0,0,0,.35); padding:8px; width:260px; }
+  .rpop input[type=text] { width:100%; box-sizing:border-box; } .rpop .rbar { display:flex; gap:6px; margin:6px 0; } .rpop .rbar button { padding:2px 8px; font-size:12px; }
+  .rpop .rlist { max-height:300px; overflow:auto; } .rpop .rlist label { display:flex; align-items:center; gap:6px; padding:2px 2px; color:var(--text); cursor:pointer; font-size:12.5px; }
+  .rpop .rlist label .n { margin-left:auto; color:var(--muted); font-size:11.5px; } .rpop .rlist .zero { opacity:.5; }
   .fctl input[type=text] { width:90px; } .fctl input[type=number] { width:76px; } .fctl input.wide { width:180px; }
   .ftab th[data-k] { cursor:pointer; user-select:none; } .ftab th[data-k]:hover { color:var(--text); }
   .ftab th.sorted { color:var(--accent); }
@@ -476,6 +481,8 @@
         <label>Village <input type="text" id="oFrom" placeholder="x|y" title="The village you raid from: distances are measured from here"></label>
         <label title="Total crop upkeep of the animals (rat, spider, snake, bat 1 · boar, wolf 2 · bear, crocodile, tiger 3 · elephant 5). Your hero gets 1 XP per crop of upkeep killed">Min crop upkeep <input type="number" id="oMin" min="0" step="5" placeholder="0"></label>
         <label>Max distance <input type="number" id="oDist" min="0" step="5" placeholder="any"></label>
+        <span class="rpick"><label>Regions <button type="button" id="oRegBtn" class="sm" title="Only oases in the regions you pick">all ▾</button></label>
+          <div class="rpop" id="oRegPop" hidden><input type="text" id="oRegQ" placeholder="Filter regions…"><div class="rbar"><button type="button" data-f="all">All</button><button type="button" data-f="none">Clear</button><button type="button" data-f="map" title="Use the regions highlighted on the Map tab">Map highlights</button></div><div class="rlist" id="oRegList"></div></div></span>
         <label title="Animal counts older than this are greyed out: other players may have cleared them, and animals respawn. Load fresh map data to update">Stale after <input type="number" id="oStale" min="0" step="1" placeholder="6" style="width:52px"> h</label>
         <label><input type="checkbox" id="oHideStale"> hide stale</label>
         <div class="pbtns"><button id="oHarBtn" class="primary" title="Load a HAR file saved from the browser's Network tab">Load HAR file</button><input type="file" id="oHar" multiple hidden><button id="oPasteBtn">Paste map data</button><button id="oCopy" title="Copy this list as tab-separated text">Copy list</button><button id="oClear" title="Forget all pasted map data">Clear</button></div>
@@ -1842,13 +1849,15 @@ function oParse(text){
 }
 const oUpkeep=o=>Object.entries(o.animals).reduce((s,[u,n])=>s+ANIMALS[u][1]*n,0);
 const oCount=o=>Object.values(o.animals).reduce((s,n)=>s+n,0);
-function oSave(){ try{ localStorage.setItem(OSET_KEY, JSON.stringify({from:fEl('oFrom').value, min:fEl('oMin').value, dist:fEl('oDist').value, stale:fEl('oStale').value, hideStale:fEl('oHideStale').checked})); }catch(e){} }
-(()=>{ let o={}; try{ o=JSON.parse(localStorage.getItem(OSET_KEY)||'{}')||{}; }catch(e){} fEl('oFrom').value=o.from||''; fEl('oMin').value=o.min||''; fEl('oDist').value=o.dist||''; fEl('oStale').value=o.stale??''; fEl('oHideStale').checked=!!o.hideStale; })();
+function oSave(){ try{ localStorage.setItem(OSET_KEY, JSON.stringify({from:fEl('oFrom').value, min:fEl('oMin').value, dist:fEl('oDist').value, stale:fEl('oStale').value, hideStale:fEl('oHideStale').checked, reg:[...oReg]})); }catch(e){} }
+const oReg=new Set();   // picked regions (names); empty = all
+(()=>{ let o={}; try{ o=JSON.parse(localStorage.getItem(OSET_KEY)||'{}')||{}; }catch(e){} fEl('oFrom').value=o.from||''; fEl('oMin').value=o.min||''; fEl('oDist').value=o.dist||''; fEl('oStale').value=o.stale??''; fEl('oHideStale').checked=!!o.hideStale; for (const r of (o.reg||[])) if (names.includes(r)) oReg.add(r); })();
 const oStaleMs=()=>(fEl('oStale').value===''?6:+fEl('oStale').value)*36e5;
 const ago=ms=>{ const h=(Date.now()-ms)/36e5; return h<1?Math.max(0,Math.round(h*60))+' min ago':h<48?Math.round(h)+' h ago':Math.round(h/24)+' days ago'; };
 const oCols=[
   {k:'dist',t:'Dist.',num:1,sv:r=>r.dist??1e9,f:r=>r.dist==null?'':r.dist.toFixed(1)},
   {k:'xy',t:'x|y',sv:r=>r.x*1000+r.y,title:'Opens the oasis on travian.com in a new tab',f:r=>`<a class="tv" href="${TRAVIAN}/position_details.php?x=${r.x}&amp;y=${r.y}" target="_blank" rel="noopener">${r.x}|${r.y} ↗</a>`,txt:r=>r.x+'|'+r.y},
+  {k:'region',t:'Region'},
   {k:'bonus',t:'Bonus',sv:r=>r.bonusTxt,f:r=>esc(r.bonusTxt)},
   {k:'up',t:'Crop upkeep',num:1,title:'Total crop upkeep of the animals = hero XP for killing them all'},
   {k:'n',t:'Animals',num:1,title:'Number of animals'},
@@ -1862,16 +1871,29 @@ function oRows(){
   for (const o of Object.values(oases)){
     if (!o.oasis || !o.free) continue;
     const up=oUpkeep(o); if (!up || up<min) continue;
+    const region=regionAt(o.x,o.y); if (oReg.size && !oReg.has(region)) continue;
     const dist=from?Math.hypot(o.x-from.x, o.y-from.y):null; if (maxD && dist!=null && dist>maxD) continue;
     const stale=oStaleMs()>0 && Date.now()-o.seen>oStaleMs(); if (stale && fEl('oHideStale').checked) continue;
-    rows.push({...o, xy:1, dist, up, n:oCount(o), stale,
+    rows.push({...o, xy:1, region, dist, up, n:oCount(o), stale,
       bonusTxt:o.bonus.map(([r,p])=>`${RES_NAME[r]||'r'+r} ${p}%`).join(' + '),
       anTxt:Object.entries(o.animals).sort((a,b)=>a[0]-b[0]).map(([u,n])=>`${n} ${ANIMALS[u][0].toLowerCase()}`).join(', ')});
   }
   const c=oCols.find(c=>c.k===oSort.k)||oCols[0], key=c.sv||(r=>r[c.k]);
   return rows.sort((a,b)=>{ const x=key(a), y=key(b); return (typeof x==='string'?x.localeCompare(y):x-y)*oSort.d || (a.dist??0)-(b.dist??0); });
 }
+// region picker: regions that have free oases with animals in the pasted data come first, with counts
+function renderORegs(){
+  const cnt=new Map(); for (const o of Object.values(oases)) if (o.oasis && o.free && oUpkeep(o)>0){ const r=regionAt(o.x,o.y); cnt.set(r,(cnt.get(r)||0)+1); }
+  const q=fEl('oRegQ').value.trim().toLowerCase(), list=[...new Set([...cnt.keys(), ...names])].filter(r=>r && (!q || r.toLowerCase().includes(q)))
+    .sort((a,b)=>(oReg.has(b)-oReg.has(a)) || ((cnt.get(b)||0)-(cnt.get(a)||0)) || a.localeCompare(b));
+  if (cnt.has('') && (!q || 'outside any region'.includes(q))) list.push('');
+  fEl('oRegList').innerHTML=list.map(r=>`<label class="${cnt.get(r)?'':'zero'}"><input type="checkbox" data-r="${esc(r)}"${oReg.has(r)?' checked':''}>${r?esc(r):'<i>outside any region</i>'}<span class="n">${cnt.get(r)||''}</span></label>`).join('');
+  const b=fEl('oRegBtn'); b.classList.toggle('on', oReg.size>0);
+  b.textContent=(oReg.size===0?'all':oReg.size===1?([...oReg][0]||'outside'):oReg.size+' regions')+' ▾';
+  b.title=oReg.size?'Only oases in: '+[...oReg].map(r=>r||'outside any region').join(', '):'Only oases in the regions you pick';
+}
 function renderOases(){
+  renderORegs();
   const all=Object.values(oases), oa=all.filter(o=>o.oasis), free=oa.filter(o=>o.free), wild=free.filter(o=>oUpkeep(o)>0);
   const rows=oRows(); oRowsCache=rows;
   const from=parseXY(fEl('oFrom').value);
@@ -1883,6 +1905,14 @@ function renderOases(){
   fEl('oTab').tBodies[0].innerHTML=rows.map(r=>`<tr class="fr${r.x+'|'+r.y===lastRow?' last':''}${r.stale?' stale':''}" data-x="${r.x}" data-y="${r.y}">`+oCols.map(c=>`<td class="${c.num?'num':''}">${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')+'</tr>').join('');
 }
 fEl('oTab').tHead.onclick=e=>{ const k=e.target.closest('th')?.dataset.k; if(!k) return; oSort = oSort.k===k ? {k, d:-oSort.d} : {k, d:['up','n','loot','rep','seen'].includes(k)?-1:1}; renderOases(); };
+fEl('oRegBtn').onclick=e=>{ e.stopPropagation(); const p=fEl('oRegPop'); p.hidden=!p.hidden; if (!p.hidden){ renderORegs(); fEl('oRegQ').focus(); } };
+document.addEventListener('click', e=>{ if (!fEl('oRegPop').hidden && !e.target.closest('.rpick')) fEl('oRegPop').hidden=true; });
+document.addEventListener('keydown', e=>{ if (e.key==='Escape') fEl('oRegPop').hidden=true; });
+fEl('oRegQ').addEventListener('input', renderORegs);
+fEl('oRegList').addEventListener('change', e=>{ const r=e.target.dataset.r; if (r==null) return; e.target.checked?oReg.add(r):oReg.delete(r); oSave(); renderOases(); });
+fEl('oRegPop').querySelector('.rbar').onclick=e=>{ const f=e.target.dataset.f; if (!f) return;
+  if (f==='all'||f==='none') oReg.clear(); else if (f==='map'){ oReg.clear(); for (const r of checked) oReg.add(names[r]); }
+  oSave(); renderOases(); };
 for (const id of ['oFrom','oMin','oDist','oStale','oHideStale']) fEl(id).addEventListener(id==='oHideStale'?'change':'input', ()=>{ oSave(); renderOases(); });
 setInterval(()=>{ if (curTab==='oases') renderOases(); }, 60000);   // keep "x min ago" and stale marks current
 fEl('oPasteBtn').onclick=()=>{ const p=fEl('oPaste'); p.hidden=!p.hidden; if (!p.hidden) fEl('oText').focus(); };
