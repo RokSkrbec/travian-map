@@ -54,6 +54,12 @@ The schedule lists every send in order of send time (with the landing when there
 
 **Reminders.** Tick the 🔔 box on your own sends in the schedule (or tick all of one player's sends from the list above it) and the browser shows a notification 10 minutes before each send; the number of minutes can be changed. The first tick asks for notification permission, and "Test" shows a sample. Ticks stay in this browser only and are not part of the plan link. Every reminder shows a banner in the page with a short sound, plus a system notification when allowed, and the tab title changes to "🔔 Send soon". The page has to stay open in a tab (it can be in the background). The bar shows when the next reminder comes (and for which send). A reload repeats a reminder that is still due. "Test" says what happened: if the browser sent the notification but none appeared, the operating system hid it (on a Mac: System Settings → Notifications → the browser → allow, and Focus / Do Not Disturb off).
 
+## Village builder tab
+
+A build order for one village: pick the tribe, the field layout (4-4-4-6, the 3-4-5-6 style mixes, the 7- and 9-crop layouts, 15c) and the role: offence, defence, or support / economy (marketplace, trade office, resource bonus buildings, settlers, celebrations). "Capital" swaps the residence for a palace (Huns use the command center elsewhere). The plan goes top to bottom, with fields raised evenly by type (croplands first in 9c and 15c villages) between the buildings; prerequisites are put in front of whatever needs them (for example barracks 3 before the academy, rally point 10 before the Roman horse drinking trough), and tribe buildings are added (Gaul trapper, Roman horse drinking trough, Teuton brewery in an offence capital, Egyptian waterworks). The summary shows progress, the next step, and how many of the 22 building slots the plan uses.
+
+Ticking a step sets the village's levels to it, unticking sets them back to where the step starts; **Current levels** shows and edits every field and building level. **Paste from the game** reads page text that names a building or field with its level (for example "Main Building Level 7") and sets those levels. Several villages can be planned; everything stays in this browser.
+
 ## Light and dark theme
 
 The ☀ / ☾ button in the top bar switches the whole page, including the map, between dark and light. The choice is saved in the browser; the first visit follows the system setting.

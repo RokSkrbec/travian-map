@@ -240,6 +240,14 @@
   #aSched tr.next td { background:var(--next-bg); } #aSched td b { font-variant-numeric:tabular-nums; }
   #aPrev { background:var(--inp); border:1px solid var(--line); border-radius:6px; padding:8px 10px; font-size:12px; white-space:pre-wrap; margin:8px 0 0; max-height:220px; overflow:auto; }
   .pcard h4.ah { color:var(--muted); margin:14px 0 0; } #aGrid td.cell.support { background:var(--sup-bg); } .ftab select.sm { max-width:150px; font-size:12px; padding:1px 4px; }
+  #builder .pwrap { max-width:1000px; } #builder .pcard header { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; } #builder .pcard h3 { margin:0; }
+  .bsum { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:10px; font-size:13px; } .bsum .ok { color:var(--good); }
+  .bprog { flex-basis:100%; height:8px; background:var(--sunk); border:1px solid var(--line); border-radius:4px; overflow:hidden; } .bprog span { display:block; height:100%; background:var(--accent); }
+  #bSteps td { padding:4px 6px; } #bSteps tr.done td { opacity:.45; } #bSteps tr.done td b { text-decoration:line-through; } #bSteps tr.next td { background:var(--next-bg); }
+  #bSteps input[type=checkbox] { width:16px; height:16px; cursor:pointer; } .kind.fk { background:var(--sup-bg); color:var(--sup-fg); margin-right:6px; }
+  .blv { display:flex; flex-direction:column; gap:6px; margin:10px 0; } .bfr { display:flex; flex-wrap:wrap; align-items:center; gap:4px; } .bfr .bl { width:100px; color:var(--muted); font-size:12.5px; }
+  .blv input, .bbg input { width:42px; } .bbg { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12.5px; } .bbg label { display:inline-flex; align-items:center; gap:5px; color:var(--muted); }
+  #bLvBox summary { cursor:pointer; }
   #oases .pwrap { max-width:none; padding:14px 16px 60px; } #oases .pcard { padding:10px 12px 12px; } #oases .ftab { font-size:12px; } #oases .ftab td, #oases .ftab th { padding:3px 5px; }
   #oases .an { font-size:11.5px; }
   #oTab tr.stale td { opacity:.45; } #oTab tr.stale td:nth-child(2) { opacity:1; }
@@ -284,7 +292,7 @@
 <body>
 <div id="top">
   <h1>Ancient Europe regions</h1>
-  <nav class="tabs"><button data-tab="map" class="on">Map</button><button data-tab="plans">Alliance plans</button><button data-tab="farms">Farms &amp; changes</button><button data-tab="oases">Oasis farm</button><button data-tab="attacks">Attacks</button></nav>
+  <nav class="tabs"><button data-tab="map" class="on">Map</button><button data-tab="plans">Alliance plans</button><button data-tab="farms">Farms &amp; changes</button><button data-tab="oases">Oasis farm</button><button data-tab="attacks">Attacks</button><button data-tab="builder">Village builder</button></nav>
   <button id="themeBtn" title="Switch between light and dark"></button>
   <button id="copyLink" style="margin-left:6px" title="Copy a link to exactly this view: position, zoom, filters, highlighted regions, overlay and open panel">🔗 Copy link</button>
 </div>
@@ -497,6 +505,38 @@
       <div class="note" id="oNote" style="margin-top:8px"></div>
       <div class="tw"><table class="ptab ftab" id="oTab"><thead></thead><tbody></tbody></table></div>
     </div>
+  </div>
+</div>
+<div id="builder" hidden>
+  <div class="pwrap">
+    <div class="phead"><h2>Village builder</h2><span class="note">a build order for your village · tick what is built · kept in this browser only</span></div>
+    <div class="pcard">
+      <div class="fctl" style="margin-top:0">
+        <label>Village <select id="bVil"></select></label>
+        <label>Name <input type="text" id="bName" style="width:150px"></label>
+        <button id="bAdd" title="Plan another village">+ Village</button><button id="bDel" class="ghost" title="Delete this village from the builder">Delete</button>
+      </div>
+      <div class="fctl">
+        <label>Tribe <select id="bTribe"></select></label>
+        <label title="Number of woodcutters - clay pits - iron mines - croplands">Fields <select id="bLayout"></select></label>
+        <span class="seg" id="bRole"><button data-r="off">Offence</button><button data-r="def">Defence</button><button data-r="sup" title="Economy village: marketplace, trade office, resource bonus buildings, settlers and celebrations">Support / economy</button></span>
+        <label title="Capital: a palace instead of a residence (Teutons also get a brewery in an offence capital)"><input type="checkbox" id="bCap"> capital</label>
+      </div>
+      <div class="bsum" id="bSum"></div>
+    </div>
+    <div class="pcard">
+      <header><h3>Paste from the game</h3><span class="note">select all (Ctrl+A / ⌘A) on a game page, copy, paste here · the text is read in this browser and not kept</span></header>
+      <textarea id="bText" class="pnotes" style="min-height:70px;margin-top:6px" placeholder="Paste the page text here…"></textarea>
+      <div class="bar" style="justify-content:flex-start;margin-top:6px"><button id="bRead" class="primary">Read levels</button></div>
+      <div class="pmsg" id="bMsg"></div>
+    </div>
+    <div class="pcard">
+      <header><h3>Build order</h3><span class="note">top to bottom · ticking a step sets the levels to it, unticking sets them back</span><label class="note" style="margin-left:auto"><input type="checkbox" id="bHide"> hide done</label></header>
+      <div class="tw"><table class="ptab ftab" id="bSteps"><thead><tr><th style="width:28px"></th><th class="num" style="width:36px">#</th><th>Step</th><th>Why</th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <details class="pcard" id="bLvBox"><summary><h3 style="display:inline">Current levels</h3> <span class="note">set by ticking steps, pasting, or by hand here</span></summary>
+      <div id="bLevels"></div><div class="bar" style="justify-content:flex-start;margin-top:8px"><button id="bReset" class="ghost">Reset to a new village</button></div>
+    </details>
   </div>
 </div>
 <div id="attacks" hidden>
@@ -1075,12 +1115,12 @@ try{ if (localStorage.getItem('travian-rog-x2-list')){ document.getElementById('
 let needFit=false;
 let curTab='map';
 function setTab(t){
-  if (!['map','plans','farms','oases','attacks'].includes(t)) t='map'; curTab=t;
-  document.getElementById('app').hidden=t!=='map'; document.getElementById('plans').hidden=t!=='plans'; document.getElementById('farms').hidden=t!=='farms'; document.getElementById('oases').hidden=t!=='oases'; document.getElementById('attacks').hidden=t!=='attacks';
+  if (!['map','plans','farms','oases','attacks','builder'].includes(t)) t='map'; curTab=t;
+  document.getElementById('app').hidden=t!=='map'; document.getElementById('plans').hidden=t!=='plans'; document.getElementById('farms').hidden=t!=='farms'; document.getElementById('oases').hidden=t!=='oases'; document.getElementById('attacks').hidden=t!=='attacks'; document.getElementById('builder').hidden=t!=='builder';
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
   const hash=t==='map'?'':'#'+t;
   if (location.hash !== hash) history.replaceState(null,'', location.pathname+location.search+hash);
-  if (t==='plans') renderPlans(); else if (t==='farms') renderFarms(); else if (t==='oases') renderOases(); else if (t==='attacks') renderAttacks(); else { if (needFit||!(scale>0.5)) { fit(); needFit=false; } applyView(); renderOverlayPanel(); paintBase(); draw(); }
+  if (t==='plans') renderPlans(); else if (t==='farms') renderFarms(); else if (t==='oases') renderOases(); else if (t==='attacks') renderAttacks(); else if (t==='builder') renderBuilder(); else { if (needFit||!(scale>0.5)) { fit(); needFit=false; } applyView(); renderOverlayPanel(); paintBase(); draw(); }
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 
@@ -2320,6 +2360,137 @@ setInterval(()=>{ if (curTab!=='attacks') return; const now=Date.now();
   document.querySelectorAll('#aSched .cd').forEach(el=>{ const s=+el.dataset.send; if (s) el.textContent = s<now?'missed':'in '+hms((s-now)/1000); });
   renderSum(); tickLands(); const nx=document.getElementById('aRemNext'); if (nx) nx.innerHTML=remNextTxt(); }, 1000);
 
+// ---------- village builder: a build order per tribe, field layout and village role ----------
+// Levels are tracked per village in this browser (localStorage); a step is done when the levels reach it.
+// Building data follows Travian: Legends (prerequisites and max levels). The order is a planning guide, not a simulation.
+const BLD_KEY='travian-rog-x2-builder';
+const FT=[['wood','Woodcutters'],['clay','Clay Pits'],['iron','Iron Mines'],['crop','Croplands']];
+const LAYOUTS=['4-4-4-6','3-4-5-6','3-5-4-6','4-3-5-6','4-5-3-6','5-3-4-6','5-4-3-6','4-4-3-7','4-3-4-7','3-4-4-7','3-3-3-9','1-1-1-15'];
+const WALLS={1:'City Wall',2:'Earth Wall',3:'Palisade',6:'Stone Wall',7:'Makeshift Wall',8:'Defensive Wall'};
+// id: [name, max level, prerequisites {id: level}; 'f:crop' = one cropland at that level]
+const BLD={
+  mb:['Main Building',20,{}], rp:['Rally Point',20,{}], wh:['Warehouse',20,{mb:1}], gr:['Granary',20,{mb:1}], cr:['Cranny',10,{}],
+  wall:['Wall',20,{}], bar:['Barracks',20,{mb:3,rp:1}], mkt:['Marketplace',20,{mb:3,wh:1,gr:1}], emb:['Embassy',20,{mb:1}],
+  aca:['Academy',20,{mb:3,bar:3}], smi:['Smithy',20,{mb:3,aca:1}], sta:['Stable',20,{smi:3,aca:5}], ws:['Workshop',20,{mb:5,aca:10}],
+  res:['Residence',20,{mb:5}], pal:['Palace',20,{mb:5,emb:1}], cc:['Command Center',20,{mb:5}],
+  th:['Town Hall',20,{mb:10,aca:10}], ts:['Tournament Square',20,{rp:15}], to:['Trade Office',20,{mkt:20,sta:10}], hm:["Hero's Mansion",20,{mb:3,rp:1}],
+  gm:['Grain Mill',5,{'f:crop':5,mb:5}], bk:['Bakery',5,{'f:crop':10,mb:5,gm:5}], sm:['Sawmill',5,{'f:wood':10,mb:5}], by:['Brickyard',5,{'f:clay':10,mb:5}], fo:['Iron Foundry',5,{'f:iron':10,mb:5}],
+  trap:['Trapper',20,{rp:1}], hdt:['Horse Drinking Trough',20,{rp:10,sta:20}], brew:['Brewery',20,{rp:10,gr:20}], ww:['Waterworks',20,{hm:10}],
+};
+const bName=(id,tribe)=>id==='wall'?(WALLS[tribe]||'Wall'):BLD[id][0];
+const NOTE={cr:'hides resources from raids while you are small', rp:'needed for barracks', res:'residence 10 gives 2 settler slots for a new village',
+  pal:'palace 10 / 15 / 20 for settler slots', cc:'Huns: command center replaces the residence', mkt:'send and trade resources', ts:'faster troops beyond 20 fields',
+  ws:'rams and catapults', to:'merchants carry more', th:'celebrations for culture points', hdt:'Romans: less crop upkeep for cavalry', trap:'Gauls: catches attackers',
+  ww:'Egyptians: stronger oasis bonuses', brew:'Teutons (capital): stronger attacks', gm:'+5% crop per level', bk:'+5% crop per level', sm:'+5% wood per level', by:'+5% clay per level', fo:'+5% iron per level'};
+const ROLES={off:'Offence', def:'Defence', sup:'Support / economy'};
+function bldTemplate(role, tribe, cap, crop){
+  const settle = tribe===7 && !cap ? 'cc' : cap ? 'pal' : 'res';
+  const T=[ ['f',1], ['mb',2], ['f',2], ['wh',1], ['gr',1], ['mb',3], ['cr',3], ['f',3], ['mb',5], ['wh',3], ['gr',3], ['f',4] ];
+  if (crop>=9) T.push(['ft','crop',5], ['gm',5]);
+  if (role==='off') T.push(['rp',1], ['bar',3], ['f',5], ['mb',10], ['wh',7], ['gr',5], ['aca',5], ['smi',3], ['bar',10], ['sta',5], ['f',6], ['wall',5], ['wh',10], ['gr',8], ['f',7],
+    ['rp',10], ['sta',10], ['smi',10], ['aca',10], ['ws',3], [settle,10], ['f',8], ['mb',15], ['wh',13], ['gr',12], ['rp',15], ['ts',5], ['f',10], ['sm',5], ['by',5], ['fo',5], ['gm',5], ['bk',5],
+    ['bar',20], ['sta',20], ...(tribe===1?[['hdt',10]]:[]), ...(tribe===2&&cap?[['brew',10]]:[]), ['ts',10], ['ws',10], ['smi',20], ['mb',20], ['wh',20], ['gr',20], ['ts',20], ['rp',20], ['wall',10], ...(tribe===1?[['hdt',20]]:[]));
+  else if (role==='def') T.push(['rp',1], ...(tribe===3?[['trap',3]]:[]), ['bar',3], ['wall',3], ['f',5], ['mb',10], ['wh',7], ['gr',7], ['bar',5], ['aca',5], ['smi',5], ['wall',10], ['sta',1], ['f',6],
+    ['sta',5], ['smi',10], ...(tribe===3?[['trap',10]]:[]), ['f',7], ['bar',10], ['sta',10], ['wh',10], ['gr',10], [settle,10], ['f',8], ['wall',15], ['smi',15], ['mb',15], ['f',10], ['sm',5], ['by',5], ['fo',5], ['gm',5], ['bk',5],
+    ['bar',20], ['sta',20], ...(tribe===1?[['hdt',10]]:[]), ['smi',20], ['wall',20], ['wh',15], ['gr',20], ['mb',20], ...(tribe===3?[['trap',20]]:[]), ...(tribe===1?[['hdt',20]]:[]));
+  else T.push(['mkt',3], ['f',5], ['mb',10], ['wh',10], ['gr',10], ['mkt',10], ['emb',1], ['f',7], [settle,10], ['f',8], ['wall',5], ['f',10], ['sm',5], ['by',5], ['fo',5], ['gm',5], ['bk',5],
+    ['mkt',15], ['wh',15], ['gr',15], ['aca',10], ['th',10], ['mkt',20], ['sta',10], ['to',10], ['wh',20], ['gr',20], ['mb',20], ['to',20], ['cr',10], ['wall',10], ...(tribe===6?[['hm',10], ['ww',10]]:[]));
+  return T;
+}
+const layoutCounts=l=>l.split('-').map(Number);
+// expand the template into single steps; prerequisites are put in front of what needs them
+function bldPlan(v){
+  const cnt=layoutCounts(v.layout), crop=cnt[3], order=crop>=9?[3,0,1,2]:[0,1,2,3], tribe=+v.tribe;
+  const sim={f:cnt.map(n=>n?0:99), b:{mb:1}}, steps=[];
+  const fstep=(t,n)=>{ if (!cnt[t] || sim.f[t]>=n) return; steps.push({k:'f', t, lvl:n, from:sim.f[t]}); sim.f[t]=n; };
+  const bstep=(id,lvl,why)=>{ const B=BLD[id]; lvl=Math.min(lvl,B[1]); if ((sim.b[id]||0)>=lvl) return;
+    for (const [p,pl] of Object.entries(B[2])){ if (p.startsWith('f:')) fstep(FT.findIndex(f=>f[0]===p.slice(2)), pl); else bstep(p, pl, bName(id,tribe)); }
+    steps.push({k:'b', id, lvl, from:sim.b[id]||0, why}); sim.b[id]=lvl; };
+  for (const s of bldTemplate(v.role, tribe, v.cap, crop)){
+    if (s[0]==='f') for (const t of order) fstep(t, s[1]);
+    else if (s[0]==='ft') fstep(FT.findIndex(f=>f[0]===s[1]), s[2]);
+    else bstep(s[0], s[1]); }
+  for (const t of order) fstep(t, 10);
+  return steps;
+}
+// ----- villages saved in this browser -----
+function bldNew(name){ return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), name:name||'My village', tribe:'1', layout:'4-4-4-6', role:'off', cap:false, f:[[],[],[],[]], b:{mb:1}}; }
+let bst={cur:'', v:[]}; try{ bst=Object.assign(bst, JSON.parse(localStorage.getItem(BLD_KEY)||'{}')); }catch(e){}
+if (!bst.v.length){ const v=bldNew(); bst.v=[v]; bst.cur=v.id; }
+const bCur=()=>bst.v.find(v=>v.id===bst.cur)||bst.v[0];
+function bSave(){ try{ localStorage.setItem(BLD_KEY, JSON.stringify(bst)); }catch(e){} }
+// field levels: one number per field of each type (missing = 0)
+function fLv(v,t){ const n=layoutCounts(v.layout)[t], a=v.f[t]||[]; return Array.from({length:n},(_,i)=>+a[i]||0); }
+const fMin=(v,t)=>{ const a=fLv(v,t); return a.length?Math.min(...a):99; };
+const stepDone=(v,s)=>s.k==='f' ? fMin(v,s.t)>=s.lvl : (+v.b[s.id]||0)>=s.lvl;
+function stepTxt(s,tribe){ return s.k==='f' ? `<b>All ${FT[s.t][1].toLowerCase()}</b> to level ${s.lvl}` : `<b>${esc(bName(s.id,tribe))}</b> to level ${s.lvl}`; }
+let bHideDone=false, bOpenLv=false;
+function renderBuilder(){
+  const v=bCur(), tribe=+v.tribe, steps=bldPlan(v), done=steps.map(s=>stepDone(v,s)), nd=done.filter(Boolean).length, nx=done.indexOf(false);
+  fEl('bVil').innerHTML=bst.v.map(x=>`<option value="${x.id}"${x.id===v.id?' selected':''}>${esc(x.name)}</option>`).join('');
+  if (document.activeElement!==fEl('bName')) fEl('bName').value=v.name;
+  fEl('bTribe').innerHTML=Object.entries(TRIBES).filter(([id])=>id!=='5').map(([id,[n]])=>`<option value="${id}"${id===String(v.tribe)?' selected':''}>${n}</option>`).join('');
+  fEl('bLayout').innerHTML=LAYOUTS.map(l=>`<option${l===v.layout?' selected':''}>${l}${l==='1-1-1-15'?' (15c)':l==='3-3-3-9'?' (9c)':''}</option>`).join('');
+  fEl('bLayout').value=v.layout;
+  fEl('bRole').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.r===v.role));
+  fEl('bCap').checked=!!v.cap; fEl('bHide').checked=bHideDone;
+  const slots=new Set(steps.filter(s=>s.k==='b' && !['rp','wall'].includes(s.id)).map(s=>s.id)).size;
+  fEl('bSum').innerHTML=`<div class="bprog"><span style="width:${(100*nd/steps.length).toFixed(1)}%"></span></div>
+    <span><b>${nd}</b> of ${steps.length} steps done</span>`+(nx>=0?` · next: ${stepTxt(steps[nx],tribe)}`:' · <span class="ok">all done</span>')+
+    ` · <span class="tr" title="Building slots in the village centre, not counting the rally point and wall">uses ${slots} of 22 building slots</span>`;
+  let rows='', shown=0;
+  steps.forEach((s,i)=>{ if (bHideDone && done[i]) return; shown++;
+    const why=s.why?`<span class="tr">for ${esc(s.why)}</span>`:(s.k==='b'&&NOTE[s.id]&&s.from===0?`<span class="tr">${esc(NOTE[s.id])}</span>`:'');
+    rows+=`<tr class="${done[i]?'done':''}${i===nx?' next':''}"><td><input type="checkbox" data-i="${i}"${done[i]?' checked':''}></td><td class="num tr">${i+1}</td>
+      <td>${s.k==='f'?'<span class="kind fk">fields</span>':''}${stepTxt(s,tribe)} <span class="tr">from ${s.from}</span></td><td>${why}</td></tr>`; });
+  fEl('bSteps').tBodies[0].innerHTML=rows||'<tr><td colspan="4"><div class="aempty">Everything in this plan is built.</div></td></tr>';
+  renderBLevels(v, steps);
+}
+function renderBLevels(v, steps){
+  const tribe=+v.tribe, ids=[...new Set(['mb','rp','wall', ...steps.filter(s=>s.k==='b').map(s=>s.id), ...Object.keys(v.b).filter(k=>+v.b[k]>0)])];
+  fEl('bLevels').innerHTML=`<div class="blv">`+FT.map(([k,n],t)=>{ const a=fLv(v,t); return a.length?`<div class="bfr"><span class="bl">${n}</span>${a.map((x,i)=>`<input type="number" min="0" max="20" data-ft="${t}" data-fi="${i}" value="${x}">`).join('')}</div>`:''; }).join('')+`</div>
+    <div class="bbg">${ids.map(id=>`<label>${esc(bName(id,tribe))} <input type="number" min="0" max="${BLD[id][1]}" data-b="${id}" value="${+v.b[id]||0}"></label>`).join('')}</div>`;
+}
+// ----- events -----
+fEl('bVil').onchange=e=>{ bst.cur=e.target.value; bSave(); renderBuilder(); };
+fEl('bName').addEventListener('input', e=>{ bCur().name=e.target.value||'My village'; bSave(); const o=fEl('bVil').selectedOptions[0]; if (o) o.textContent=bCur().name; });
+fEl('bAdd').onclick=()=>{ const p=bCur(), v=bldNew('Village '+(bst.v.length+1)); v.tribe=p.tribe; bst.v.push(v); bst.cur=v.id; bSave(); renderBuilder(); fEl('bName').select(); };
+fEl('bDel').onclick=()=>{ const v=bCur(); if (!confirm(`Delete "${v.name}" and its levels from this browser?`)) return; bst.v=bst.v.filter(x=>x!==v); if (!bst.v.length) bst.v=[bldNew()]; bst.cur=bst.v[0].id; bSave(); renderBuilder(); };
+fEl('bTribe').onchange=e=>{ bCur().tribe=e.target.value; bSave(); renderBuilder(); };
+fEl('bLayout').onchange=e=>{ bCur().layout=e.target.value; bSave(); renderBuilder(); };
+fEl('bRole').onclick=e=>{ const b=e.target.closest('button'); if (!b) return; bCur().role=b.dataset.r; bSave(); renderBuilder(); };
+fEl('bCap').onchange=e=>{ bCur().cap=e.target.checked; bSave(); renderBuilder(); };
+fEl('bHide').onchange=e=>{ bHideDone=e.target.checked; renderBuilder(); };
+// ticking a step raises the levels to it; unticking lowers them to where the step starts
+fEl('bSteps').tBodies[0].addEventListener('change', e=>{ const i=e.target.dataset.i; if (i==null) return; const v=bCur(), s=bldPlan(v)[+i], on=e.target.checked;
+  if (s.k==='f'){ v.f[s.t]=fLv(v,s.t).map(x=>on?Math.max(x,s.lvl):Math.min(x,s.from)); }
+  else v.b[s.id]=on?Math.max(+v.b[s.id]||0,s.lvl):Math.min(+v.b[s.id]||0,s.from);
+  bSave(); renderBuilder(); });
+fEl('bLevels').addEventListener('change', e=>{ const el=e.target, v=bCur(), n=Math.max(0,Math.min(+el.max||20, Math.round(+el.value||0)));
+  if (el.dataset.ft!=null){ const t=+el.dataset.ft, a=fLv(v,t); a[+el.dataset.fi]=n; v.f[t]=a; } else if (el.dataset.b) v.b[el.dataset.b]=n; else return;
+  bSave(); renderBuilder(); });
+fEl('bReset').onclick=()=>{ if (!confirm('Set every level of this village back to a new village (main building 1, rest 0)?')) return; const v=bCur(); v.f=[[],[],[],[]]; v.b={mb:1}; bSave(); renderBuilder(); };
+// ----- reading pasted page text -----
+// Looks for "<building or field name> … level N" (building pages, the construction list, tooltips). Fields of one type are filled
+// in the order they appear. Several pages can be pasted after each other.
+const B_ALIAS=Object.assign({}, ...Object.entries(BLD).map(([id,[n]])=>({[n.toLowerCase()]:id})), ...Object.values(WALLS).map(n=>({[n.toLowerCase()]:'wall'})),
+  {'mainbuilding':'mb','main bldg':'mb','rallypoint':'rp','heros mansion':'hm',"hero’s mansion":'hm','great warehouse':null,'great granary':null});
+const F_ALIAS={woodcutter:0,'clay pit':1,'iron mine':2,cropland:3,'crop field':3,'grain field':3,forester:0,lumber:null};
+function bldParse(text){
+  const names=[...Object.keys(B_ALIAS), ...Object.keys(F_ALIAS)].filter(Boolean).sort((a,b)=>b.length-a.length).map(s=>s.replace(/[.*+?^${}()|[\]\\’']/g,m=>m==='’'||m==="'"?"['’]?":'\\'+m));
+  const re=new RegExp(`(${names.join('|')})s?\\s*[\\(\\[:–-]?\\s*(?:level|lvl\\.?|lv\\.?|stufe|nivel|stopnja)\\s*(\\d{1,2})`,'gi');
+  const b={}, f=[[],[],[],[]]; let m, n=0;
+  while ((m=re.exec(text))){ const k=m[1].toLowerCase().replace(/['’]/g,''), lvl=+m[2]; n++;
+    const fk=Object.keys(F_ALIAS).find(a=>a.replace(/['’]/g,'')===k); if (fk!=null && F_ALIAS[fk]!=null){ f[F_ALIAS[fk]].push(lvl); continue; }
+    const bk=Object.keys(B_ALIAS).find(a=>a.replace(/['’]/g,'')===k), id=bk&&B_ALIAS[bk]; if (id) b[id]=Math.max(b[id]||0,lvl); }
+  return {b, f, n};
+}
+fEl('bRead').onclick=()=>{ const v=bCur(), r=bldParse(fEl('bText').value), out=[];
+  for (const [id,l] of Object.entries(r.b)){ v.b[id]=l; out.push(bName(id,+v.tribe)+' '+l); }
+  r.f.forEach((a,t)=>{ if (!a.length) return; const cur=fLv(v,t); a.slice(0,cur.length).forEach((l,i)=>cur[i]=l); v.f[t]=cur; out.push(`${FT[t][1]} ${a.join(', ')}`); });
+  fEl('bMsg').innerHTML = out.length ? `Read ${out.length} item${out.length>1?'s':''}: ${esc(out.join(' · '))}` : '<span class="warn">Nothing recognised in this text.</span> Paste a page that names buildings with their level, or set the levels by hand under <b>Current levels</b>.';
+  if (out.length){ fEl('bText').value=''; bSave(); renderBuilder(); } };
+
 // ---------- shareable links: map settings live in the URL's query string ----------
 // Only settings that differ from the defaults are written. A link with any of these parameters
 // replaces the settings saved in the browser; a plain link keeps them.
@@ -2454,7 +2625,7 @@ if (urlDay && (urlDay.day || urlDay.cmp)) setDay(DAYS.includes(urlDay.day)?urlDa
 fit(); applyView(); allyChanged(); refresh();
 loadPlan();
 if (location.hash.startsWith('#attacks=')) atkFromLink(location.hash.slice(9));
-if (['#plans','#farms','#oases','#attacks'].includes(location.hash)) setTab(location.hash.slice(1));   // the map was already sized above, so no re-fit is needed later
+if (['#plans','#farms','#oases','#attacks','#builder'].includes(location.hash)) setTab(location.hash.slice(1));   // the map was already sized above, so no re-fit is needed later
 </script>
 </body>
 </html>
