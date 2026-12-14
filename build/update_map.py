@@ -67,6 +67,37 @@ def save_snapshot(date, rows):
         f.write('\n]}\n')
 
 
+def alliance_renames(today, rows):
+    """Alliance renames found in the snapshots: [[old tag, new tag, date]].
+    Snapshots have no alliance id, so a rename is recognised by its players: a tag that is gone the next day,
+    where at least 3 players and 75% of them now carry one tag that didn't exist the day before. When several gone
+    tags moved into one new tag, only the biggest counts as the rename (the others joined it)."""
+    snaps = []
+    if os.path.isdir(HIST):
+        for fn in sorted(os.listdir(HIST)):
+            if re.fullmatch(r'\d{4}-\d{2}-\d{2}\.json', fn) and fn[:10] < today:
+                snaps.append((fn[:10], {r[3]: r[8] for r in json.load(open(os.path.join(HIST, fn), encoding='utf-8'))['v']}))
+    snaps.append((today, {r[3]: r[8] for r in rows}))
+    out = []
+    for (_, a), (date, b) in zip(snaps, snaps[1:]):
+        old, new, best = set(a.values()), set(b.values()), {}
+        for t in old - new - {''}:
+            mem = [u for u, x in a.items() if x == t]
+            if len(mem) < 3:
+                continue
+            cnt = {}
+            for u in mem:
+                if u in b:
+                    cnt[b[u]] = cnt.get(b[u], 0) + 1
+            if not cnt:
+                continue
+            u, n = max(cnt.items(), key=lambda kv: kv[1])
+            if u and u not in old and n >= 0.75 * len(mem) and n > best.get(u, ('', 0))[1]:
+                best[u] = (t, n)
+        out += [[t, u, date] for u, (t, _) in sorted(best.items())]
+    return out
+
+
 def history(today, rows):
     """Last HISTORY_DAYS snapshots (today's from memory) -> dates, pop per village/player, change events."""
     snaps = []
@@ -123,6 +154,7 @@ def main():
     data = {'regions': [{'id': int(k), 'n': r['n'], 'd': r['d']}
                         for k, r in sorted(regions.items(), key=lambda kv: int(kv[0]))],
             'v': villages, 'h': hist,
+            'ren': alliance_renames(today, rows),
             # every saved snapshot date: the map can load any of them from history/ (deployed next to the page)
             'days': sorted({fn[:10] for fn in (os.listdir(HIST) if os.path.isdir(HIST) else [])
                             if re.fullmatch(r'\d{4}-\d{2}-\d{2}\.json', fn)} | {today})}

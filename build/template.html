@@ -224,7 +224,8 @@
   #remToast { position:fixed; right:16px; bottom:16px; z-index:9999; display:flex; flex-direction:column; gap:8px; max-width:380px; }
   .rtoast { background:var(--panel); color:var(--text); border:2px solid var(--accent); border-radius:6px; padding:10px 12px; box-shadow:0 6px 24px rgba(0,0,0,.45); font-size:13px; cursor:pointer; }
   .rtoast b { display:inline-block; margin-bottom:4px; } .rtoast .x { float:right; margin-left:10px; }
-  .remind input.sm { width:44px; } .remind .ok { color:var(--good); } .remind select { max-width:180px; }
+  .remind input.sm { width:44px; }
+  #allyList .was { font-size:10.5px; color:var(--muted); font-style:italic; margin-left:4px; } .remind .ok { color:var(--good); } .remind select { max-width:180px; }
   #aSched td.bell { text-align:center; } #aSched td.bell input { width:16px; height:16px; cursor:pointer; } #aSched tr.mine td:first-child { box-shadow:inset 3px 0 var(--accent); }
   #aML { font-size:12px; padding:2px 4px; margin-right:6px; }
   .early { display:inline-flex; gap:6px; align-items:center; color:var(--muted); background:var(--sunk); border:1px solid var(--line); border-radius:5px; padding:2px 4px 2px 10px; }
@@ -541,6 +542,9 @@ const TRIBES = {1:['Romans','#e5534b'],2:['Teutons','#4f8fe6'],3:['Gauls','#3fcf
 const vAt = new Map(); for (const v of V) vAt.set((200-v[1])*N + (v[0]-MIN), v);
 // the villages the map shows: today's, or an older snapshot picked under "Day & changes"
 let MV = V, mvAt = vAt;
+// alliance renames found by the build (old tag → new tag, recognised by the players moving together); older days use the newest name
+const ALLY_REN = new Map(); for (const [o,n] of (DATA.ren||[])) ALLY_REN.set(o,n);
+const allyCanon = t => { let x=t, k=0; while (ALLY_REN.has(x) && k++<20) x=ALLY_REN.get(x); return x; };
 
 
 // ---------- colours ----------
@@ -780,7 +784,7 @@ function vVisible(v){
   if (v[7] < (+document.getElementById('minPop').value||0)) return false;
   const w=document.getElementById('who').value.trim().toLowerCase();
   if (w && !v[5].toLowerCase().includes(w)) return false;
-  if (allyOn.size && !allyOn.has(v[6])) return false;
+  if (allyOn.size && !allyOn.has(allyCanon(v[6]))) return false;
   return true;
 }
 function drawVillages(c0,c1,r0,r1){
@@ -967,15 +971,25 @@ function allyColor(tag){
   if (allyOn.size){ const i=[...allyOn].indexOf(tag); return i<0 ? '#6b7280' : PAL[i%PAL.length]; }
   const r=allyRank.get(tag); return tag && r<PAL.length ? PAL[r] : '#6b7280';
 }
-function vColor(v){ if (cmp) return CMP[cmpType(v)][1]; return document.querySelector('input[name=colorBy]:checked').value==='ally' ? allyColor(v[6]) : (TRIBES[v[3]]||['','#fff'])[1]; }
+function vColor(v){ if (cmp) return CMP[cmpType(v)][1]; return document.querySelector('input[name=colorBy]:checked').value==='ally' ? allyColor(allyCanon(v[6])) : (TRIBES[v[3]]||['','#fff'])[1]; }
+// the list follows the day on the map: an older day lists its alliances under today's name (renamed ones show the old name too),
+// and alliances that no longer exist are listed with their old name
+let mapAlliesSrc=null, mapAlliesList=allies;
+function mapAllies(){
+  if (MV===V) return allies; if (mapAlliesSrc===MV) return mapAlliesList;
+  const m=new Map(); for (const v of MV){ const k=allyCanon(v[6]); const a=m.get(k)||{tag:k,n:0,pop:0,players:new Set(),was:new Set()}; a.n++; a.pop+=v[7]; a.players.add(v[5]); if (v[6]!==k) a.was.add(v[6]); m.set(k,a); }
+  mapAlliesSrc=MV; mapAlliesList=[...m.values()].sort((a,b)=>b.n-a.n||b.pop-a.pop); return mapAlliesList;
+}
 function renderAllies(){
   const q=document.getElementById('allyQ').value.trim().toLowerCase(), el=document.getElementById('allyList'); el.innerHTML='';
-  const byAlly=document.querySelector('input[name=colorBy]:checked').value==='ally';
-  for (const a of allies){
-    if (q && !a.tag.toLowerCase().includes(q)) continue;
+  const byAlly=document.querySelector('input[name=colorBy]:checked').value==='ally', old=MV!==V;
+  for (const a of mapAllies()){
+    const was=a.was?[...a.was]:[], gone=old&&a.tag&&!allyRank.has(a.tag);
+    if (q && !a.tag.toLowerCase().includes(q) && !was.some(w=>w.toLowerCase().includes(q))) continue;
     const l=document.createElement('label'); if (allyOn.has(a.tag)) l.className='on';
-    l.title=`${a.players.size} players · ${a.n} villages · ${a.pop} population`;
-    l.innerHTML=`<input type="checkbox"${allyOn.has(a.tag)?' checked':''}>${byAlly?`<span class="sw" style="background:${allyColor(a.tag)}"></span>`:''}<span class="t">${a.tag?esc(a.tag):'<i>(no alliance)</i>'}</span><span>${a.n} · ${a.pop}</span>`;
+    l.title=`${a.players.size} players · ${a.n} villages · ${a.pop} population${old?' on this day':''}`+(was.length?`\nCalled ${was.join(', ')} on this day, renamed since`:'')+(gone?'\nThis alliance name no longer exists today':'');
+    const extra=(was.length?` <span class="was">was ${was.map(esc).join(', ')}</span>`:'')+(gone?' <span class="was">old</span>':'');
+    l.innerHTML=`<input type="checkbox"${allyOn.has(a.tag)?' checked':''}>${byAlly?`<span class="sw" style="background:${allyColor(a.tag)}"></span>`:''}<span class="t">${a.tag?esc(a.tag):'<i>(no alliance)</i>'}${extra}</span><span>${a.n} · ${a.pop}</span>`;
     l.querySelector('input').onchange=e=>{ e.target.checked?allyOn.add(a.tag):allyOn.delete(a.tag); allyChanged(); };
     el.appendChild(l);
   }
@@ -2306,7 +2320,7 @@ function applyUrl(){
   tribeOn.clear(); const ts=q.get('t'); for (const id of Object.keys(TRIBES)) if (!ts || ts.split(',').includes(id)) tribeOn.add(+id);
   document.querySelectorAll('#tribeF input').forEach((el,i)=>el.checked=tribeOn.has(+Object.keys(TRIBES)[i]));
   document.getElementById('who').value=q.get('p')||''; document.getElementById('minPop').value=q.get('pop')||0;
-  allyOn.clear(); for (const tg of q.getAll('a')) if (allyRank.has(tg)) allyOn.add(tg);
+  allyOn.clear(); for (const tg of q.getAll('a')) if (allyRank.has(tg) || q.get('day')) allyOn.add(allyCanon(tg));   // old names are kept for links to an older day
   ovOff=new Set(q.getAll('hide')); try{ localStorage.setItem(OV_KEY, JSON.stringify([...ovOff])); }catch(e){}
   const v=(q.get('v')||'').split(',').map(Number);
   if (v.length===3 && v.every(Number.isFinite)) pendingView={x:v[0],y:v[1],z:Math.min(40,Math.max(0.8,v[2]))};
@@ -2375,7 +2389,7 @@ function renderDayPanel(){
   cs.innerHTML='<option value="">— nothing —</option>'+[...DAYS].reverse().filter(d=>d<cur).map(d=>`<option value="${d}"${d===cmpDate?' selected':''}>${dayOf(d)}</option>`).join('');
   fEl('cmpLeg').innerHTML = cmp ? Object.entries(CMP).map(([k,[t,c,tt]])=>`<label title="${esc(tt)}"><input type="checkbox" data-ct="${k}"${cmpOn.has(k)?' checked':''}><span class="sw" style="background:${c}"></span>${t}<span class="n">${fmt(cmp.n[k])}</span></label>`).join('') : '';
   fEl('dayNote').textContent = cmp ? `Changes from the end of ${dayOf(cmpDate)} to the end of ${dayOf(cur)}. Villages are coloured by change; untick a kind to hide it. Gone villages are drawn as ×.`
-    : dayDate ? `The map shows the villages at the end of ${dayOf(cur)}. Village type and victory points are today's; region and alliance lists stay today's.` : `Tracking started with the world at the end of ${dayOf(DAYS[0])}.`;
+    : dayDate ? `The map shows the villages at the end of ${dayOf(cur)}. Village type and victory points are today's. The alliance list shows this day's alliances under today's names (renamed ones say what they were called).` : `Tracking started with the world at the end of ${dayOf(DAYS[0])}.`;
   fEl('dayBadge').textContent = cmp ? 'comparing' : dayDate ? dayOf(cur) : '';
 }
 let dayReq=0;
@@ -2386,8 +2400,9 @@ async function setDay(day, cmpWith){
     const [B, A]=await Promise.all([loadSnap(dayDate), cmpDate?loadSnap(cmpDate):null]); if (req!==dayReq) return;
     MV=B; mvAt=new Map(); for (const v of MV) mvAt.set((200-v[1])*N+(v[0]-MIN), v);
     cmp = A ? buildCmp(A, B) : null;
-  }catch(e){ if (req!==dayReq) return; dayDate=''; cmpDate=''; MV=V; mvAt=vAt; cmp=null; renderDayPanel(); fEl('dayNote').textContent="Couldn't load that day's snapshot."; draw(); return; }
-  visSig=null; resSig=null; renderDayPanel(); draw();
+  }catch(e){ if (req!==dayReq) return; dayDate=''; cmpDate=''; MV=V; mvAt=vAt; cmp=null; renderDayPanel(); renderAllies(); fEl('dayNote').textContent="Couldn't load that day's snapshot."; draw(); return; }
+  if (MV===V){ let n=allyOn.size; for (const t of [...allyOn]) if (!allyRank.has(t)) allyOn.delete(t); if (allyOn.size!==n){ allyChanged(); } }   // names that only existed on an older day
+  visSig=null; resSig=null; renderDayPanel(); renderAllies(); draw();
 }
 fEl('daySel').onchange=e=>setDay(e.target.value, cmpDate);
 fEl('cmpSel').onchange=e=>setDay(dayDate, e.target.value);
