@@ -2492,12 +2492,16 @@ function fieldDigits(text, max){
 function bldParse(text){
   text=text.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'');
   const names=[...Object.keys(B_ALIAS), ...Object.keys(F_ALIAS)].filter(Boolean).sort((a,b)=>b.length-a.length).map(s=>s.replace(/[.*+?^${}()|[\]\\’']/g,m=>m==='’'||m==="'"?"['’]?":'\\'+m));
-  const re=new RegExp(`(${names.join('|')})s?\\s*[\\(\\[:–-]?\\s*(?:level|lvl\\.?|lv\\.?|stufe|nivel|stopnja)\\s*(\\d{1,2})`,'gi');
-  const b={}, f=[[],[],[],[]]; let m, n=0;
+  // the level may run straight into a time ("Woodcutter Level 92:01:42 hrs." = level 9, 2:01:42 left)
+  const re=new RegExp(`(${names.join('|')})s?\\s*[\\(\\[:–-]?\\s*(?:level|lvl\\.?|lv\\.?|stufe|nivel|stopnja)\\s*(\\d{1,2}?)(?=(?:[1-9]\\d?|0):\\d\\d:\\d\\d|[^\\d]|$)`,'gi');
+  const b={}, f=[[],[],[],[]], queue=[]; let m, n=0;
   while ((m=re.exec(text))){ const k=m[1].toLowerCase().replace(/['’]/g,''), lvl=+m[2]; n++;
+    // construction list: being built, not built yet
+    const line=text.slice(text.lastIndexOf('\n', m.index)+1, (text.indexOf('\n', m.index)+1||text.length+1)-1);
+    if (/done at|hrs\.|\d:\d\d:\d\d/i.test(line)){ queue.push(m[1].replace(/^cancel/i,'')+' to '+lvl); continue; }
     const fk=Object.keys(F_ALIAS).find(a=>a.replace(/['’]/g,'')===k); if (fk!=null && F_ALIAS[fk]!=null){ f[F_ALIAS[fk]].push(lvl); continue; }
     const bk=Object.keys(B_ALIAS).find(a=>a.replace(/['’]/g,'')===k), id=bk&&B_ALIAS[bk]; if (id) b[id]=Math.max(b[id]||0,lvl); }
-  return {b, f, n};
+  return {b, f, n, queue};
 }
 fEl('bRead').onclick=()=>{ const v=bCur(), text=fEl('bText').value, r=bldParse(text), out=[], warn=[];
   const fd=fieldDigits(text.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,''), v.cap?20:10);
@@ -2509,7 +2513,7 @@ fEl('bRead').onclick=()=>{ const v=bCur(), text=fEl('bText').value, r=bldParse(t
     else warn.push(`Read 18 field levels (${fd.join(' ')}), but which slot holds which field is not known here for ${v.layout}: set the fields by hand under <b>Current levels</b>.`); }
   for (const [id,l] of Object.entries(r.b)){ v.b[id]=l; out.push(bName(id,+v.tribe)+' '+l); }
   r.f.forEach((a,t)=>{ if (!a.length) return; const cur=fLv(v,t); a.slice(0,cur.length).forEach((l,i)=>cur[i]=l); v.f[t]=cur; out.push(`${FT[t][1]} ${a.join(' ')}`); });
-  fEl('bMsg').innerHTML = (out.length ? `Read: ${esc(out.join(' · '))}` : '<span class="warn">No levels found in this text.</span> Paste the <b>Resources</b> page for the fields, or a building\'s own page for that building.')+(warn.length?'<br><span class="warn">'+warn.join('<br>')+'</span>':'');
+  fEl('bMsg').innerHTML = (out.length ? `Read: ${esc(out.join(' · '))}` : '<span class="warn">No levels found in this text.</span> Paste the <b>Resources</b> page for the fields, or a building\'s own page for that building.')+(r.queue.length?`<br><span class="tr">Under construction, not counted yet: ${esc(r.queue.join(', '))}</span>`:'')+(warn.length?'<br><span class="warn">'+warn.join('<br>')+'</span>':'');
   if (out.length){ fEl('bText').value=''; bSave(); renderBuilder(); } };
 
 // ---------- shareable links: map settings live in the URL's query string ----------
