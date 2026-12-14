@@ -526,6 +526,7 @@
     </div>
     <div class="pcard">
       <header><h3>Paste from the game</h3><span class="note">select all (Ctrl+A / ⌘A) on a game page, copy, paste here · the text is read in this browser and not kept</span></header>
+      <div class="note" style="margin-top:4px"><b>Fields:</b> paste the <b>Resources</b> page (pick the right field layout first). <b>Buildings:</b> the village centre page has no levels in its text, so open a building and paste its page (it says e.g. "Main Building Level 15"); several building pages can be pasted one after another. Anything else: tick the steps or set it under Current levels.</div>
       <textarea id="bText" class="pnotes" style="min-height:70px;margin-top:6px" placeholder="Paste the page text here…"></textarea>
       <div class="bar" style="justify-content:flex-start;margin-top:6px"><button id="bRead" class="primary">Read levels</button></div>
       <div class="pmsg" id="bMsg"></div>
@@ -2476,7 +2477,20 @@ fEl('bReset').onclick=()=>{ if (!confirm('Set every level of this village back t
 const B_ALIAS=Object.assign({}, ...Object.entries(BLD).map(([id,[n]])=>({[n.toLowerCase()]:id})), ...Object.values(WALLS).map(n=>({[n.toLowerCase()]:'wall'})),
   {'mainbuilding':'mb','main bldg':'mb','rallypoint':'rp','heros mansion':'hm',"hero’s mansion":'hm','great warehouse':null,'great granary':null});
 const F_ALIAS={woodcutter:0,'clay pit':1,'iron mine':2,cropland:3,'crop field':3,'grain field':3,forester:0,lumber:null};
+// The Resources page copies its 18 field levels as one run of digits in slot order ("101010…" = all at 10).
+// Field types sit in fixed slots for each layout (1 wood, 2 clay, 3 iron, 4 crop); only the layouts known here can be mapped,
+// for the others the levels are used only when all fields share one level.
+const SLOTS={'3-3-3-9':'441442344334414212','3-4-5-6':'341322344334414212','4-4-4-6':'141322344334414212','4-5-3-6':'141222344334414212','5-3-4-6':'141312344334414212','1-1-1-15':'441344444444444244'};
+function fieldDigits(text, max){
+  const line=text.split('\n').map(l=>l.trim()).find(l=>/^\d{18,40}$/.test(l)); if (!line) return null;
+  // split into exactly 18 levels (0…max), taking two-digit levels where the count allows
+  const memo=new Map(), go=(i,k)=>{ if (i===line.length) return k===18?[]:null; if (k===18) return null; const key=i+','+k; if (memo.has(key)) return memo.get(key);
+    let r=null; if (line[i]!=='0' && i+1<line.length && +line.slice(i,i+2)<=max){ const t=go(i+2,k+1); if (t) r=[+line.slice(i,i+2), ...t]; }
+    if (!r){ const t=go(i+1,k+1); if (t) r=[+line[i], ...t]; } memo.set(key,r); return r; };
+  return go(0,0)||{bad:line};
+}
 function bldParse(text){
+  text=text.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'');
   const names=[...Object.keys(B_ALIAS), ...Object.keys(F_ALIAS)].filter(Boolean).sort((a,b)=>b.length-a.length).map(s=>s.replace(/[.*+?^${}()|[\]\\’']/g,m=>m==='’'||m==="'"?"['’]?":'\\'+m));
   const re=new RegExp(`(${names.join('|')})s?\\s*[\\(\\[:–-]?\\s*(?:level|lvl\\.?|lv\\.?|stufe|nivel|stopnja)\\s*(\\d{1,2})`,'gi');
   const b={}, f=[[],[],[],[]]; let m, n=0;
@@ -2485,10 +2499,17 @@ function bldParse(text){
     const bk=Object.keys(B_ALIAS).find(a=>a.replace(/['’]/g,'')===k), id=bk&&B_ALIAS[bk]; if (id) b[id]=Math.max(b[id]||0,lvl); }
   return {b, f, n};
 }
-fEl('bRead').onclick=()=>{ const v=bCur(), r=bldParse(fEl('bText').value), out=[];
+fEl('bRead').onclick=()=>{ const v=bCur(), text=fEl('bText').value, r=bldParse(text), out=[], warn=[];
+  const fd=fieldDigits(text.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,''), v.cap?20:10);
+  if (fd && fd.bad) warn.push(`The field levels (${esc(fd.bad)}) could not be split into 18 fields.`);
+  else if (fd){ r.f=[[],[],[],[]];   // the slot run is the whole truth for fields; ignore a field named in an info box
+    const sl=SLOTS[v.layout];
+    if (sl){ fd.forEach((l,i)=>r.f[+sl[i]-1].push(l)); }
+    else if (fd.every(l=>l===fd[0])){ layoutCounts(v.layout).forEach((n,t)=>{ for (let i=0;i<n;i++) r.f[t].push(fd[0]); }); }
+    else warn.push(`Read 18 field levels (${fd.join(' ')}), but which slot holds which field is not known here for ${v.layout}: set the fields by hand under <b>Current levels</b>.`); }
   for (const [id,l] of Object.entries(r.b)){ v.b[id]=l; out.push(bName(id,+v.tribe)+' '+l); }
-  r.f.forEach((a,t)=>{ if (!a.length) return; const cur=fLv(v,t); a.slice(0,cur.length).forEach((l,i)=>cur[i]=l); v.f[t]=cur; out.push(`${FT[t][1]} ${a.join(', ')}`); });
-  fEl('bMsg').innerHTML = out.length ? `Read ${out.length} item${out.length>1?'s':''}: ${esc(out.join(' · '))}` : '<span class="warn">Nothing recognised in this text.</span> Paste a page that names buildings with their level, or set the levels by hand under <b>Current levels</b>.';
+  r.f.forEach((a,t)=>{ if (!a.length) return; const cur=fLv(v,t); a.slice(0,cur.length).forEach((l,i)=>cur[i]=l); v.f[t]=cur; out.push(`${FT[t][1]} ${a.join(' ')}`); });
+  fEl('bMsg').innerHTML = (out.length ? `Read: ${esc(out.join(' · '))}` : '<span class="warn">No levels found in this text.</span> Paste the <b>Resources</b> page for the fields, or a building\'s own page for that building.')+(warn.length?'<br><span class="warn">'+warn.join('<br>')+'</span>':'');
   if (out.length){ fEl('bText').value=''; bSave(); renderBuilder(); } };
 
 // ---------- shareable links: map settings live in the URL's query string ----------
