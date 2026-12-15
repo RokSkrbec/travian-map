@@ -60,6 +60,10 @@ A build order for one village: pick the tribe, the field layout (4-4-4-6, the 3-
 
 Ticking a step sets the village's levels to it, unticking sets them back to where the step starts; **Skip** leaves a step out without marking it built: it stays in the list marked "skipped" (shown apart from "done", and in the progress bar), is never the next step, and Unskip brings it back; "hide done and skipped" hides both; **Current levels** shows and edits every field and building level. **Paste from the game**: the Resources page copies its 18 field levels as one run of digits in slot order (all at 10 = `1010…10`); the reader splits it into 18 levels and maps the slots to wood, clay, iron and crop for the layouts whose slot order is known (4-4-4-6, 3-4-5-6, 4-5-3-6, 5-3-4-6, 3-3-3-9, 1-1-1-15; for the others only when every field has the same level). The village centre page has no building levels in its copied text, so buildings are read from a building's own page ("Main Building Level 15"); several can be pasted one after another. Lines from the construction list ("Woodcutter Level 9" followed by the time left) are shown as under construction and not counted as built. Several villages can be planned; everything stays in this browser.
 
+## Coordinates
+
+Everywhere coordinates are typed (Go to on the Map tab, From under Potential farms, adding targets and villages to an attack plan, adding a raiding village for oases) there are two fields, x and y. Pasting `12|-39` or the game's `(12|−39)` into either field fills both; Enter adds or goes.
+
 ## Light and dark theme
 
 The ☀ / ☾ button in the top bar switches the whole page, including the map, between dark and light. The choice is saved in the browser; the first visit follows the system setting.

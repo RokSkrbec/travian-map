@@ -171,6 +171,7 @@
   /* farms & changes tab */
   #farms, #oases, #attacks, #builder { flex:1; overflow:auto; }
   #attacks .pwrap { max-width:1500px; padding:16px 20px 60px; } #attacks .pcard { padding:10px 12px 12px; } #attacks .ftab { font-size:12px; } #attacks .ftab td, #attacks .ftab th { padding:3px 5px; }
+  .xyp { display:inline-flex; align-items:center; gap:3px; } .xyp input { width:52px; } .xyp .xl { color:var(--muted); font-size:12px; }
   .apick { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:8px 0; font-size:13px; }
   .apick select { max-width:260px; }
   #aGrid td.cell { cursor:pointer; text-align:center; line-height:1.25; border-left:1px solid var(--line2); }
@@ -321,7 +322,8 @@
     <details class="panel" data-k="regions" open>
       <summary>Regions <span class="badge" id="regBadge"></span></summary>
       <div class="body">
-        <input type="text" id="q" placeholder="Filter regions… or go to x|y">
+        <input type="text" id="q" placeholder="Filter regions…">
+        <div class="bar" style="justify-content:flex-start;gap:6px"><span class="note">Go to</span><span id="goXY"></span><button id="goBtn">Go</button></div>
         <div class="bar"><span id="selcount">No regions highlighted</span><button id="clearSel" disabled>Clear</button></div>
         <div id="list"></div>
       </div>
@@ -446,7 +448,7 @@
       <header><h3>Potential farms</h3><span class="note">players whose population hasn't grown</span>
         <div class="sp"><button id="fCopy" title="Copy this list as tab-separated text (pastes into spreadsheets)">Copy list</button></div></header>
       <div class="fctl">
-        <label>From <input type="text" id="fFrom" placeholder="x|y" title="Your village's coordinates, for distances"></label>
+        <label title="Your village's coordinates, for distances">From <span id="fFromXY"></span><input type="hidden" id="fFrom"></label>
         <label>No growth for <select id="fIdle"><option value="1">1+ day</option><option value="2">2+ days</option><option value="3">3+ days</option><option value="4">4+ days</option><option value="5">5+ days</option><option value="7">7+ days</option></select></label>
         <label>Judged by <select id="fJudge" title="Player: the player counts as growing when any of their villages grew, or they founded or conquered a village (losses from catapults or conquest don't hide that). Village: just that village's population."><option value="player">player (any village grew)</option><option value="village">village pop</option></select></label>
         <label>Max distance <input type="number" id="fDist" min="0" step="5" placeholder="any"></label>
@@ -1548,8 +1550,24 @@ function applyFarmUrl(){
   for (const id in FDEF){ const k=FURL[id]; fEl(id).value = (k && q.has(k)) ? q.get(k) : (o[id] ?? FDEF[id]); }
   if (!fEl('cSince').value) fEl('cSince').value='1';
   if (!fEl('fIdle').value) fEl('fIdle').value='2';
+  xySet(fEl('fFromXY'), parseXY(fEl('fFrom').value));
 }
 const parseXY=t=>{ const m=String(t).match(/^\s*\(?(-?\d+)\s*[|,\s]\s*(-?\d+)\)?\s*$/); return m?{x:+m[1],y:+m[2]}:null; };
+// coordinates are typed in two fields, x and y; pasting "12|-39" (or "(12|−39)") into either fills both
+const xyHtml=(a='')=>`<span class="xyp"><span class="xl">x</span><input type="text" inputmode="numeric" placeholder="x" data-c="x" ${a}><span class="xl">y</span><input type="text" inputmode="numeric" placeholder="y" data-c="y" ${a}></span>`;
+const xyClean=t=>String(t).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/[−–]/g,'-');
+function xyOf(box){ const x=xyClean(box.querySelector('[data-c=x]').value).trim(), y=xyClean(box.querySelector('[data-c=y]').value).trim();
+  return /^-?\d+$/.test(x) && /^-?\d+$/.test(y) ? {x:+x, y:+y} : null; }
+function xySet(box, xy){ box.querySelector('[data-c=x]').value=xy?xy.x:''; box.querySelector('[data-c=y]').value=xy?xy.y:''; }
+function wireXY(box, onChange, onEnter){
+  for (const el of box.querySelectorAll('[data-c]')){
+    el.addEventListener('input', ()=>{ const p=parseXY(xyClean(el.value)); if (p) xySet(box,p); if (onChange) onChange(xyOf(box)); });
+    if (onEnter) el.addEventListener('keydown', e=>{ if (e.key==='Enter'){ e.preventDefault(); onEnter(xyOf(box)); } }); }
+}
+// map: go to coordinates
+{ const box=document.getElementById('goXY'); box.innerHTML=xyHtml(); const go=()=>{ const p=xyOf(box); if (p && Math.abs(p.x)<=200 && Math.abs(p.y)<=200) centerOn(p.x-MIN,200-p.y); };
+  wireXY(box, null, go); document.getElementById('goBtn').onclick=go; }
+
 function gotoXY(x,y){
   setTab('map'); const v=vAt.get((200-y)*N+(x-MIN)); focus=v?[v]:[];
   scale=Math.max(scale,8); ox=main.clientWidth/2-(x-MIN+.5)*scale; oy=main.clientHeight/2-(200-y+.5)*scale; draw();
@@ -1804,7 +1822,7 @@ fEl('mRead').onclick=()=>{
   myLists=res; try{ localStorage.setItem(FL_KEY, JSON.stringify(myLists)); }catch(e){}
   indexLists(); fEl('mText').value=''; fEl('mPaste').hidden=true;
   const found=res.lists.reduce((s,L)=>s+L.e.filter(e=>e.x!=null).length,0), src=res.lists.find(L=>L.src)?.src;
-  if (src && !fEl('fFrom').value.trim()){ fEl('fFrom').value=`${src.x}|${src.y}`; farmSave(); }
+  if (src && !fEl('fFrom').value.trim()){ fEl('fFrom').value=`${src.x}|${src.y}`; xySet(fEl('fFromXY'), src); farmSave(); }
   fEl('mMsg').className='pmsg ok'; fEl('mMsg').textContent=`Read ${res.lists.length} farm lists with ${n} targets; found ${found} on the map`+(n>found?`, ${n-found} not found (oases or renamed)`:'')+'.';
   renderFarms(); syncUrlSoon();
 };
@@ -1838,6 +1856,8 @@ function renderFarms(){
 }
 function farmChanged(){ fLimit=200; cLimit=200; farmSave(); renderFarms(); syncUrlSoon(); }
 for (const id of Object.keys(FDEF)) fEl(id).addEventListener(fEl(id).tagName==='SELECT'?'change':'input', farmChanged);
+fEl('fFromXY').innerHTML=xyHtml(); xySet(fEl('fFromXY'), parseXY(fEl('fFrom').value));
+wireXY(fEl('fFromXY'), xy=>{ const v=xy?xy.x+'|'+xy.y:''; if (v===fEl('fFrom').value) return; fEl('fFrom').value=v; fEl('fFrom').dispatchEvent(new Event('input')); });
 fEl('fMore').onclick=()=>{ fLimit=1e9; renderFarmTable(); };
 fEl('cMore').onclick=()=>{ cLimit=1e9; renderChanges(); };
 fEl('cSum').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; cType=b.dataset.ct; cSort=cType==='drop'?{k:'extra',d:-1}:{k:'date',d:-1}; cLimit=200; renderChanges(); };
@@ -2081,17 +2101,17 @@ function buildPicker(id, onAdd, one){
   el.innerHTML=`<select data-r="ally" title="Alliance"><option value="*">Any alliance</option><option value="">No alliance</option>${allies.filter(a=>a.tag).map(a=>`<option value="${esc(a.tag)}">${esc(a.tag)} (${a.players.size})</option>`).join('')}</select>
     <select data-r="pl" title="Player"></select><select data-r="vil" title="Village"></select>
     ${one==='bare'?'':`<button data-r="add1" title="${one?'Use the chosen village':'Add the chosen village'}">${one?'Use village':'+ Village'}</button>`}${one?'':'<button data-r="addAll" title="Add every village of the chosen player">+ All of player</button>'}
-    <span class="or">or</span><input type="text" data-r="xy" placeholder="x|y" style="width:74px" title="Type coordinates and press Enter">${one==='bare'?'':`<button data-r="addXY">${one?'Use':'Add'}</button>`}`;
+    <span class="or">or</span><span data-r="xy" title="Type coordinates (or paste x|y) and press Enter">${xyHtml()}</span>${one==='bare'?'':`<button data-r="addXY">${one?'Use':'Add'}</button>`}`;
   const q=r=>el.querySelector(`[data-r=${r}]`);
   const fillPl=()=>{ const a=q('ally').value; const ps=[...PL.entries()].filter(([,p])=>a==='*'||p.ally===a).sort((x,y)=>x[0].localeCompare(y[0]));
     q('pl').innerHTML=ps.map(([n,p])=>`<option value="${esc(n)}">${esc(n)} (${p.vs.length})</option>`).join(''); fillVil(); };
   const fillVil=()=>{ const p=PL.get(q('pl').value); q('vil').innerHTML=(p?p.vs:[]).slice().sort((a,b)=>b[7]-a[7]).map(v=>`<option value="${v[0]}|${v[1]}">${esc(v[4])} (${v[0]}|${v[1]}) ${v[7]}</option>`).join(''); };
   q('ally').onchange=fillPl; q('pl').onchange=fillVil; fillPl();
-  if (one==='bare'){ q('ally').addEventListener('change',()=>onAdd(null)); q('pl').addEventListener('change',()=>onAdd(null)); q('vil').onchange=()=>onAdd(null); q('xy').oninput=()=>onAdd(null); return; }
+  if (one==='bare'){ q('ally').addEventListener('change',()=>onAdd(null)); q('pl').addEventListener('change',()=>onAdd(null)); q('vil').onchange=()=>onAdd(null); wireXY(q('xy'), ()=>onAdd(null)); return; }
   q('add1').onclick=()=>{ const xy=parseXY(q('vil').value); if (xy) onAdd([xy]); };
   if (!one) q('addAll').onclick=()=>{ const p=PL.get(q('pl').value); if (p) onAdd(p.vs.map(v=>({x:v[0],y:v[1]}))); };
-  const addXY=()=>{ const xy=parseXY(q('xy').value); if (!xy){ q('xy').focus(); return; } onAdd([xy]); q('xy').value=''; };
-  q('addXY').onclick=addXY; q('xy').onkeydown=e=>{ if (e.key==='Enter') addXY(); };
+  const addXY=()=>{ const xy=xyOf(q('xy')); if (!xy){ q('xy').querySelector('[data-c=x]').focus(); return; } onAdd([xy]); xySet(q('xy'), null); };
+  q('addXY').onclick=addXY; wireXY(q('xy'), null, addXY);
 }
 function addTargets(list){ for (const {x,y} of list) if (!atk.t.some(t=>t[0]===x&&t[1]===y)) atk.t.push([x,y,isDef()?'support':'real']); atkSave(); renderAttacks(); }
 function addSources(list){ for (const {x,y} of list) if (!atk.a.some(a=>a[0]===x&&a[1]===y)){ const us=unitsOf(vLabel(x,y).tribe); const slow=us.findIndex(u=>u[1]===3);
@@ -2099,13 +2119,13 @@ function addSources(list){ for (const {x,y} of list) if (!atk.a.some(a=>a[0]===x
 buildPicker('tPick', addTargets); buildPicker('sPick', addSources); buildPicker('oPick', ()=>oDlgSync(), 'bare');
 // add-village popup: the chosen village (typed x|y wins over the dropdowns) and its regions; its own region starts ticked
 const oDlgReg=new Set(); let oDlgAuto='';
-const oDlgXY=()=>{ const pk=fEl('oPick'); return parseXY(pk.querySelector('[data-r=xy]').value) || parseXY(pk.querySelector('[data-r=vil]').value); };
+const oDlgXY=()=>{ const pk=fEl('oPick'); return xyOf(pk.querySelector('[data-r=xy]')) || parseXY(pk.querySelector('[data-r=vil]').value); };
 function oDlgSync(){ const xy=oDlgXY(), v=xy&&vAt.get((200-xy.y)*N+(xy.x-MIN)), own=xy?regionAt(xy.x,xy.y):'';
   if (own!==oDlgAuto){ if (oDlgAuto) oDlgReg.delete(oDlgAuto); if (own) oDlgReg.add(own); oDlgAuto=own; }
   const known=xy && oPre.some(p=>p.x===xy.x&&p.y===xy.y);
   fEl('oDlgSel').innerHTML=xy?`Chosen: <b>${esc(v?v[4]:'?')}</b> (${xy.x}|${xy.y})${own?' in '+esc(own):''}${known?' · <span class="warn">already in your list: its regions will be replaced</span>':''}`:'<span class="warn">Pick a village or type x|y</span>';
   fEl('oDlgOk').textContent=known?'Save village':'Add village'; fEl('oDlgReg').innerHTML=regChecklist(oDlgReg, fEl('oDlgQ').value); }
-fEl('oAddBtn').onclick=()=>{ oDlgReg.clear(); oDlgAuto=''; fEl('oPick').querySelector('[data-r=xy]').value=''; fEl('oDlgQ').value=''; oDlgSync(); fEl('oDlg').showModal(); };
+fEl('oAddBtn').onclick=()=>{ oDlgReg.clear(); oDlgAuto=''; xySet(fEl('oPick').querySelector('[data-r=xy]'), null); fEl('oDlgQ').value=''; oDlgSync(); fEl('oDlg').showModal(); };
 fEl('oDlgQ').addEventListener('input', ()=>{ fEl('oDlgReg').innerHTML=regChecklist(oDlgReg, fEl('oDlgQ').value); });
 fEl('oDlgReg').addEventListener('change', e=>{ const r=e.target.dataset.r; if (r==null) return; e.target.checked?oDlgReg.add(r):oDlgReg.delete(r); });
 fEl('oDlg').addEventListener('close', ()=>{ if (fEl('oDlg').returnValue!=='ok') return; const xy=oDlgXY(); if (!xy) return;
