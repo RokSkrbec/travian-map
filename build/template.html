@@ -199,6 +199,11 @@
   #attacks .pcard > header { margin-bottom:2px; } #attacks .pcard h3 { font-size:15px; } #attacks .pcard > header .note { font-size:12px; }
   .aempty { padding:16px; text-align:center; color:var(--muted); border:1px dashed var(--bd2); border-radius:6px; margin:8px 0 2px; font-size:13px; white-space:normal; }
   #oases .apick { margin:6px 0 4px; }
+  .dlg { border:1px solid var(--bd2); border-radius:8px; background:var(--panel); color:var(--text); padding:16px 18px; width:min(560px,92vw); box-shadow:0 16px 48px rgba(0,0,0,.5); }
+  .dlg::backdrop { background:rgba(0,0,0,.55); } .dlg h3 { margin:0 0 10px; } .dlg .dsec { margin:10px 0; } .dlg .dlab { font-weight:600; font-size:13px; margin-bottom:4px; }
+  .dlg .apick { margin:4px 0; } .dlg input[type=text]#oDlgQ { width:100%; box-sizing:border-box; margin:4px 0; }
+  .dlg .rlist { max-height:240px; overflow:auto; border:1px solid var(--line); border-radius:4px; padding:4px 6px; }
+  .dlg .rlist label { display:flex; align-items:center; gap:6px; padding:2px; cursor:pointer; font-size:12.5px; } .dlg .rlist .n { margin-left:auto; color:var(--muted); font-size:11.5px; } .dlg .rlist .zero { opacity:.5; }
   #attacks .apick { background:var(--sunk); border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:8px 0 6px; gap:6px; }
   #attacks .apick select { max-width:160px; } #attacks .apick .or { color:var(--muted); font-size:12px; padding:0 2px; }
   button.kind { border:0; cursor:pointer; font-size:11px; padding:1px 8px; min-width:40px; }
@@ -490,6 +495,7 @@
     <div class="phead"><h2>Oasis farm</h2><span class="note">free oases with animals, from map data you paste · kept in this browser only</span></div>
     <div class="pcard">
       <div class="fctl" style="margin-top:0">
+        <button id="oAddBtn" class="primary" title="Add a village you raid from, with its regions">+ Add village</button>
         <label title="The village you raid from: distances are measured from here. Each village keeps its own regions">Village <select id="oPre"></select></label><button id="oPreDel" class="ghost" title="Remove this village from the list (its regions are forgotten)">Remove</button><input type="hidden" id="oFrom">
         <label title="Total crop upkeep of the animals (rat, spider, snake, bat 1 · boar, wolf 2 · bear, crocodile, tiger 3 · elephant 5). Your hero gets 1 XP per crop of upkeep killed">Min crop upkeep <input type="number" id="oMin" min="0" step="5" placeholder="0"></label>
         <label>Max distance <input type="number" id="oDist" min="0" step="5" placeholder="any"></label>
@@ -499,7 +505,6 @@
         <label><input type="checkbox" id="oHideStale"> hide stale</label>
         <div class="pbtns"><button id="oHarBtn" class="primary" title="Load a HAR file saved from the browser's Network tab">Load HAR file</button><input type="file" id="oHar" multiple hidden><button id="oPasteBtn">Paste map data</button><button id="oCopy" title="Copy this list as tab-separated text">Copy list</button><button id="oClear" title="Forget all pasted map data">Clear</button></div>
       </div>
-      <div class="apick" id="oPick"></div>
       <div class="note" id="oHow" style="margin-top:2px">How to get the data: open the map in Travian around your village, open the developer tools (<b>F12</b> or <b>⌥⌘I</b>) → <b>Network</b>, then pan around at <b>50% or 100%</b> zoom (at 10% the game sends no oasis details). Right-click any request → <b>Save all as HAR (sanitized)</b>, and load that file here (or drop it on this page). Only the map's <b>position</b> responses are read; the file stays on your computer and nothing is sent anywhere.</div>
       <div id="oPaste" hidden style="margin-top:8px">
         <div class="note">Or copy single responses: in <b>Network</b> find the <b>position</b> request(s), right-click → <b>Copy response</b>, and paste below. Several responses can be pasted at once. Tiles are merged by coordinates; a newer paste replaces older data for the same tile. Nothing is sent anywhere.</div>
@@ -512,6 +517,16 @@
     </div>
   </div>
 </div>
+<dialog id="oDlg" class="dlg">
+  <form method="dialog">
+    <h3>Add a village</h3>
+    <div class="dsec"><div class="dlab">1. Village you raid from</div><div class="apick" id="oPick"></div><div class="note" id="oDlgSel"></div></div>
+    <div class="dsec"><div class="dlab">2. Its regions <span class="note">only oases in these are listed · none = all · its own region is ticked for you</span></div>
+      <input type="text" id="oDlgQ" placeholder="Filter regions…"><div class="rlist" id="oDlgReg"></div></div>
+    <div class="pmsg" id="oDlgMsg" hidden></div>
+    <div class="bar" style="justify-content:flex-end;gap:8px;margin-top:10px"><button value="cancel" class="ghost" formnovalidate>Cancel</button><button id="oDlgOk" class="primary" value="ok">Add village</button></div>
+  </form>
+</dialog>
 <div id="builder" hidden>
   <div class="pwrap">
     <div class="phead"><h2>Village builder</h2><span class="note">a build order for your village · tick what is built · kept in this browser only</span></div>
@@ -1904,7 +1919,7 @@ function oUse(i){ oCur=Math.max(0,Math.min(i,oPre.length-1)); const p=oPre[oCur]
 function oAddVillage(list){ const {x,y}=list[0]; let i=oPre.findIndex(p=>p.x===x&&p.y===y); if (i<0){ oPre.push({x,y,reg:[]}); i=oPre.length-1; } if (oPre[oCur]) oPre[oCur].reg=[...oReg]; oUse(i); oSave(); renderOases(); }
 function renderOPre(){
   fEl('oPre').innerHTML=oPre.length ? oPre.map((p,i)=>{ const v=vAt.get((200-p.y)*N+(p.x-MIN)); return `<option value="${i}"${i===oCur?' selected':''}>${esc(v?v[4]:'?')} (${p.x}|${p.y})${p.reg&&p.reg.length?' · '+p.reg.length+' region'+(p.reg.length>1?'s':''):''}</option>`; }).join('')
-    : '<option value="">— pick a village below —</option>';
+    : '<option value="">— add a village first —</option>';
   fEl('oPreDel').hidden=!oPre.length;
 }
 (()=>{ let o={}; try{ o=JSON.parse(localStorage.getItem(OSET_KEY)||'{}')||{}; }catch(e){}
@@ -1941,12 +1956,16 @@ function oRows(){
   return rows.sort((a,b)=>{ const x=key(a), y=key(b); return (typeof x==='string'?x.localeCompare(y):x-y)*oSort.d || (a.dist??0)-(b.dist??0); });
 }
 // region picker: regions that have free oases with animals in the pasted data come first, with counts
-function renderORegs(){
+// region checklist: ticked first, then regions with pasted oases (with their count), then the rest
+function regChecklist(set, q){
   const cnt=new Map(); for (const o of Object.values(oases)) if (o.oasis && o.free && oUpkeep(o)>0){ const r=regionAt(o.x,o.y); cnt.set(r,(cnt.get(r)||0)+1); }
-  const q=fEl('oRegQ').value.trim().toLowerCase(), list=[...new Set([...cnt.keys(), ...names])].filter(r=>r && (!q || r.toLowerCase().includes(q)))
-    .sort((a,b)=>(oReg.has(b)-oReg.has(a)) || ((cnt.get(b)||0)-(cnt.get(a)||0)) || a.localeCompare(b));
+  q=q.trim().toLowerCase(); const list=[...new Set([...cnt.keys(), ...names])].filter(r=>r && (!q || r.toLowerCase().includes(q)))
+    .sort((a,b)=>(set.has(b)-set.has(a)) || ((cnt.get(b)||0)-(cnt.get(a)||0)) || a.localeCompare(b));
   if (cnt.has('') && (!q || 'outside any region'.includes(q))) list.push('');
-  fEl('oRegList').innerHTML=list.map(r=>`<label class="${cnt.get(r)?'':'zero'}"><input type="checkbox" data-r="${esc(r)}"${oReg.has(r)?' checked':''}>${r?esc(r):'<i>outside any region</i>'}<span class="n">${cnt.get(r)||''}</span></label>`).join('');
+  return list.map(r=>`<label class="${cnt.get(r)?'':'zero'}"><input type="checkbox" data-r="${esc(r)}"${set.has(r)?' checked':''}>${r?esc(r):'<i>outside any region</i>'}<span class="n">${cnt.get(r)||''}</span></label>`).join('');
+}
+function renderORegs(){
+  fEl('oRegList').innerHTML=regChecklist(oReg, fEl('oRegQ').value);
   const b=fEl('oRegBtn'); b.classList.toggle('on', oReg.size>0);
   b.textContent=(oReg.size===0?'all':oReg.size===1?([...oReg][0]||'outside'):oReg.size+' regions')+' ▾';
   b.title=oReg.size?'Only oases in: '+[...oReg].map(r=>r||'outside any region').join(', '):'Only oases in the regions you pick';
@@ -2061,13 +2080,14 @@ function buildPicker(id, onAdd, one){
   const el=fEl(id);
   el.innerHTML=`<select data-r="ally" title="Alliance"><option value="*">Any alliance</option><option value="">No alliance</option>${allies.filter(a=>a.tag).map(a=>`<option value="${esc(a.tag)}">${esc(a.tag)} (${a.players.size})</option>`).join('')}</select>
     <select data-r="pl" title="Player"></select><select data-r="vil" title="Village"></select>
-    <button data-r="add1" title="${one?'Use the chosen village':'Add the chosen village'}">${one?'Use village':'+ Village'}</button>${one?'':'<button data-r="addAll" title="Add every village of the chosen player">+ All of player</button>'}
-    <span class="or">or</span><input type="text" data-r="xy" placeholder="x|y" style="width:74px" title="Type coordinates and press Enter"><button data-r="addXY">${one?'Use':'Add'}</button>`;
+    ${one==='bare'?'':`<button data-r="add1" title="${one?'Use the chosen village':'Add the chosen village'}">${one?'Use village':'+ Village'}</button>`}${one?'':'<button data-r="addAll" title="Add every village of the chosen player">+ All of player</button>'}
+    <span class="or">or</span><input type="text" data-r="xy" placeholder="x|y" style="width:74px" title="Type coordinates and press Enter">${one==='bare'?'':`<button data-r="addXY">${one?'Use':'Add'}</button>`}`;
   const q=r=>el.querySelector(`[data-r=${r}]`);
   const fillPl=()=>{ const a=q('ally').value; const ps=[...PL.entries()].filter(([,p])=>a==='*'||p.ally===a).sort((x,y)=>x[0].localeCompare(y[0]));
     q('pl').innerHTML=ps.map(([n,p])=>`<option value="${esc(n)}">${esc(n)} (${p.vs.length})</option>`).join(''); fillVil(); };
   const fillVil=()=>{ const p=PL.get(q('pl').value); q('vil').innerHTML=(p?p.vs:[]).slice().sort((a,b)=>b[7]-a[7]).map(v=>`<option value="${v[0]}|${v[1]}">${esc(v[4])} (${v[0]}|${v[1]}) ${v[7]}</option>`).join(''); };
   q('ally').onchange=fillPl; q('pl').onchange=fillVil; fillPl();
+  if (one==='bare'){ q('ally').addEventListener('change',()=>onAdd(null)); q('pl').addEventListener('change',()=>onAdd(null)); q('vil').onchange=()=>onAdd(null); q('xy').oninput=()=>onAdd(null); return; }
   q('add1').onclick=()=>{ const xy=parseXY(q('vil').value); if (xy) onAdd([xy]); };
   if (!one) q('addAll').onclick=()=>{ const p=PL.get(q('pl').value); if (p) onAdd(p.vs.map(v=>({x:v[0],y:v[1]}))); };
   const addXY=()=>{ const xy=parseXY(q('xy').value); if (!xy){ q('xy').focus(); return; } onAdd([xy]); q('xy').value=''; };
@@ -2076,7 +2096,22 @@ function buildPicker(id, onAdd, one){
 function addTargets(list){ for (const {x,y} of list) if (!atk.t.some(t=>t[0]===x&&t[1]===y)) atk.t.push([x,y,isDef()?'support':'real']); atkSave(); renderAttacks(); }
 function addSources(list){ for (const {x,y} of list) if (!atk.a.some(a=>a[0]===x&&a[1]===y)){ const us=unitsOf(vLabel(x,y).tribe); const slow=us.findIndex(u=>u[1]===3);
   atk.a.push([x,y,isDef()?0:Math.max(0,slow),0,0,0,1,7]); } atkSave(); renderAttacks(); }
-buildPicker('tPick', addTargets); buildPicker('sPick', addSources); buildPicker('oPick', oAddVillage, true);
+buildPicker('tPick', addTargets); buildPicker('sPick', addSources); buildPicker('oPick', ()=>oDlgSync(), 'bare');
+// add-village popup: the chosen village (typed x|y wins over the dropdowns) and its regions; its own region starts ticked
+const oDlgReg=new Set(); let oDlgAuto='';
+const oDlgXY=()=>{ const pk=fEl('oPick'); return parseXY(pk.querySelector('[data-r=xy]').value) || parseXY(pk.querySelector('[data-r=vil]').value); };
+function oDlgSync(){ const xy=oDlgXY(), v=xy&&vAt.get((200-xy.y)*N+(xy.x-MIN)), own=xy?regionAt(xy.x,xy.y):'';
+  if (own!==oDlgAuto){ if (oDlgAuto) oDlgReg.delete(oDlgAuto); if (own) oDlgReg.add(own); oDlgAuto=own; }
+  const known=xy && oPre.some(p=>p.x===xy.x&&p.y===xy.y);
+  fEl('oDlgSel').innerHTML=xy?`Chosen: <b>${esc(v?v[4]:'?')}</b> (${xy.x}|${xy.y})${own?' in '+esc(own):''}${known?' · <span class="warn">already in your list: its regions will be replaced</span>':''}`:'<span class="warn">Pick a village or type x|y</span>';
+  fEl('oDlgOk').textContent=known?'Save village':'Add village'; fEl('oDlgReg').innerHTML=regChecklist(oDlgReg, fEl('oDlgQ').value); }
+fEl('oAddBtn').onclick=()=>{ oDlgReg.clear(); oDlgAuto=''; fEl('oPick').querySelector('[data-r=xy]').value=''; fEl('oDlgQ').value=''; oDlgSync(); fEl('oDlg').showModal(); };
+fEl('oDlgQ').addEventListener('input', ()=>{ fEl('oDlgReg').innerHTML=regChecklist(oDlgReg, fEl('oDlgQ').value); });
+fEl('oDlgReg').addEventListener('change', e=>{ const r=e.target.dataset.r; if (r==null) return; e.target.checked?oDlgReg.add(r):oDlgReg.delete(r); });
+fEl('oDlg').addEventListener('close', ()=>{ if (fEl('oDlg').returnValue!=='ok') return; const xy=oDlgXY(); if (!xy) return;
+  oAddVillage([xy]); oReg.clear(); for (const r of oDlgReg) oReg.add(r); oSave(); renderOases(); });
+fEl('oDlg').addEventListener('keydown', e=>{ if (e.key==='Enter' && e.target.tagName==='INPUT' && e.target.type==='text'){ e.preventDefault(); if (e.target.id!=='oDlgQ') fEl('oDlgOk').click(); } });   // Enter adds, never cancels
+fEl('oDlgOk').onclick=e=>{ if (!oDlgXY()){ e.preventDefault(); oDlgSync(); } };
 const findA=k=>atk.a.find(a=>xyKey(a[0],a[1])===k.split('>')[0]);
 const findT=k=>atk.t.find(t=>xyKey(t[0],t[1])===k.split('>')[1]);
 // speed in fields/hour of what is sent: the slowest unit with a count (or the village's default unit), and the hero if he goes
