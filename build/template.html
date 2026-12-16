@@ -169,7 +169,13 @@
   .empty { margin:30px 0; color:var(--muted); text-align:center; }
 
   /* farms & changes tab */
-  #farms, #oases, #attacks, #builder { flex:1; overflow:auto; }
+  #farms, #oases, #attacks, #builder, #trade { flex:1; overflow:auto; }
+  #trade .pwrap { max-width:1300px; padding:16px 20px 60px; } #trade .pcard { padding:10px 12px 12px; } #trade .ftab { font-size:12.5px; } #trade .ftab td, #trade .ftab th { padding:3px 6px; }
+  #trade .pcard > header { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; } #trade .pcard h3 { margin:0; font-size:15px; }
+  #trade .rd { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:3px; vertical-align:baseline; }
+  #trade .ftab th.grp { text-align:center; border-bottom:1px solid var(--line); }
+  #trade .ftab td.z { color:var(--muted); opacity:.5; } #trade .ftab td.tot { font-weight:600; }
+  #trade tr.fr.sel td { background:var(--hl-bg); } #trade .rlist2 td.to { font-weight:600; }
   #attacks .pwrap { max-width:1500px; padding:16px 20px 60px; } #attacks .pcard { padding:10px 12px 12px; } #attacks .ftab { font-size:12px; } #attacks .ftab td, #attacks .ftab th { padding:3px 5px; }
   .xyp { display:inline-flex; align-items:center; gap:3px; } .xyp input { width:52px; } .xyp .xl { color:var(--muted); font-size:12px; }
   .apick { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:8px 0; font-size:13px; }
@@ -302,7 +308,7 @@
 <body>
 <div id="top">
   <h1>Ancient Europe regions</h1>
-  <nav class="tabs"><button data-tab="map" class="on">Map</button><button data-tab="plans">Alliance plans</button><button data-tab="farms">Farms &amp; changes</button><button data-tab="oases">Oasis farm</button><button data-tab="attacks">Attacks</button><button data-tab="builder">Village builder</button></nav>
+  <nav class="tabs"><button data-tab="map" class="on">Map</button><button data-tab="plans">Alliance plans</button><button data-tab="farms">Farms &amp; changes</button><button data-tab="oases">Oasis farm</button><button data-tab="attacks">Attacks</button><button data-tab="trade">Trade routes</button><button data-tab="builder">Village builder</button></nav>
   <button id="themeBtn" title="Switch between light and dark"></button>
   <button id="copyLink" style="margin-left:6px" title="Copy a link to exactly this view: position, zoom, filters, highlighted regions, overlay and open panel">🔗 Copy link</button>
 </div>
@@ -346,6 +352,7 @@
         <label><input type="checkbox" id="optVillages" checked> Show villages</label>
         <label><input type="checkbox" id="optColors" checked> Region colours</label>
         <label><input type="checkbox" id="optMute" checked> Mute region colours under villages</label>
+        <label title="Routes pasted in the Trade routes tab, with the merchants on the road now. Hover a merchant for its load and arrival"><input type="checkbox" id="optTrade"> Trade routes &amp; merchants</label>
         <label>Colour villages by
           <span class="seg"><label><input type="radio" name="colorBy" value="tribe" checked>Tribe</label><label><input type="radio" name="colorBy" value="ally">Alliance</label></span></label>
       </div>
@@ -529,6 +536,25 @@
     <div class="bar" style="justify-content:flex-end;gap:8px;margin-top:10px"><button value="cancel" class="ghost" formnovalidate>Cancel</button><button id="oDlgOk" class="primary" value="ok">Add village</button></div>
   </form>
 </dialog>
+<div id="trade" hidden>
+  <div class="pwrap">
+    <div class="phead"><h2>Trade routes</h2><span class="note">from the game's Trade routes pages you paste · kept in this browser only</span>
+      <div class="pbtns"><label class="tgl" title="Draw the routes and the merchants on the road on the Map tab"><input type="checkbox" id="trMap"> Show on map</label><button id="trShow" title="Open the Map tab zoomed to your routes">Go to map</button><button id="trClear" class="ghost" title="Forget all pasted trade routes">Clear all</button></div></div>
+    <div class="pcard">
+      <header><h3>Paste a village's trade routes</h3><span class="note">one village per paste · pasting a village again replaces its routes</span></header>
+      <div class="note">In the game open the <b>Marketplace → Trade routes</b> of a village, select the whole page (<b>⌘A</b> / <b>Ctrl+A</b>), copy it and paste it below. The village list on the right of the page is needed to know where each village is. Nothing is sent anywhere.</div>
+      <textarea id="trText" class="pnotes" style="min-height:70px;margin-top:6px" placeholder="To: …&#10;Travel time: 01:12:29h&#10;…"></textarea>
+      <div class="bar" style="justify-content:flex-start;margin-top:6px"><button id="trRead" class="primary">Read trade routes</button></div>
+      <div class="pmsg" id="trMsg"></div>
+    </div>
+    <div class="asum" id="trSum"></div>
+    <div class="pcard" id="trVilBox">
+      <header><h3>Resources per hour, by village</h3><span class="note">click a village to show only its routes</span></header>
+      <div class="tw"><table class="ptab ftab" id="trVil"><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div id="trRoutes"></div>
+  </div>
+</div>
 <div id="builder" hidden>
   <div class="pwrap">
     <div class="phead"><h2>Village builder</h2><span class="note">a build order for your village · tick what is built · kept in this browser only</span></div>
@@ -838,6 +864,7 @@ function draw(){
         ctx.strokeText(t,X,Y+fs*.6+f2*.6); ctx.fillStyle='rgba(255,255,255,.9)'; ctx.fillText(t,X,Y+fs*.6+f2*.6); } }
   }
   try{ drawAtkLines(); }catch(e){}
+  try{ drawTrade(); }catch(e){}
   afterDraw(); captureView(); syncUrlSoon();
 }
 // ---------- villages ----------
@@ -1087,6 +1114,8 @@ window.addEventListener('mouseup',e=>{ if(drag&&!moved){ const rect=main.getBoun
 window.addEventListener('mousemove',e=>{
   if(drag){ const dx=e.clientX-drag.x, dy=e.clientY-drag.y; if(Math.abs(dx)+Math.abs(dy)>3) moved=true; ox=drag.ox+dx; oy=drag.oy+dy; draw(); drag.ox=ox-dx; drag.oy=oy-dy; }  // re-anchor after clamping so dragging back responds at once
   const rect=main.getBoundingClientRect(), t=tileAt(e.clientX-rect.left,e.clientY-rect.top);
+  const th = e.target===cv && !drag ? trHitHtml(e.clientX-rect.left, e.clientY-rect.top) : '';
+  if (th){ tip.style.display='block'; tip.innerHTML=th; placeTip(e,rect); return; }
   if(!t||e.target!==cv){ tip.style.display='none'; return; }
   tip.style.display='block';
   const v=mvAt.get(t.row*N+t.col), gv=!v && cmp ? cmp.goneAt.get(t.row*N+t.col) : null, rr = v && v[2]>=0 ? v[2] : t.r;
@@ -1097,12 +1126,14 @@ window.addEventListener('mousemove',e=>{
     if (cmp){ html+='\n'+cmpText(v); const g=cmp.goneAt.get(t.row*N+t.col);      // a village that was here before and is gone
       if (g) html+=`\n<span style="color:${CMP.gone[1]}">Before:</span> ${esc(g[4])} (${esc(g[5])}${g[6]?` [${esc(g[6])}]`:''}, pop ${g[7]}) stood here and is gone`; } }
   else if (gv) html+=`\n<b>${esc(gv[4])}</b>  <span style="color:${CMP.gone[1]}">gone</span>\nWas: ${esc(gv[5])}${gv[6]?`  [${esc(gv[6])}]`:''} · pop ${gv[7]} at the end of ${dayOf(cmpDate)}`;
-  tip.innerHTML=html;
+  tip.innerHTML=html; placeTip(e,rect);
+});
+function placeTip(e,rect){
   let tx=e.clientX-rect.left+14, ty=e.clientY-rect.top+14;
   if (tx+tip.offsetWidth>main.clientWidth-4) tx=e.clientX-rect.left-14-tip.offsetWidth;
   if (ty+tip.offsetHeight>main.clientHeight-4) ty=e.clientY-rect.top-14-tip.offsetHeight;
   tip.style.left=Math.max(4,tx)+'px'; tip.style.top=Math.max(4,ty)+'px';
-});
+}
 window.addEventListener('resize',()=>{ if (!main.clientWidth){ needFit=true; return; } if (needFit||!(scale>0)){ fit(); applyView(); if (scale>0) needFit=false; } else fit(); draw(); });
 for (const id of ['optLabels','optBorders','optGrid','optTiles']) document.getElementById(id).addEventListener('change',draw);
 for (const id of ['optVillages','optMute','optColors']) document.getElementById(id).addEventListener('change',()=>{ paintBase(); draw(); });
@@ -1138,12 +1169,12 @@ try{ if (localStorage.getItem('travian-rog-x2-list')){ document.getElementById('
 let needFit=false;
 let curTab='map';
 function setTab(t){
-  if (!['map','plans','farms','oases','attacks','builder'].includes(t)) t='map'; curTab=t;
-  document.getElementById('app').hidden=t!=='map'; document.getElementById('plans').hidden=t!=='plans'; document.getElementById('farms').hidden=t!=='farms'; document.getElementById('oases').hidden=t!=='oases'; document.getElementById('attacks').hidden=t!=='attacks'; document.getElementById('builder').hidden=t!=='builder';
+  if (!['map','plans','farms','oases','attacks','builder','trade'].includes(t)) t='map'; curTab=t;
+  document.getElementById('app').hidden=t!=='map'; document.getElementById('plans').hidden=t!=='plans'; document.getElementById('farms').hidden=t!=='farms'; document.getElementById('oases').hidden=t!=='oases'; document.getElementById('attacks').hidden=t!=='attacks'; document.getElementById('builder').hidden=t!=='builder'; document.getElementById('trade').hidden=t!=='trade';
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
   const hash=t==='map'?'':'#'+t;
   if (location.hash !== hash) history.replaceState(null,'', location.pathname+location.search+hash);
-  if (t==='plans') renderPlans(); else if (t==='farms') renderFarms(); else if (t==='oases') renderOases(); else if (t==='attacks') renderAttacks(); else if (t==='builder') renderBuilder(); else { if (needFit||!(scale>0.5)) { fit(); needFit=false; } applyView(); renderOverlayPanel(); paintBase(); draw(); }
+  if (t==='plans') renderPlans(); else if (t==='farms') renderFarms(); else if (t==='oases') renderOases(); else if (t==='attacks') renderAttacks(); else if (t==='builder') renderBuilder(); else if (t==='trade') renderTrade(); else { if (needFit||!(scale>0.5)) { fit(); needFit=false; } applyView(); renderOverlayPanel(); paintBase(); draw(); }
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 
@@ -2436,6 +2467,169 @@ setInterval(()=>{ if (curTab!=='attacks') return; const now=Date.now();
   document.querySelectorAll('#aSched .cd').forEach(el=>{ const s=+el.dataset.send; if (s) el.textContent = s<now?'missed':'in '+hms((s-now)/1000); });
   renderSum(); tickLands(); const nx=document.getElementById('aRemNext'); if (nx) nx.innerHTML=remNextTxt(); }, 1000);
 
+// ---------- trade routes: pasted from the game's Marketplace → Trade routes page; kept in this browser only ----------
+// trd.v: source village "x|y" → {name, at, routes:[{to:"x|y"|null, name, travel:sec, rows:[[wood,clay,iron,crop,startMinute,merchants]]}]}
+// Each row runs once a day at its start time (server time); merchants travel there and back in 2 × travel time.
+const TR_KEY='travian-rog-x2-trade', RES=[['Wood','#a8743f'],['Clay','#d9773b'],['Iron','#9aa4ad'],['Crop','#e2c044']];
+let trd={v:{}, tz:0, map:1}; try{ trd=Object.assign(trd, JSON.parse(localStorage.getItem(TR_KEY)||'{}')); }catch(e){}
+let trSel='';   // village key the routes list is narrowed to
+function trSave(){ try{ localStorage.setItem(TR_KEY, JSON.stringify(trd)); }catch(e){ fEl('trMsg').className='pmsg err'; fEl('trMsg').textContent='Could not save in this browser (storage full?)'; } }
+function trParse(text){
+  const L=text.replace(/[‎‏‪-‮⁦-⁩]/g,'').replace(/−/g,'-').split(/\r?\n/).map(s=>s.trim());
+  const own={}; let src='', tz=null, m;
+  L.forEach((s,i)=>{
+    if ((m=s.match(/^\((-?\d+)\s*\|\s*(-?\d+)\)$/)) && i && L[i-1]) own[L[i-1]]=xyKey(+m[1],+m[2]);
+    if (/^Population:/.test(s) && i) src=L[i-1];
+    if ((m=s.match(/^Server time:.*\(UTC\s*([+-]\s*\d+)?/))) tz=+(m[1]||'0').replace(/\s/g,''); });
+  const routes=[]; let cur=null, nums=[], wantN=false;
+  for (const s of L){
+    if ((m=s.match(/^To:\s*(.+)$/))){ cur={name:m[1].trim(), to:null, travel:0, rows:[]}; routes.push(cur); nums=[]; wantN=false; continue; }
+    if (!cur) continue;
+    if ((m=s.match(/^Travel time:\s*(\d+):(\d{2}):(\d{2})/))){ cur.travel=+m[1]*3600 + +m[2]*60 + +m[3]; continue; }
+    if (/^(Add route|No trade route selected|Activate all|Create new trade route)/.test(s)){ cur=null; continue; }
+    if ((m=s.match(/^(\d{1,2}):(\d{2})$/))){ if (nums.length>=4){ cur.rows.push([...nums.slice(-4), +m[1]*60 + +m[2], 0]); wantN=true; } nums=[]; continue; }
+    if (/^\d[\d,.\s]*$/.test(s)){ const n=+s.replace(/[,.\s]/g,''); if (wantN){ cur.rows[cur.rows.length-1][5]=n; wantN=false; } else nums.push(n); }
+  }
+  return {own, src, tz, routes:routes.filter(r=>r.rows.length)};
+}
+let trXY=null;   // "x|y" → map village
+const trVil=k=>{ if (!trXY){ trXY=new Map(); for (const v of V) trXY.set(xyKey(v[0],v[1]), v); } return trXY.get(k); };
+function trRead(){
+  const msg=fEl('trMsg'), res=trParse(fEl('trText').value);
+  if (!res.routes.length){ msg.className='pmsg err'; msg.textContent='No trade routes found. Open Marketplace → Trade routes in the game, press ⌘A / Ctrl+A, copy and paste the whole page.'; return false; }
+  const sk=res.own[res.src];
+  if (!sk){ msg.className='pmsg err'; msg.textContent="Couldn't tell which village these routes are from. Copy the whole page, including the village list on the right (⌘A / Ctrl+A)."; return false; }
+  const me=trVil(sk), lost=[];
+  for (const r of res.routes){
+    r.to=res.own[r.name]||null;
+    if (!r.to){ const c=V.filter(v=>v[4]===r.name), mine=me?c.filter(v=>v[5]===me[5]):[]; const v=(mine.length===1?mine:c.length===1?c:[])[0]; if (v) r.to=xyKey(v[0],v[1]); else lost.push(r.name); } }
+  if (res.tz!=null) trd.tz=res.tz;
+  const first=!Object.keys(trd.v).length;
+  trd.v[sk]={name:res.src, at:Date.now(), routes:res.routes}; if (first) trd.map=1; trSave();
+  const n=res.routes.reduce((s,r)=>s+r.rows.length,0);
+  msg.className=lost.length?'pmsg warn':'pmsg ok';
+  msg.textContent=`${res.src} (${sk}): read ${res.routes.length} route${res.routes.length>1?'s':''} with ${n} deliveries a day.`+(lost.length?` Not found on the map: ${lost.join(', ')} (no line drawn for ${lost.length>1?'them':'it'}).`:'');
+  renderTrade(); return true;
+}
+fEl('trRead').onclick=()=>{ if (trRead()) fEl('trText').value=''; };
+fEl('trText').addEventListener('paste',()=>setTimeout(()=>{ if (trRead()) fEl('trText').value=''; },0));
+fEl('trClear').onclick=()=>{ if (!confirm('Forget all pasted trade routes in this browser?')) return; trd.v={}; trSel=''; trSave(); fEl('trMsg').textContent=''; renderTrade(); };
+function trSetMap(on){ trd.map=on?1:0; trSave(); fEl('trMap').checked=fEl('optTrade').checked=!!on; if (curTab==='map') draw(); }
+fEl('trMap').onchange=()=>trSetMap(fEl('trMap').checked);
+fEl('optTrade').onchange=()=>trSetMap(fEl('optTrade').checked);
+fEl('optTrade').checked=!!trd.map;
+fEl('trShow').onclick=()=>{ trSetMap(1); setTab('map'); fitTrade(); };
+function fitTrade(){
+  const pts=[]; for (const sk in trd.v){ pts.push(sk); for (const r of trd.v[sk].routes) if (r.to) pts.push(r.to); }
+  if (!pts.length) return; const P=pts.map(k=>k.split('|').map(Number)), xs=P.map(p=>p[0]), ys=P.map(p=>p[1]);
+  const x0=Math.min(...xs)-4, x1=Math.max(...xs)+4, y0=Math.min(...ys)-4, y1=Math.max(...ys)+4;
+  scale=Math.max(1, Math.min(40, Math.min(main.clientWidth/(x1-x0+1), main.clientHeight/(y1-y0+1))));
+  ox=main.clientWidth/2-((x0+x1)/2-MIN+.5)*scale; oy=main.clientHeight/2-(200-(y0+y1)/2+.5)*scale; draw();
+}
+// times: start minutes are server time; trd.tz is the server's UTC offset (read from the pasted page)
+const trTz=()=>(+trd.tz||0)*36e5;
+const trDay=now=>Math.floor((now+trTz())/864e5)*864e5-trTz();   // this server day's midnight, as a timestamp
+const trClock=ms=>{ const d=new Date(ms+trTz()); return pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())+':'+pad(d.getUTCSeconds()); };
+const trLocal=ms=>new Date(ms).toLocaleTimeString('en-GB');
+const trHM=min=>pad(Math.floor(min/60))+':'+pad(min%60);
+function trTrips(now){   // every delivery on the road now: out = loaded on the way there, else returning empty
+  const out=[], d0=trDay(now);
+  for (const sk in trd.v) for (const r of trd.v[sk].routes){ const T=r.travel*1000; if (!T) continue;
+    for (const row of r.rows) for (const d of [-1,0]){ const dep=d0+d*864e5+row[4]*6e4, t=now-dep;
+      if (t>=0 && t<2*T) out.push({sk, r, row, dep, T, out:t<T, f:t<T ? t/T : (t-T)/T}); } }
+  return out;
+}
+function trNext(r, now){ let best=Infinity; const d0=trDay(now);   // the next arrival of loaded merchants on a route
+  for (const row of r.rows) for (const d of [-1,0,1]){ const a=d0+d*864e5+row[4]*6e4+r.travel*1000; if (a>now && a<best) best=a; }
+  return best===Infinity?null:best; }
+const trSum4=rows=>rows.reduce((a,row)=>{ for (let k=0;k<4;k++) a[k]+=row[k]; return a; },[0,0,0,0]);
+function trTimes(mins){   // 24 starts an hour apart → "every hour", else the list with hourly runs joined
+  mins=[...mins].sort((a,b)=>a-b);
+  if (mins.length===24 && mins.every((m,i)=>m===mins[0]+i*60)) return mins[0]?`every hour at :${pad(mins[0])}`:'every hour';
+  const out=[]; for (let i=0;i<mins.length;){ let j=i; while (j+1<mins.length && mins[j+1]===mins[j]+60) j++;
+    out.push(j-i>=2 ? `${trHM(mins[i])}–${trHM(mins[j])} hourly` : mins.slice(i,j+1).map(trHM).join(', ')); i=j+1; }
+  return out.join(', ');
+}
+const trName=k=>{ for (const sk in trd.v) if (sk===k) return trd.v[sk].name; for (const sk in trd.v) for (const r of trd.v[sk].routes) if (r.to===k) return r.name; const v=trVil(k); return v?v[4]:k; };
+const trResCells=(a,cls='')=>a.map((n,k)=>`<td class="num${n?'':' z'}${cls}">${n?fmt(Math.round(n)):'–'}</td>`).join('')+`<td class="num tot${cls}">${fmt(Math.round(a[0]+a[1]+a[2]+a[3]))}</td>`;
+const trResHead=()=>RES.map(([n,c])=>`<th class="num"><span class="rd" style="background:${c}"></span>${n}</th>`).join('')+'<th class="num">Total</th>';
+function renderTrade(){
+  fEl('trMap').checked=fEl('optTrade').checked=!!trd.map;
+  const srcs=Object.keys(trd.v), now=Date.now();
+  fEl('trVilBox').hidden=!srcs.length;
+  if (!srcs.length){ fEl('trSum').innerHTML=''; fEl('trRoutes').innerHTML='<div class="empty">No trade routes yet. Paste a village\'s Trade routes page above.</div>'; return; }
+  if (trSel && !srcs.includes(trSel) && !srcs.some(sk=>trd.v[sk].routes.some(r=>(r.to||'?'+r.name)===trSel))) trSel='';
+  // per village and hour: what arrives and what leaves (a day's deliveries / 24)
+  const vil=new Map(), V4=k=>{ if (!vil.has(k)) vil.set(k,{in:[0,0,0,0], out:[0,0,0,0], nIn:0, nOut:0}); return vil.get(k); };
+  let trips=0, merch=0; const all=[0,0,0,0];
+  for (const sk of srcs) for (const r of trd.v[sk].routes){ const s=trSum4(r.rows), tk=r.to||'?'+r.name;
+    const a=V4(sk), b=V4(tk); for (let k=0;k<4;k++){ a.out[k]+=s[k]/24; b.in[k]+=s[k]/24; all[k]+=s[k]/24; } a.nOut++; b.nIn++; trips+=r.rows.length; }
+  const road=trTrips(now); for (const t of road) merch+=t.row[5];
+  const st=(l,v,sub='',cls='')=>`<div class="st${cls?' '+cls:''}"><span>${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
+  fEl('trSum').innerHTML=st('Routes', srcs.reduce((s,sk)=>s+trd.v[sk].routes.length,0), `from ${srcs.length} village${srcs.length>1?'s':''}`)+st('Deliveries a day', fmt(trips))
+    +st('Shipped per hour', fmt(Math.round(all[0]+all[1]+all[2]+all[3])), RES.map(([n],k)=>all[k]?`${n.toLowerCase()} ${fmt(Math.round(all[k]))}`:'').filter(Boolean).join(' · '),'hot')
+    +st('Merchants on the road', fmt(merch), `${road.filter(t=>t.out).length} loaded · ${road.filter(t=>!t.out).length} returning`)
+    +st('Server time', `<span class="trClk">${trClock(now)}</span>`, `UTC${trd.tz>=0?'+':''}${+trd.tz||0}`);
+  const keys=[...vil.keys()].sort((a,b)=>{ const A=vil.get(a), B=vil.get(b), s=x=>x[0]+x[1]+x[2]+x[3]; return s(B.in)-s(A.in) || s(B.out)-s(A.out) || trName(a).localeCompare(trName(b)); });
+  fEl('trVil').querySelector('thead').innerHTML=`<tr><th rowspan="2">Village</th><th rowspan="2">x|y</th><th colspan="5" class="grp">Arriving per hour</th><th colspan="5" class="grp">Leaving per hour</th><th rowspan="2" class="num" title="Arriving minus leaving, all resources">Net</th></tr><tr>${trResHead()}${trResHead()}</tr>`;
+  fEl('trVil').querySelector('tbody').innerHTML=keys.map(k=>{ const o=vil.get(k), net=o.in.reduce((a,b)=>a+b,0)-o.out.reduce((a,b)=>a+b,0), unk=k[0]==='?';
+    return `<tr class="fr${trSel===k?' sel':''}" data-k="${esc(k)}" title="${o.nIn} route${o.nIn===1?'':'s'} in · ${o.nOut} out · click to show only these"><td>${esc(unk?k.slice(1):trName(k))}</td><td>${unk?'<span class="tag warn">not on map</span>':esc(k)}</td>${trResCells(o.in)}${trResCells(o.out)}<td class="num tot ${net>0?'up':net<0?'down':''}">${net>0?'+':''}${fmt(Math.round(net))}</td></tr>`; }).join('');
+  fEl('trVil').querySelectorAll('tr.fr').forEach(tr=>tr.onclick=()=>{ trSel = trSel===tr.dataset.k ? '' : tr.dataset.k; renderTrade(); });
+  // routes, one card per pasted village
+  let html=trSel?`<div class="bar" style="justify-content:flex-start;gap:8px;margin:14px 0 0"><span class="note">Showing routes from or to <b>${esc(trSel[0]==='?'?trSel.slice(1):trName(trSel))}</b></span><button id="trAll" class="ghost">Show all</button></div>`:'';
+  for (const sk of srcs){ const S=trd.v[sk], rs=S.routes.filter(r=>!trSel || trSel===sk || (r.to||'?'+r.name)===trSel); if (!rs.length) continue;
+    html+=`<div class="pcard"><header><h3>${esc(S.name)} <span class="note">(${esc(sk)})</span></h3><span class="note">${S.routes.length} route${S.routes.length>1?'s':''} · pasted ${new Date(S.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span><button class="ghost sm" data-del="${esc(sk)}" style="margin-left:auto" title="Forget this village's routes">Remove</button></header>
+      <div class="tw"><table class="ptab ftab rlist2"><thead><tr><th>To</th><th>Travel</th><th>Starts (server time)</th><th class="num">Merch.</th>${RES.map(([n,c])=>`<th class="num"><span class="rd" style="background:${c}"></span>${n}</th>`).join('')}<th class="num" title="Resources per hour on this route: a day's deliveries / 24">Per hour</th><th>Next arrival</th></tr></thead><tbody>`;
+    for (const r of rs){ const groups=new Map();   // rows with the same load are shown together
+      for (const row of r.rows){ const g=row.slice(0,4).concat(row[5]).join(','); if (!groups.has(g)) groups.set(g,[]); groups.get(g).push(row); }
+      const nx=trNext(r,now), ph=trSum4(r.rows).reduce((a,b)=>a+b,0)/24; let first=true;
+      for (const [,rows] of groups){ const R=rows[0];
+        html+=`<tr>${first?`<td class="to" rowspan="${groups.size}">${esc(r.name)} ${r.to?`<span class="note">(${esc(r.to)})</span>`:'<span class="tag warn">not on map</span>'}</td><td rowspan="${groups.size}">${hms(r.travel)}</td>`:''}<td>${trTimes(rows.map(x=>x[4]))} <span class="note">· ${rows.length}×/day</span></td><td class="num">${R[5]||'?'}</td>${R.slice(0,4).map(n=>`<td class="num${n?'':' z'}">${n?fmt(n):'–'}</td>`).join('')}`
+          +(first?`<td class="num tot" rowspan="${groups.size}">${fmt(Math.round(ph))}</td><td rowspan="${groups.size}">${nx?`${trClock(nx)} <span class="note cd" data-t="${nx}">in ${hms((nx-now)/1000)}</span>`:'–'}</td>`:'')+'</tr>';
+        first=false; } }
+    html+='</tbody></table></div></div>'; }
+  fEl('trRoutes').innerHTML=html;
+  fEl('trRoutes').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ const k=b.dataset.del; if (!confirm(`Forget the trade routes of ${trd.v[k].name}?`)) return; delete trd.v[k]; trSave(); renderTrade(); });
+  const all2=document.getElementById('trAll'); if (all2) all2.onclick=()=>{ trSel=''; renderTrade(); };
+}
+setInterval(()=>{ if (curTab==='trade' && Object.keys(trd.v).length){ const now=Date.now();
+  document.querySelectorAll('#trade .trClk').forEach(el=>el.textContent=trClock(now));
+  let stale=false; document.querySelectorAll('#trRoutes .cd').forEach(el=>{ const t=+el.dataset.t; if (t<=now) stale=true; else el.textContent='in '+hms((t-now)/1000); });
+  if (stale) renderTrade(); }
+  else if (curTab==='map' && trd.map && Object.keys(trd.v).length && !drag) draw(); }, 2000);
+// on the Map tab: a line per route (offset to its right, so routes both ways stay apart) and a marker per group of merchants
+let trHits=[];
+function drawTrade(){
+  trHits=[]; if (!trd.map) return; const srcs=Object.keys(trd.v); if (!srcs.length) return;
+  const P=k=>{ const [x,y]=k.split('|').map(Number); return [ox+(x-MIN+.5)*scale, oy+(200-y+.5)*scale]; };
+  const off=Math.max(2, Math.min(6, scale*.35)), seg={};
+  ctx.save(); ctx.lineCap='round';
+  for (const sk of srcs) for (const r of trd.v[sk].routes){ if (!r.to || r.to===sk) continue;
+    const [a,b]=P(sk), [c,d]=P(r.to), L=Math.hypot(c-a,d-b)||1, nx=-(d-b)/L*off, ny=(c-a)/L*off;
+    const x1=a+nx, y1=b+ny, x2=c+nx, y2=d+ny, ang=Math.atan2(y2-y1,x2-x1), rr=Math.max(4,scale*.7), hl=Math.max(6,Math.min(11,scale));
+    const ex=x2-Math.cos(ang)*rr, ey=y2-Math.sin(ang)*rr; seg[sk+'>'+r.to]=[x1,y1,x2,y2];
+    ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.lineWidth=3.5; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(ex,ey); ctx.stroke();
+    ctx.strokeStyle='rgba(95,205,210,.9)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(ex,ey); ctx.stroke();
+    ctx.fillStyle='rgba(95,205,210,.95)'; ctx.beginPath(); ctx.moveTo(ex,ey); ctx.lineTo(ex-hl*Math.cos(ang-.45),ey-hl*Math.sin(ang-.45)); ctx.lineTo(ex-hl*Math.cos(ang+.45),ey-hl*Math.sin(ang+.45)); ctx.closePath(); ctx.fill(); }
+  const R=Math.max(5, Math.min(9, scale*.6));
+  for (const t of trTrips(Date.now())){ const s=seg[t.sk+'>'+t.r.to]; if (!s) continue;
+    const f=t.out?t.f:1-t.f, x=s[0]+(s[2]-s[0])*f, y=s[1]+(s[3]-s[1])*f;
+    if (t.out){ const tot=t.row[0]+t.row[1]+t.row[2]+t.row[3]||1; let a0=-Math.PI/2;   // a small pie of what it carries
+      for (let k=0;k<4;k++){ if (!t.row[k]) continue; const a1=a0+t.row[k]/tot*Math.PI*2; ctx.fillStyle=RES[k][1]; ctx.beginPath(); ctx.moveTo(x,y); ctx.arc(x,y,R,a0,a1); ctx.closePath(); ctx.fill(); a0=a1; }
+      ctx.strokeStyle='rgba(0,0,0,.85)'; ctx.lineWidth=1.2; ctx.beginPath(); ctx.arc(x,y,R,0,Math.PI*2); ctx.stroke(); }
+    else { ctx.fillStyle='rgba(20,23,28,.55)'; ctx.strokeStyle='rgba(200,205,212,.9)'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(x,y,R*.65,0,Math.PI*2); ctx.fill(); ctx.stroke(); }
+    trHits.push({x, y, r:t.out?R:R*.65, t}); }
+  ctx.restore();
+}
+function trHitHtml(mx,my){
+  if (!trHits.length) return ''; const now=Date.now();
+  const hits=trHits.filter(h=>Math.hypot(h.x-mx,h.y-my)<=h.r+3); if (!hits.length) return '';
+  return hits.slice(0,4).map(({t})=>{ const S=trd.v[t.sk], load=t.row.slice(0,4).map((n,k)=>n?`${fmt(n)} ${RES[k][0].toLowerCase()}`:'').filter(Boolean).join(', ')||'nothing';
+    if (t.out){ const a=t.dep+t.T; return `<b>Merchants → ${esc(t.r.name)}</b>\nfrom ${esc(S.name)} (${esc(t.sk)})\n${t.row[5]||'?'} merchants carrying ${load}\nleft ${trClock(t.dep)} · arrives <b>${trClock(a)}</b> server time (in ${hms((a-now)/1000)})\nyour time ${trLocal(a)}`; }
+    const b=t.dep+2*t.T; return `<b>Merchants returning → ${esc(S.name)}</b>\ndelivered ${load} to ${esc(t.r.name)} at ${trClock(t.dep+t.T)}\n${t.row[5]||'?'} merchants, empty · back <b>${trClock(b)}</b> server time (in ${hms((b-now)/1000)})`; }).join('\n\n')
+    +(hits.length>4?`\n\n+${hits.length-4} more here`:'');
+}
+
 // ---------- village builder: a build order per tribe, field layout and village role ----------
 // Levels are tracked per village in this browser (localStorage); a step is done when the levels reach it.
 // Building data follows Travian: Legends (prerequisites and max levels). The order is a planning guide, not a simulation.
@@ -2764,7 +2958,7 @@ if (urlDay && (urlDay.day || urlDay.cmp)) setDay(DAYS.includes(urlDay.day)?urlDa
 fit(); applyView(); allyChanged(); refresh();
 loadPlan();
 if (location.hash.startsWith('#attacks=')) atkFromLink(location.hash.slice(9));
-if (['#plans','#farms','#oases','#attacks','#builder'].includes(location.hash)) setTab(location.hash.slice(1));   // the map was already sized above, so no re-fit is needed later
+if (['#plans','#farms','#oases','#attacks','#builder','#trade'].includes(location.hash)) setTab(location.hash.slice(1));   // the map was already sized above, so no re-fit is needed later
 </script>
 </body>
 </html>
