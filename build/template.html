@@ -175,7 +175,9 @@
   #trade .rd { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:3px; vertical-align:baseline; }
   #trade .ftab th.grp { text-align:center; border-bottom:1px solid var(--line); }
   #trade .ftab td.z { color:var(--muted); opacity:.5; } #trade .ftab td.tot { font-weight:600; }
-  #trade tr.fr.sel td { background:var(--hl-bg); } #trade .rlist2 td.to { font-weight:600; }
+  #trade tr.fr.sel td { background:var(--hl-bg); } #trade tr.off > td.g, #trade tr.off > td.g ~ td { opacity:.42; } #trade td.to.off { opacity:.5; text-decoration:line-through; }
+  #trade .hcs { display:flex; flex-wrap:wrap; gap:4px; padding:2px 0 4px; } #trade .hc { font-size:11.5px; padding:1px 6px; font-variant-numeric:tabular-nums; } #trade .hc.off { opacity:.45; text-decoration:line-through; }
+  #trade .hbtn { font-size:11px; padding:0 5px; margin-left:4px; } #trade input.rt { margin:0 5px 0 0; vertical-align:-2px; } #trade .rlist2 td.to { font-weight:600; }
   #attacks .pwrap { max-width:1500px; padding:16px 20px 60px; } #attacks .pcard { padding:10px 12px 12px; } #attacks .ftab { font-size:12px; } #attacks .ftab td, #attacks .ftab th { padding:3px 5px; }
   .xyp { display:inline-flex; align-items:center; gap:3px; } .xyp input { width:52px; } .xyp .xl { color:var(--muted); font-size:12px; }
   .apick { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; margin:8px 0; font-size:13px; }
@@ -2472,7 +2474,7 @@ setInterval(()=>{ if (curTab!=='attacks') return; const now=Date.now();
 // Each row runs once a day at its start time (server time); merchants travel there and back in 2 × travel time.
 const TR_KEY='travian-rog-x2-trade', RES=[['Wood','#a8743f'],['Clay','#d9773b'],['Iron','#9aa4ad'],['Crop','#e2c044']];
 let trd={v:{}, tz:0, map:1}; try{ trd=Object.assign(trd, JSON.parse(localStorage.getItem(TR_KEY)||'{}')); }catch(e){}
-let trSel='';   // village key the routes list is narrowed to
+let trSel='', trOpen=new Set();   // village key the routes list is narrowed to
 function trSave(){ try{ localStorage.setItem(TR_KEY, JSON.stringify(trd)); }catch(e){ fEl('trMsg').className='pmsg err'; fEl('trMsg').textContent='Could not save in this browser (storage full?)'; } }
 function trParse(text){
   const L=text.replace(/[‎‏‪-‮⁦-⁩]/g,'').replace(/−/g,'-').split(/\r?\n/).map(s=>s.trim());
@@ -2505,6 +2507,8 @@ function trRead(){
     if (!r.to){ const c=V.filter(v=>v[4]===r.name), mine=me?c.filter(v=>v[5]===me[5]):[]; const v=(mine.length===1?mine:c.length===1?c:[])[0]; if (v) r.to=xyKey(v[0],v[1]); else lost.push(r.name); } }
   if (res.tz!=null) trd.tz=res.tz;
   const first=!Object.keys(trd.v).length;
+  const was=new Set(); for (const r of (trd.v[sk]||{routes:[]}).routes) for (const row of r.rows) if (row[6]) was.add(r.name+'@'+row[4]);   // keep what was switched off
+  for (const r of res.routes) for (const row of r.rows) if (was.has(r.name+'@'+row[4])) row[6]=1;
   trd.v[sk]={name:res.src, at:Date.now(), routes:res.routes}; if (first) trd.map=1; trSave();
   const n=res.routes.reduce((s,r)=>s+r.rows.length,0);
   msg.className=lost.length?'pmsg warn':'pmsg ok';
@@ -2535,13 +2539,14 @@ const trHM=min=>pad(Math.floor(min/60))+':'+pad(min%60);
 function trTrips(now){   // every delivery on the road now: out = loaded on the way there, else returning empty
   const out=[], d0=trDay(now);
   for (const sk in trd.v) for (const r of trd.v[sk].routes){ const T=r.travel*1000; if (!T) continue;
-    for (const row of r.rows) for (const d of [-1,0]){ const dep=d0+d*864e5+row[4]*6e4, t=now-dep;
+    for (const row of r.rows.filter(trAct)) for (const d of [-1,0]){ const dep=d0+d*864e5+row[4]*6e4, t=now-dep;
       if (t>=0 && t<2*T) out.push({sk, r, row, dep, T, out:t<T, f:t<T ? t/T : (t-T)/T}); } }
   return out;
 }
 function trNext(r, now){ let best=Infinity; const d0=trDay(now);   // the next arrival of loaded merchants on a route
-  for (const row of r.rows) for (const d of [-1,0,1]){ const a=d0+d*864e5+row[4]*6e4+r.travel*1000; if (a>now && a<best) best=a; }
+  for (const row of r.rows.filter(trAct)) for (const d of [-1,0,1]){ const a=d0+d*864e5+row[4]*6e4+r.travel*1000; if (a>now && a<best) best=a; }
   return best===Infinity?null:best; }
+const trAct=row=>!row[6];   // row[6]=1: switched off by hand on this page
 const trSum4=rows=>rows.reduce((a,row)=>{ for (let k=0;k<4;k++) a[k]+=row[k]; return a; },[0,0,0,0]);
 function trTimes(mins){   // 24 starts an hour apart → "every hour", else the list with hourly runs joined
   mins=[...mins].sort((a,b)=>a-b);
@@ -2562,11 +2567,11 @@ function renderTrade(){
   // per village and hour: what arrives and what leaves (a day's deliveries / 24)
   const vil=new Map(), V4=k=>{ if (!vil.has(k)) vil.set(k,{in:[0,0,0,0], out:[0,0,0,0], nIn:0, nOut:0}); return vil.get(k); };
   let trips=0, merch=0; const all=[0,0,0,0];
-  for (const sk of srcs) for (const r of trd.v[sk].routes){ const s=trSum4(r.rows), tk=r.to||'?'+r.name;
-    const a=V4(sk), b=V4(tk); for (let k=0;k<4;k++){ a.out[k]+=s[k]/24; b.in[k]+=s[k]/24; all[k]+=s[k]/24; } a.nOut++; b.nIn++; trips+=r.rows.length; }
+  for (const sk of srcs) for (const r of trd.v[sk].routes){ const on=r.rows.filter(trAct); if (!on.length) continue; const s=trSum4(on), tk=r.to||'?'+r.name;
+    const a=V4(sk), b=V4(tk); for (let k=0;k<4;k++){ a.out[k]+=s[k]/24; b.in[k]+=s[k]/24; all[k]+=s[k]/24; } a.nOut++; b.nIn++; trips+=on.length; }
   const road=trTrips(now); for (const t of road) merch+=t.row[5];
   const st=(l,v,sub='',cls='')=>`<div class="st${cls?' '+cls:''}"><span>${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
-  fEl('trSum').innerHTML=st('Routes', srcs.reduce((s,sk)=>s+trd.v[sk].routes.length,0), `from ${srcs.length} village${srcs.length>1?'s':''}`)+st('Deliveries a day', fmt(trips))
+  fEl('trSum').innerHTML=st('Active routes', srcs.reduce((s,sk)=>s+trd.v[sk].routes.filter(r=>r.rows.some(trAct)).length,0), `from ${srcs.length} village${srcs.length>1?'s':''}`)+st('Deliveries a day', fmt(trips))
     +st('Shipped per hour', fmt(Math.round(all[0]+all[1]+all[2]+all[3])), RES.map(([n],k)=>all[k]?`${n.toLowerCase()} ${fmt(Math.round(all[k]))}`:'').filter(Boolean).join(' · '),'hot')
     +st('Merchants on the road', fmt(merch), `${road.filter(t=>t.out).length} loaded · ${road.filter(t=>!t.out).length} returning`)
     +st('Server time', `<span class="trClk">${trClock(now)}</span>`, `UTC${trd.tz>=0?'+':''}${+trd.tz||0}`);
@@ -2580,15 +2585,22 @@ function renderTrade(){
   for (const sk of srcs){ const S=trd.v[sk], rs=S.routes.filter(r=>!trSel || trSel===sk || (r.to||'?'+r.name)===trSel); if (!rs.length) continue;
     html+=`<div class="pcard"><header><h3>${esc(S.name)} <span class="note">(${esc(sk)})</span></h3><span class="note">${S.routes.length} route${S.routes.length>1?'s':''} · pasted ${new Date(S.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span><button class="ghost sm" data-del="${esc(sk)}" style="margin-left:auto" title="Forget this village's routes">Remove</button></header>
       <div class="tw"><table class="ptab ftab rlist2"><thead><tr><th>To</th><th>Travel</th><th>Starts (server time)</th><th class="num">Merch.</th>${RES.map(([n,c])=>`<th class="num"><span class="rd" style="background:${c}"></span>${n}</th>`).join('')}<th class="num" title="Resources per hour on this route: a day's deliveries / 24">Per hour</th><th>Next arrival</th></tr></thead><tbody>`;
-    for (const r of rs){ const groups=new Map();   // rows with the same load are shown together
+    for (const r of rs){ const ri=S.routes.indexOf(r), groups=new Map(), on=r.rows.filter(trAct);   // rows with the same load are shown together
       for (const row of r.rows){ const g=row.slice(0,4).concat(row[5]).join(','); if (!groups.has(g)) groups.set(g,[]); groups.get(g).push(row); }
-      const nx=trNext(r,now), ph=trSum4(r.rows).reduce((a,b)=>a+b,0)/24; let first=true;
-      for (const [,rows] of groups){ const R=rows[0];
-        html+=`<tr>${first?`<td class="to" rowspan="${groups.size}">${esc(r.name)} ${r.to?`<span class="note">(${esc(r.to)})</span>`:'<span class="tag warn">not on map</span>'}</td><td rowspan="${groups.size}">${hms(r.travel)}</td>`:''}<td>${trTimes(rows.map(x=>x[4]))} <span class="note">· ${rows.length}×/day</span></td><td class="num">${R[5]||'?'}</td>${R.slice(0,4).map(n=>`<td class="num${n?'':' z'}">${n?fmt(n):'–'}</td>`).join('')}`
-          +(first?`<td class="num tot" rowspan="${groups.size}">${fmt(Math.round(ph))}</td><td rowspan="${groups.size}">${nx?`${trClock(nx)} <span class="note cd" data-t="${nx}">in ${hms((nx-now)/1000)}</span>`:'–'}</td>`:'')+'</tr>';
+      const nx=trNext(r,now), ph=trSum4(on).reduce((a,b)=>a+b,0)/24, n=groups.size; let first=true;
+      for (const [g,rows] of groups){ const R=rows[0], ga=rows.filter(trAct), id=sk+'#'+ri+'#'+g, open=trOpen.has(id), span=n+[...groups.keys()].filter(k=>trOpen.has(sk+'#'+ri+'#'+k)).length;
+        html+=`<tr class="${ga.length?'':'off'}">${first?`<td class="to${on.length?'':' off'}" rowspan="${span}"><input type="checkbox" class="rt" data-sk="${esc(sk)}" data-ri="${ri}"${on.length?' checked':''}${on.length&&on.length<r.rows.length?' data-mixed="1"':''} title="Route active: untick to leave it out of the totals and the map">${esc(r.name)} ${r.to?`<span class="note">(${esc(r.to)})</span>`:'<span class="tag warn">not on map</span>'}</td><td rowspan="${span}">${hms(r.travel)}</td>`:''}`
+          +`<td class="g">${n>1?`<input type="checkbox" class="rt" data-sk="${esc(sk)}" data-ri="${ri}" data-g="${g}"${ga.length?' checked':''}${ga.length&&ga.length<rows.length?' data-mixed="1"':''} title="These start times active">`:''}${ga.length?trTimes(ga.map(x=>x[4])):'off'} <span class="note">· ${ga.length}×/day${ga.length<rows.length&&ga.length?` · ${rows.length-ga.length} off`:''}</span><button class="ghost hbtn" data-open="${esc(id)}" title="Switch single start times on or off">${open?'hide':'times'} ▾</button></td><td class="num">${R[5]||'?'}</td>${R.slice(0,4).map(v=>`<td class="num${v?'':' z'}">${v?fmt(v):'–'}</td>`).join('')}`
+          +(first?`<td class="num tot" rowspan="${span}">${fmt(Math.round(ph))}</td><td rowspan="${span}">${nx?`${trClock(nx)} <span class="note cd" data-t="${nx}">in ${hms((nx-now)/1000)}</span>`:'–'}</td>`:'')+'</tr>';
+        if (open) html+=`<tr><td colspan="6"><div class="hcs">${[...rows].sort((a,b)=>a[4]-b[4]).map(x=>`<button class="hc${trAct(x)?'':' off'}" data-sk="${esc(sk)}" data-ri="${ri}" data-m="${x[4]}" data-g="${g}" title="${trAct(x)?'Active: click to switch off':'Off: click to switch on'}">${trHM(x[4])}</button>`).join('')}</div></td></tr>`;
         first=false; } }
     html+='</tbody></table></div></div>'; }
   fEl('trRoutes').innerHTML=html;
+  const rowsOf=el=>{ const r=trd.v[el.dataset.sk].routes[+el.dataset.ri], g=el.dataset.g; return g==null ? r.rows : r.rows.filter(x=>x.slice(0,4).concat(x[5]).join(',')===g); };
+  fEl('trRoutes').querySelectorAll('input.rt').forEach(cb=>{ if (cb.dataset.mixed) cb.indeterminate=true;
+    cb.onchange=()=>{ for (const x of rowsOf(cb)){ if (cb.checked) x.length=Math.min(x.length,6); else x[6]=1; } trSave(); renderTrade(); }; });
+  fEl('trRoutes').querySelectorAll('button.hc').forEach(b=>b.onclick=()=>{ const x=rowsOf(b).find(x=>x[4]===+b.dataset.m); if (!x) return; if (x[6]) x.length=6; else x[6]=1; trSave(); renderTrade(); });
+  fEl('trRoutes').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{ const k=b.dataset.open; trOpen.has(k)?trOpen.delete(k):trOpen.add(k); renderTrade(); });
   fEl('trRoutes').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ const k=b.dataset.del; if (!confirm(`Forget the trade routes of ${trd.v[k].name}?`)) return; delete trd.v[k]; trSave(); renderTrade(); });
   const all2=document.getElementById('trAll'); if (all2) all2.onclick=()=>{ trSel=''; renderTrade(); };
 }
@@ -2604,7 +2616,7 @@ function drawTrade(){
   const P=k=>{ const [x,y]=k.split('|').map(Number); return [ox+(x-MIN+.5)*scale, oy+(200-y+.5)*scale]; };
   const off=Math.max(2, Math.min(6, scale*.35)), seg={};
   ctx.save(); ctx.lineCap='round';
-  for (const sk of srcs) for (const r of trd.v[sk].routes){ if (!r.to || r.to===sk) continue;
+  for (const sk of srcs) for (const r of trd.v[sk].routes){ if (!r.to || r.to===sk || !r.rows.some(trAct)) continue;
     const [a,b]=P(sk), [c,d]=P(r.to), L=Math.hypot(c-a,d-b)||1, nx=-(d-b)/L*off, ny=(c-a)/L*off;
     const x1=a+nx, y1=b+ny, x2=c+nx, y2=d+ny, ang=Math.atan2(y2-y1,x2-x1), rr=Math.max(4,scale*.7), hl=Math.max(6,Math.min(11,scale));
     const ex=x2-Math.cos(ang)*rr, ey=y2-Math.sin(ang)*rr; seg[sk+'>'+r.to]=[x1,y1,x2,y2];

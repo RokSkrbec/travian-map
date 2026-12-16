@@ -60,6 +60,7 @@ Paste a village's **Marketplace → Trade routes** page (⌘A / Ctrl+A, copy, pa
 
 - **Per hour, by village:** what arrives and what leaves each village per hour (a day's deliveries / 24), by resource, with the net.
 - **Routes:** per pasted village, each route with its travel time, start times (rows with the same load grouped, e.g. "every hour"), merchants, load, resources per hour and the next arrival.
+- **Active / inactive:** the copied page doesn't say whether a route is switched off in the game, so set it here: the checkbox by a route turns it all on or off, the one by a group of start times turns that group, and **times ▾** lets you switch single start times. Inactive ones are left out of the totals and the map, and stay off when the village is pasted again.
 - **Map overlay:** "Show on map" (or *Trade routes & merchants* under Map display) draws each route as an arrow and the merchants on the road now: a pie of what they carry on the way there, a hollow dot on the way back. Hover a merchant for the load, departure and arrival (server time and your time). Positions follow from the start time and the travel time on the page.
 
 ## Village builder tab
