@@ -541,7 +541,7 @@
 <div id="trade" hidden>
   <div class="pwrap">
     <div class="phead"><h2>Trade routes</h2><span class="note">from the game's Trade routes pages you paste · kept in this browser only</span>
-      <div class="pbtns"><label class="tgl" title="Draw the routes and the merchants on the road on the Map tab"><input type="checkbox" id="trMap"> Show on map</label><button id="trShow" title="Open the Map tab zoomed to your routes">Go to map</button><button id="trClear" class="ghost" title="Forget all pasted trade routes">Clear all</button></div></div>
+      <div class="pbtns"><span class="seg" id="trPer" title="Show amounts per hour or per day"><button data-p="h">Per hour</button><button data-p="d">Per day</button></span><label class="tgl" title="Draw the routes and the merchants on the road on the Map tab"><input type="checkbox" id="trMap"> Show on map</label><button id="trShow" title="Open the Map tab zoomed to your routes">Go to map</button><button id="trClear" class="ghost" title="Forget all pasted trade routes">Clear all</button></div></div>
     <div class="pcard">
       <header><h3>Paste a village's trade routes</h3><span class="note">one village per paste · pasting a village again replaces its routes</span></header>
       <div class="note">In the game open the <b>Marketplace → Trade routes</b> of a village, select the whole page (<b>⌘A</b> / <b>Ctrl+A</b>), copy it and paste it below. The village list on the right of the page is needed to know where each village is. Nothing is sent anywhere.</div>
@@ -551,7 +551,7 @@
     </div>
     <div class="asum" id="trSum"></div>
     <div class="pcard" id="trVilBox">
-      <header><h3>Resources per hour, by village</h3><span class="note">click a village to show only its routes</span></header>
+      <header><h3 id="trVilH">Resources per hour, by village</h3><span class="note">click a village to show only its routes</span></header>
       <div class="tw"><table class="ptab ftab" id="trVil"><thead></thead><tbody></tbody></table></div>
     </div>
     <div id="trRoutes"></div>
@@ -2519,6 +2519,7 @@ fEl('trRead').onclick=()=>{ if (trRead()) fEl('trText').value=''; };
 fEl('trText').addEventListener('paste',()=>setTimeout(()=>{ if (trRead()) fEl('trText').value=''; },0));
 fEl('trClear').onclick=()=>{ if (!confirm('Forget all pasted trade routes in this browser?')) return; trd.v={}; trSel=''; trSave(); fEl('trMsg').textContent=''; renderTrade(); };
 function trSetMap(on){ trd.map=on?1:0; trSave(); fEl('trMap').checked=fEl('optTrade').checked=!!on; if (curTab==='map') draw(); }
+fEl('trPer').querySelectorAll('button').forEach(b=>b.onclick=()=>{ trd.per=b.dataset.p; trSave(); renderTrade(); });
 fEl('trMap').onchange=()=>trSetMap(fEl('trMap').checked);
 fEl('optTrade').onchange=()=>trSetMap(fEl('optTrade').checked);
 fEl('optTrade').checked=!!trd.map;
@@ -2565,18 +2566,20 @@ function renderTrade(){
   if (!srcs.length){ fEl('trSum').innerHTML=''; fEl('trRoutes').innerHTML='<div class="empty">No trade routes yet. Paste a village\'s Trade routes page above.</div>'; return; }
   if (trSel && !srcs.includes(trSel) && !srcs.some(sk=>trd.v[sk].routes.some(r=>(r.to||'?'+r.name)===trSel))) trSel='';
   // per village and hour: what arrives and what leaves (a day's deliveries / 24)
+  const day=trd.per==='d', F=day?1:1/24, PER=day?'per day':'per hour';   // a day's deliveries, or / 24 for an hour
+  fEl('trPer').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.p===(day?'d':'h'))); fEl('trVilH').textContent=`Resources ${PER}, by village`;
   const vil=new Map(), V4=k=>{ if (!vil.has(k)) vil.set(k,{in:[0,0,0,0], out:[0,0,0,0], nIn:0, nOut:0}); return vil.get(k); };
   let trips=0, merch=0; const all=[0,0,0,0];
   for (const sk of srcs) for (const r of trd.v[sk].routes){ const on=r.rows.filter(trAct); if (!on.length) continue; const s=trSum4(on), tk=r.to||'?'+r.name;
-    const a=V4(sk), b=V4(tk); for (let k=0;k<4;k++){ a.out[k]+=s[k]/24; b.in[k]+=s[k]/24; all[k]+=s[k]/24; } a.nOut++; b.nIn++; trips+=on.length; }
+    const a=V4(sk), b=V4(tk); for (let k=0;k<4;k++){ a.out[k]+=s[k]*F; b.in[k]+=s[k]*F; all[k]+=s[k]*F; } a.nOut++; b.nIn++; trips+=on.length; }
   const road=trTrips(now); for (const t of road) merch+=t.row[5];
   const st=(l,v,sub='',cls='')=>`<div class="st${cls?' '+cls:''}"><span>${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
   fEl('trSum').innerHTML=st('Active routes', srcs.reduce((s,sk)=>s+trd.v[sk].routes.filter(r=>r.rows.some(trAct)).length,0), `from ${srcs.length} village${srcs.length>1?'s':''}`)+st('Deliveries a day', fmt(trips))
-    +st('Shipped per hour', fmt(Math.round(all[0]+all[1]+all[2]+all[3])), RES.map(([n],k)=>all[k]?`${n.toLowerCase()} ${fmt(Math.round(all[k]))}`:'').filter(Boolean).join(' · '),'hot')
+    +st('Shipped '+PER, fmt(Math.round(all[0]+all[1]+all[2]+all[3])), RES.map(([n],k)=>all[k]?`${n.toLowerCase()} ${fmt(Math.round(all[k]))}`:'').filter(Boolean).join(' · '),'hot')
     +st('Merchants on the road', fmt(merch), `${road.filter(t=>t.out).length} loaded · ${road.filter(t=>!t.out).length} returning`)
     +st('Server time', `<span class="trClk">${trClock(now)}</span>`, `UTC${trd.tz>=0?'+':''}${+trd.tz||0}`);
   const keys=[...vil.keys()].sort((a,b)=>{ const A=vil.get(a), B=vil.get(b), s=x=>x[0]+x[1]+x[2]+x[3]; return s(B.in)-s(A.in) || s(B.out)-s(A.out) || trName(a).localeCompare(trName(b)); });
-  fEl('trVil').querySelector('thead').innerHTML=`<tr><th rowspan="2">Village</th><th rowspan="2">x|y</th><th colspan="5" class="grp">Arriving per hour</th><th colspan="5" class="grp">Leaving per hour</th><th rowspan="2" class="num" title="Arriving minus leaving, all resources">Net</th></tr><tr>${trResHead()}${trResHead()}</tr>`;
+  fEl('trVil').querySelector('thead').innerHTML=`<tr><th rowspan="2">Village</th><th rowspan="2">x|y</th><th colspan="5" class="grp">Arriving ${PER}</th><th colspan="5" class="grp">Leaving ${PER}</th><th rowspan="2" class="num" title="Arriving minus leaving, all resources">Net</th></tr><tr>${trResHead()}${trResHead()}</tr>`;
   fEl('trVil').querySelector('tbody').innerHTML=keys.map(k=>{ const o=vil.get(k), net=Math.round(o.in.reduce((a,b)=>a+b,0))-Math.round(o.out.reduce((a,b)=>a+b,0)), unk=k[0]==='?';
     return `<tr class="fr${trSel===k?' sel':''}" data-k="${esc(k)}" title="${o.nIn} route${o.nIn===1?'':'s'} in · ${o.nOut} out · click to show only these"><td>${esc(unk?k.slice(1):trName(k))}</td><td>${unk?'<span class="tag warn">not on map</span>':esc(k)}</td>${trResCells(o.in)}${trResCells(o.out)}<td class="num tot ${net>0?'up':net<0?'down':''}">${net>0?'+':''}${fmt(Math.round(net))}</td></tr>`; }).join('');
   fEl('trVil').querySelectorAll('tr.fr').forEach(tr=>tr.onclick=()=>{ trSel = trSel===tr.dataset.k ? '' : tr.dataset.k; renderTrade(); });
@@ -2584,10 +2587,10 @@ function renderTrade(){
   let html=trSel?`<div class="bar" style="justify-content:flex-start;gap:8px;margin:14px 0 0"><span class="note">Showing routes from or to <b>${esc(trSel[0]==='?'?trSel.slice(1):trName(trSel))}</b></span><button id="trAll" class="ghost">Show all</button></div>`:'';
   for (const sk of srcs){ const S=trd.v[sk], rs=S.routes.filter(r=>!trSel || trSel===sk || (r.to||'?'+r.name)===trSel); if (!rs.length) continue;
     html+=`<div class="pcard"><header><h3>${esc(S.name)} <span class="note">(${esc(sk)})</span></h3><span class="note">${S.routes.length} route${S.routes.length>1?'s':''} · pasted ${new Date(S.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span><button class="ghost sm" data-del="${esc(sk)}" style="margin-left:auto" title="Forget this village's routes">Remove</button></header>
-      <div class="tw"><table class="ptab ftab rlist2"><thead><tr><th>To</th><th>Travel</th><th>Starts (server time)</th><th class="num">Merch.</th>${RES.map(([n,c])=>`<th class="num"><span class="rd" style="background:${c}"></span>${n}</th>`).join('')}<th class="num" title="Resources per hour on this route: a day's deliveries / 24">Per hour</th><th>Next arrival</th></tr></thead><tbody>`;
+      <div class="tw"><table class="ptab ftab rlist2"><thead><tr><th>To</th><th>Travel</th><th>Starts (server time)</th><th class="num">Merch.</th>${RES.map(([n,c])=>`<th class="num"><span class="rd" style="background:${c}"></span>${n}</th>`).join('')}<th class="num" title="${day?'Resources per day on this route, all active deliveries':'Resources per hour on this route: a day\'s deliveries / 24'}">${day?'Per day':'Per hour'}</th><th>Next arrival</th></tr></thead><tbody>`;
     for (const r of rs){ const ri=S.routes.indexOf(r), groups=new Map(), on=r.rows.filter(trAct);   // rows with the same load are shown together
       for (const row of r.rows){ const g=row.slice(0,4).concat(row[5]).join(','); if (!groups.has(g)) groups.set(g,[]); groups.get(g).push(row); }
-      const nx=trNext(r,now), ph=trSum4(on).reduce((a,b)=>a+b,0)/24, n=groups.size; let first=true;
+      const nx=trNext(r,now), ph=trSum4(on).reduce((a,b)=>a+b,0)*F, n=groups.size; let first=true;
       for (const [g,rows] of groups){ const R=rows[0], ga=rows.filter(trAct), id=sk+'#'+ri+'#'+g, open=trOpen.has(id), span=n+[...groups.keys()].filter(k=>trOpen.has(sk+'#'+ri+'#'+k)).length;
         html+=`<tr class="${ga.length?'':'off'}">${first?`<td class="to${on.length?'':' off'}" rowspan="${span}"><input type="checkbox" class="rt" data-sk="${esc(sk)}" data-ri="${ri}"${on.length?' checked':''}${on.length&&on.length<r.rows.length?' data-mixed="1"':''} title="Route active: untick to leave it out of the totals and the map">${esc(r.name)} ${r.to?`<span class="note">(${esc(r.to)})</span>`:'<span class="tag warn">not on map</span>'}</td><td rowspan="${span}">${hms(r.travel)}</td>`:''}`
           +`<td class="g">${n>1?`<input type="checkbox" class="rt" data-sk="${esc(sk)}" data-ri="${ri}" data-g="${g}"${ga.length?' checked':''}${ga.length&&ga.length<rows.length?' data-mixed="1"':''} title="These start times active">`:''}${ga.length?trTimes(ga.map(x=>x[4])):'off'} <span class="note">· ${ga.length}×/day${ga.length<rows.length&&ga.length?` · ${rows.length-ga.length} off`:''}</span><button class="ghost hbtn" data-open="${esc(id)}" title="Switch single start times on or off">${open?'hide':'times'} ▾</button></td><td class="num">${R[5]||'?'}</td>${R.slice(0,4).map(v=>`<td class="num${v?'':' z'}">${v?fmt(v):'–'}</td>`).join('')}`
