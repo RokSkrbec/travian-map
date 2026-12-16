@@ -2577,7 +2577,7 @@ function renderTrade(){
     +st('Server time', `<span class="trClk">${trClock(now)}</span>`, `UTC${trd.tz>=0?'+':''}${+trd.tz||0}`);
   const keys=[...vil.keys()].sort((a,b)=>{ const A=vil.get(a), B=vil.get(b), s=x=>x[0]+x[1]+x[2]+x[3]; return s(B.in)-s(A.in) || s(B.out)-s(A.out) || trName(a).localeCompare(trName(b)); });
   fEl('trVil').querySelector('thead').innerHTML=`<tr><th rowspan="2">Village</th><th rowspan="2">x|y</th><th colspan="5" class="grp">Arriving per hour</th><th colspan="5" class="grp">Leaving per hour</th><th rowspan="2" class="num" title="Arriving minus leaving, all resources">Net</th></tr><tr>${trResHead()}${trResHead()}</tr>`;
-  fEl('trVil').querySelector('tbody').innerHTML=keys.map(k=>{ const o=vil.get(k), net=o.in.reduce((a,b)=>a+b,0)-o.out.reduce((a,b)=>a+b,0), unk=k[0]==='?';
+  fEl('trVil').querySelector('tbody').innerHTML=keys.map(k=>{ const o=vil.get(k), net=Math.round(o.in.reduce((a,b)=>a+b,0))-Math.round(o.out.reduce((a,b)=>a+b,0)), unk=k[0]==='?';
     return `<tr class="fr${trSel===k?' sel':''}" data-k="${esc(k)}" title="${o.nIn} route${o.nIn===1?'':'s'} in · ${o.nOut} out · click to show only these"><td>${esc(unk?k.slice(1):trName(k))}</td><td>${unk?'<span class="tag warn">not on map</span>':esc(k)}</td>${trResCells(o.in)}${trResCells(o.out)}<td class="num tot ${net>0?'up':net<0?'down':''}">${net>0?'+':''}${fmt(Math.round(net))}</td></tr>`; }).join('');
   fEl('trVil').querySelectorAll('tr.fr').forEach(tr=>tr.onclick=()=>{ trSel = trSel===tr.dataset.k ? '' : tr.dataset.k; renderTrade(); });
   // routes, one card per pasted village
@@ -2623,14 +2623,18 @@ function drawTrade(){
     ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.lineWidth=3.5; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(ex,ey); ctx.stroke();
     ctx.strokeStyle='rgba(95,205,210,.9)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(ex,ey); ctx.stroke();
     ctx.fillStyle='rgba(95,205,210,.95)'; ctx.beginPath(); ctx.moveTo(ex,ey); ctx.lineTo(ex-hl*Math.cos(ang-.45),ey-hl*Math.sin(ang-.45)); ctx.lineTo(ex-hl*Math.cos(ang+.45),ey-hl*Math.sin(ang+.45)); ctx.closePath(); ctx.fill(); }
-  const R=Math.max(5, Math.min(9, scale*.6));
+  const ends=new Set(); for (const sk of srcs) for (const r of trd.v[sk].routes) if (r.to && r.rows.some(trAct)){ ends.add(sk); ends.add(r.to); }
+  for (const k of ends){ const [x,y]=P(k), rr=Math.max(5, scale*.75);   // a ring on every village a route starts or ends at
+    ctx.strokeStyle='rgba(0,0,0,.6)'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(x,y,rr,0,Math.PI*2); ctx.stroke();
+    ctx.strokeStyle='rgba(95,205,210,.95)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,rr,0,Math.PI*2); ctx.stroke(); }
+  const R=Math.max(5, Math.min(12, scale*.45));
   for (const t of trTrips(Date.now())){ const s=seg[t.sk+'>'+t.r.to]; if (!s) continue;
     const f=t.out?t.f:1-t.f, x=s[0]+(s[2]-s[0])*f, y=s[1]+(s[3]-s[1])*f;
     if (t.out){ const tot=t.row[0]+t.row[1]+t.row[2]+t.row[3]||1; let a0=-Math.PI/2;   // a small pie of what it carries
       for (let k=0;k<4;k++){ if (!t.row[k]) continue; const a1=a0+t.row[k]/tot*Math.PI*2; ctx.fillStyle=RES[k][1]; ctx.beginPath(); ctx.moveTo(x,y); ctx.arc(x,y,R,a0,a1); ctx.closePath(); ctx.fill(); a0=a1; }
       ctx.strokeStyle='rgba(0,0,0,.85)'; ctx.lineWidth=1.2; ctx.beginPath(); ctx.arc(x,y,R,0,Math.PI*2); ctx.stroke(); }
-    else { ctx.fillStyle='rgba(20,23,28,.55)'; ctx.strokeStyle='rgba(200,205,212,.9)'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(x,y,R*.65,0,Math.PI*2); ctx.fill(); ctx.stroke(); }
-    trHits.push({x, y, r:t.out?R:R*.65, t}); }
+    else { ctx.fillStyle='rgba(0,0,0,.45)'; ctx.beginPath(); ctx.arc(x,y,R*.7,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='rgba(0,0,0,.8)'; ctx.lineWidth=4; ctx.stroke(); ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke(); }
+    trHits.push({x, y, r:t.out?R:R*.7, t}); }
   ctx.restore();
 }
 function trHitHtml(mx,my){
