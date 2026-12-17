@@ -96,9 +96,19 @@ keeps working after each one.
 - Swapping each field for `wa-input` / `wa-checkbox` / `wa-select` is left to phase 3, tab by tab, when that
   tab's code moves to a module and its handlers can be rewritten for the components' events.
 
+**Phase 3 (started):** tabs into ES modules.
+- The app script exposes a small bridge, `window.TA` (villages, map view, `setTab`, `draw`, `fitTiles`), and tab modules
+  register in `TA.tabs` as `{render, drawMap?, hitHtml?}`; the loader starts them once the app script has run.
+- Done: **trade routes** (`src/tabs/trade.js`) and **village builder** (`src/tabs/builder.js`, with its data and
+  plan logic, no DOM, in `builder-plan.js`). Their controls are Web Awesome components (`wa-select`, `wa-input`,
+  `wa-textarea`, `wa-radio-group`, `wa-switch`, `wa-checkbox`, `wa-button`), and confirmations use `wa-dialog`
+  (`src/lib/confirm.js`) instead of the browser's `confirm()`. Shared helpers in `src/lib/util.js`.
+- Note: a `<label>` must not wrap a `wa-select` / `wa-input` (the click reaches it twice and the menu closes again);
+  use `<span class="fl">`.
+- Next, in order: oasis farm, farms & changes, attacks, alliance plans, then the map itself.
+
 **Next phases:**
-3. Tabs one by one into ES modules under `src/tabs/` (trade routes and village builder first: least coupled),
-   using `wa-card`, tables, `wa-dialog`, `wa-tooltip`, `wa-badge`.
+3. (continued) the remaining tabs, then the map; drop the bridge when `public/legacy/app.js` is empty.
 4. Layout: map as the main view, tools in a side panel / bottom sheet on mobile.
 5. Icons: Font Awesome Free self-hosted (no outside CDN), replacing the emoji and text symbols.
 6. Shared colour tokens for tribes, resources and statuses, used by both the components and the canvas map.

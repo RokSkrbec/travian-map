@@ -1,0 +1,39 @@
+/* Web Awesome components inside the tabs that moved to src/tabs/ (trade routes, village builder). */
+
+/* inline beside their labels, like the plain fields they replaced */
+.fctl wa-select,
+.fctl wa-input {
+  display: inline-block;
+  vertical-align: middle;
+}
+.fctl,
+.pbtns {
+  align-items: center;
+}
+.pbtns wa-switch {
+  font-size: var(--wa-font-size-s);
+}
+
+/* the paste boxes */
+wa-textarea.paste {
+  margin-block-start: var(--wa-space-xs);
+}
+wa-textarea.paste::part(textarea) {
+  min-height: 4.5rem;
+  font-size: var(--wa-font-size-s);
+}
+
+/* "Current levels" in the builder: a card that opens */
+wa-details#bLvBox::part(header) {
+  padding: 0;
+}
+wa-details#bLvBox::part(content) {
+  padding: var(--wa-space-s) 0 0;
+}
+
+/* a caption beside a Web Awesome field (a <label> around one would click it twice) */
+.fl {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
