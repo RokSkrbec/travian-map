@@ -128,15 +128,15 @@
       <span class="note" id="pStatus"></span>
       <div class="pbtns">
         <span id="pEdit" style="display:contents">
-          <select id="pAddKind" title="Friendly: full plan with teams. Enemy: list of regions they hold, prefilled from map.sql."><option value="friend">Friendly</option><option value="enemy">Enemy</option></select>
+          <wa-select id="pAddKind" size="s" value="friend" style="width:7.5rem" title="Friendly: full plan with teams. Enemy: list of regions they hold, prefilled from map.sql."><wa-option value="friend">Friendly</wa-option><wa-option value="enemy">Enemy</wa-option></wa-select>
           <input type="text" id="pAddAlly" list="allyDL" placeholder="Add alliance (tag)…">
-          <button id="pAddBtn">Add</button>
-          <button id="pDiscard" disabled>Discard changes</button>
-          <button id="pSave" class="primary" disabled>Save for everyone</button>
+          <wa-button id="pAddBtn" size="s" appearance="outlined">Add</wa-button>
+          <wa-button id="pDiscard" size="s" appearance="plain" variant="danger" disabled>Discard changes</wa-button>
+          <wa-button id="pSave" size="s" variant="brand" disabled>Save for everyone</wa-button>
         </span>
-        <button id="pCopy" title="Copy the whole plan as text, e.g. to paste into Discord">Copy as text</button>
-        <button id="pReload" title="Load the latest saved plan">Reload</button>
-        <button id="pEditor">Editor access</button>
+        <wa-button id="pCopy" size="s" appearance="outlined" title="Copy the whole plan as text, e.g. to paste into Discord">Copy as text</wa-button>
+        <wa-button id="pReload" size="s" appearance="outlined" title="Load the latest saved plan">Reload</wa-button>
+        <wa-button id="pEditor" size="s" appearance="outlined">Editor access</wa-button>
       </div>
     </div>
     <div class="pmsg" id="pMsg"></div>
@@ -147,7 +147,7 @@
         <li>Repo owner: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">create a fine-grained token</a> → Repository access: only <b>RokSkrbec/travian-map</b> → Permissions: <b>Contents: Read and write</b>.</li>
         <li>Other leaders: be added as a collaborator on the repo, then create a <a href="https://github.com/settings/tokens/new?scopes=public_repo&amp;description=Travian%20plans" target="_blank" rel="noopener">classic token</a> with the <b>public_repo</b> scope (fine-grained tokens can't write to someone else's personal repo).</li>
       </ol>
-      <div class="bar" style="justify-content:flex-start"><input type="password" id="pTokIn" placeholder="Paste token (github_pat_… or ghp_…)" autocomplete="off"><button id="pTokSave" class="primary">Use token</button><button id="pTokDel">Remove token</button><button id="pTokClose">Close</button></div>
+      <div class="bar" style="justify-content:flex-start"><wa-input type="password" id="pTokIn" size="s" password-toggle placeholder="Paste token (github_pat_… or ghp_…)" autocomplete="off" style="width:20rem"></wa-input><wa-button id="pTokSave" size="s" variant="brand">Use token</wa-button><wa-button id="pTokDel" size="s" appearance="plain" variant="danger">Remove token</wa-button><wa-button id="pTokClose" size="s" appearance="outlined">Close</wa-button></div>
       <div class="note" id="pTokNote"></div>
     </div>
     <div id="pConf"></div>
