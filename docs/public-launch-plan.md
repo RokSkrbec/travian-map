@@ -118,7 +118,12 @@ keeps working after each one.
   on map, landing filter, buttons) and the time zone are Web Awesome; the tables keep small native inputs for now.
   Opening a plan link and the other questions use the `wa-dialog`. The village picker stays in the legacy script,
   because it reads the alliance list there.
-- Next, in order: alliance plans, then the map itself.
+- Done: **alliance plans** (`src/tabs/plans.js`): loading and saving plans.json, the cards and editing, and editor
+  access. The header buttons, the add-alliance kind and the token field are Web Awesome; the cards keep their native
+  inputs for now. The token is read from storage on every use, so removing it takes effect at once. The plan's map
+  overlay, the overlay list and the side panel stay in the legacy script (they are part of the map) and read the plan
+  through `TA.plan`.
+- Next: the map itself (canvas, sidebar, overlay, players & villages, day & changes, shareable links).
 
 **Next phases:**
 3. (continued) the remaining tabs, then the map; drop the bridge when `src/legacy/app.js` is empty.
