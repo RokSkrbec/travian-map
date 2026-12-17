@@ -6,6 +6,20 @@ const nameIdx = Object.fromEntries(names.map((n, i) => [n, i]));
 // village row: [x, y, regionIdx, tribe, villageName, player, alliance, population, flags(1=capital,2=city,4=harbor), victoryPoints, villageId, playerId]
 const V = DATA.v.map(a => [a[0], a[1], nameIdx[a[2]] ?? -1, ...a.slice(3)]);
 const TRIBES = {1:['Romans','#e5534b'],2:['Teutons','#4f8fe6'],3:['Gauls','#3fcf6e'],5:['Natars','#a0a0a0'],6:['Egyptians','#f0cf3a'],7:['Huns','#b56cf0'],8:['Spartans','#f58b35']};
+// The bridge the tab modules in src/tabs/ use. They register in TA.tabs as {render, drawMap?, hitHtml?}.
+const TA = window.TA = {
+  tabs: {}, TRIBES, SK,
+  get V(){ return V; },
+  get curTab(){ return curTab; }, setTab: t=>setTab(t), draw: ()=>draw(),
+  get dragging(){ return !!drag; },
+  get ctx(){ return ctx; }, get scale(){ return scale; },
+  toScreen: (x,y)=>[ox+(x-MIN+.5)*scale, oy+(200-y+.5)*scale],
+  fitTiles(keys){   // zoom the map to a list of "x|y" tiles, with a small margin
+    if (!keys.length) return; const P=keys.map(k=>k.split('|').map(Number)), xs=P.map(p=>p[0]), ys=P.map(p=>p[1]);
+    const x0=Math.min(...xs)-4, x1=Math.max(...xs)+4, y0=Math.min(...ys)-4, y1=Math.max(...ys)+4;
+    scale=Math.max(1, Math.min(40, Math.min(main.clientWidth/(x1-x0+1), main.clientHeight/(y1-y0+1))));
+    ox=main.clientWidth/2-((x0+x1)/2-MIN+.5)*scale; oy=main.clientHeight/2-(200-(y0+y1)/2+.5)*scale; draw(); },
+};
 const vAt = new Map(); for (const v of V) vAt.set((200-v[1])*N + (v[0]-MIN), v);
 // the villages the map shows: today's, or an older snapshot picked under "Day & changes"
 let MV = V, mvAt = vAt;
@@ -235,7 +249,7 @@ function draw(){
         ctx.strokeText(t,X,Y+fs*.6+f2*.6); ctx.fillStyle='rgba(255,255,255,.9)'; ctx.fillText(t,X,Y+fs*.6+f2*.6); } }
   }
   try{ drawAtkLines(); }catch(e){}
-  try{ drawTrade(); }catch(e){}
+  for (const t of Object.values(TA.tabs)) if (t.drawMap) try{ t.drawMap(); }catch(e){ console.error(e); }
   afterDraw(); captureView(); syncUrlSoon();
 }
 // ---------- villages ----------
@@ -486,7 +500,7 @@ window.addEventListener('mouseup',e=>{ if(drag&&!moved){ const rect=main.getBoun
 window.addEventListener('mousemove',e=>{
   if(drag){ const dx=e.clientX-drag.x, dy=e.clientY-drag.y; if(Math.abs(dx)+Math.abs(dy)>3) moved=true; ox=drag.ox+dx; oy=drag.oy+dy; draw(); drag.ox=ox-dx; drag.oy=oy-dy; }  // re-anchor after clamping so dragging back responds at once
   const rect=main.getBoundingClientRect(), t=tileAt(e.clientX-rect.left,e.clientY-rect.top);
-  const th = e.target===cv && !drag ? trHitHtml(e.clientX-rect.left, e.clientY-rect.top) : '';
+  const th = e.target===cv && !drag ? Object.values(TA.tabs).map(t=>t.hitHtml?.(e.clientX-rect.left, e.clientY-rect.top)).find(Boolean) : '';
   if (th){ tip.style.display='block'; tip.innerHTML=th; placeTip(e,rect); return; }
   if(!t||e.target!==cv){ tip.style.display='none'; return; }
   tip.style.display='block';
@@ -546,7 +560,7 @@ function setTab(t){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
   const hash=t==='map'?'':'#'+t;
   if (location.hash !== hash) history.replaceState(null,'', location.pathname+location.search+hash);
-  if (t==='plans') renderPlans(); else if (t==='farms') renderFarms(); else if (t==='oases') renderOases(); else if (t==='attacks') renderAttacks(); else if (t==='builder') renderBuilder(); else if (t==='trade') renderTrade(); else { if (needFit||!(scale>0.5)) { fit(); needFit=false; } applyView(); renderOverlayPanel(); paintBase(); draw(); }
+  if (t==='plans') renderPlans(); else if (t==='farms') renderFarms(); else if (t==='oases') renderOases(); else if (t==='attacks') renderAttacks(); else if (t==='builder' || t==='trade') TA.tabs[t]?.render(); else { if (needFit||!(scale>0.5)) { fit(); needFit=false; } applyView(); renderOverlayPanel(); paintBase(); draw(); }
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 
@@ -1838,380 +1852,6 @@ let atkPaintT=0; function paintAtkLater(){ clearTimeout(atkPaintT); atkPaintT=se
 setInterval(()=>{ if (curTab!=='attacks') return; const now=Date.now();
   document.querySelectorAll('#aSched .cd').forEach(el=>{ const s=+el.dataset.send; if (s) el.textContent = s<now?'missed':'in '+hms((s-now)/1000); });
   renderSum(); tickLands(); const nx=document.getElementById('aRemNext'); if (nx) nx.innerHTML=remNextTxt(); }, 1000);
-
-// ---------- trade routes: pasted from the game's Marketplace → Trade routes page; kept in this browser only ----------
-// trd.v: source village "x|y" → {name, at, routes:[{to:"x|y"|null, name, travel:sec, rows:[[wood,clay,iron,crop,startMinute,merchants]]}]}
-// Each row runs once a day at its start time (server time); merchants travel there and back in 2 × travel time.
-const TR_KEY=SK('trade'), RES=[['Wood','#a8743f'],['Clay','#d9773b'],['Iron','#9aa4ad'],['Crop','#e2c044']];
-let trd={v:{}, tz:0, map:1}; try{ trd=Object.assign(trd, JSON.parse(localStorage.getItem(TR_KEY)||'{}')); }catch(e){}
-let trSel='', trOpen=new Set();   // village key the routes list is narrowed to
-function trSave(){ try{ localStorage.setItem(TR_KEY, JSON.stringify(trd)); }catch(e){ fEl('trMsg').className='pmsg err'; fEl('trMsg').textContent='Could not save in this browser (storage full?)'; } }
-function trParse(text){
-  const L=text.replace(/[‎‏‪-‮⁦-⁩]/g,'').replace(/−/g,'-').split(/\r?\n/).map(s=>s.trim());
-  const own={}; let src='', tz=null, m;
-  L.forEach((s,i)=>{
-    if ((m=s.match(/^\((-?\d+)\s*\|\s*(-?\d+)\)$/)) && i && L[i-1]) own[L[i-1]]=xyKey(+m[1],+m[2]);
-    if (/^Population:/.test(s) && i) src=L[i-1];
-    if ((m=s.match(/^Server time:.*\(UTC\s*([+-]\s*\d+)?/))) tz=+(m[1]||'0').replace(/\s/g,''); });
-  const routes=[]; let cur=null, nums=[], wantN=false;
-  for (const s of L){
-    if ((m=s.match(/^To:\s*(.+)$/))){ cur={name:m[1].trim(), to:null, travel:0, rows:[]}; routes.push(cur); nums=[]; wantN=false; continue; }
-    if (!cur) continue;
-    if ((m=s.match(/^Travel time:\s*(\d+):(\d{2}):(\d{2})/))){ cur.travel=+m[1]*3600 + +m[2]*60 + +m[3]; continue; }
-    if (/^(Add route|No trade route selected|Activate all|Create new trade route)/.test(s)){ cur=null; continue; }
-    if ((m=s.match(/^(\d{1,2}):(\d{2})$/))){ if (nums.length>=4){ cur.rows.push([...nums.slice(-4), +m[1]*60 + +m[2], 0]); wantN=true; } nums=[]; continue; }
-    if (/^\d[\d,.\s]*$/.test(s)){ const n=+s.replace(/[,.\s]/g,''); if (wantN){ cur.rows[cur.rows.length-1][5]=n; wantN=false; } else nums.push(n); }
-  }
-  return {own, src, tz, routes:routes.filter(r=>r.rows.length)};
-}
-let trXY=null;   // "x|y" → map village
-const trVil=k=>{ if (!trXY){ trXY=new Map(); for (const v of V) trXY.set(xyKey(v[0],v[1]), v); } return trXY.get(k); };
-function trRead(){
-  const msg=fEl('trMsg'), res=trParse(fEl('trText').value);
-  if (!res.routes.length){ msg.className='pmsg err'; msg.textContent='No trade routes found. Open Marketplace → Trade routes in the game, press ⌘A / Ctrl+A, copy and paste the whole page.'; return false; }
-  const sk=res.own[res.src];
-  if (!sk){ msg.className='pmsg err'; msg.textContent="Couldn't tell which village these routes are from. Copy the whole page, including the village list on the right (⌘A / Ctrl+A)."; return false; }
-  const me=trVil(sk), lost=[];
-  for (const r of res.routes){
-    r.to=res.own[r.name]||null;
-    if (!r.to){ const c=V.filter(v=>v[4]===r.name), mine=me?c.filter(v=>v[5]===me[5]):[]; const v=(mine.length===1?mine:c.length===1?c:[])[0]; if (v) r.to=xyKey(v[0],v[1]); else lost.push(r.name); } }
-  if (res.tz!=null) trd.tz=res.tz;
-  const first=!Object.keys(trd.v).length;
-  const was=new Set(); for (const r of (trd.v[sk]||{routes:[]}).routes) for (const row of r.rows) if (row[6]) was.add(r.name+'@'+row[4]);   // keep what was switched off
-  for (const r of res.routes) for (const row of r.rows) if (was.has(r.name+'@'+row[4])) row[6]=1;
-  trd.v[sk]={name:res.src, at:Date.now(), routes:res.routes}; if (first) trd.map=1; trSave();
-  const n=res.routes.reduce((s,r)=>s+r.rows.length,0);
-  msg.className=lost.length?'pmsg warn':'pmsg ok';
-  msg.textContent=`${res.src} (${sk}): read ${res.routes.length} route${res.routes.length>1?'s':''} with ${n} deliveries a day.`+(lost.length?` Not found on the map: ${lost.join(', ')} (no line drawn for ${lost.length>1?'them':'it'}).`:'');
-  renderTrade(); return true;
-}
-fEl('trRead').onclick=()=>{ if (trRead()) fEl('trText').value=''; };
-fEl('trText').addEventListener('paste',()=>setTimeout(()=>{ if (trRead()) fEl('trText').value=''; },0));
-fEl('trClear').onclick=()=>{ if (!confirm('Forget all pasted trade routes in this browser?')) return; trd.v={}; trSel=''; trSave(); fEl('trMsg').textContent=''; renderTrade(); };
-function trSetMap(on){ trd.map=on?1:0; trSave(); fEl('trMap').checked=fEl('optTrade').checked=!!on; if (curTab==='map') draw(); }
-fEl('trPer').querySelectorAll('button').forEach(b=>b.onclick=()=>{ trd.per=b.dataset.p; trSave(); renderTrade(); });
-fEl('trMap').onchange=()=>trSetMap(fEl('trMap').checked);
-fEl('optTrade').onchange=()=>trSetMap(fEl('optTrade').checked);
-fEl('optTrade').checked=!!trd.map;
-fEl('trShow').onclick=()=>{ trSetMap(1); setTab('map'); fitTrade(); };
-function fitTrade(){
-  const pts=[]; for (const sk in trd.v){ pts.push(sk); for (const r of trd.v[sk].routes) if (r.to) pts.push(r.to); }
-  if (!pts.length) return; const P=pts.map(k=>k.split('|').map(Number)), xs=P.map(p=>p[0]), ys=P.map(p=>p[1]);
-  const x0=Math.min(...xs)-4, x1=Math.max(...xs)+4, y0=Math.min(...ys)-4, y1=Math.max(...ys)+4;
-  scale=Math.max(1, Math.min(40, Math.min(main.clientWidth/(x1-x0+1), main.clientHeight/(y1-y0+1))));
-  ox=main.clientWidth/2-((x0+x1)/2-MIN+.5)*scale; oy=main.clientHeight/2-(200-(y0+y1)/2+.5)*scale; draw();
-}
-// times: start minutes are server time; trd.tz is the server's UTC offset (read from the pasted page)
-const trTz=()=>(+trd.tz||0)*36e5;
-const trDay=now=>Math.floor((now+trTz())/864e5)*864e5-trTz();   // this server day's midnight, as a timestamp
-const trClock=ms=>{ const d=new Date(ms+trTz()); return pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())+':'+pad(d.getUTCSeconds()); };
-const trLocal=ms=>new Date(ms).toLocaleTimeString('en-GB');
-const trHM=min=>pad(Math.floor(min/60))+':'+pad(min%60);
-function trTrips(now){   // every delivery on the road now: out = loaded on the way there, else returning empty
-  const out=[], d0=trDay(now);
-  for (const sk in trd.v) for (const r of trd.v[sk].routes){ const T=r.travel*1000; if (!T) continue;
-    for (const row of r.rows.filter(trAct)) for (const d of [-1,0]){ const dep=d0+d*864e5+row[4]*6e4, t=now-dep;
-      if (t>=0 && t<2*T) out.push({sk, r, row, dep, T, out:t<T, f:t<T ? t/T : (t-T)/T}); } }
-  return out;
-}
-function trNext(r, now){ let best=Infinity; const d0=trDay(now);   // the next arrival of loaded merchants on a route
-  for (const row of r.rows.filter(trAct)) for (const d of [-1,0,1]){ const a=d0+d*864e5+row[4]*6e4+r.travel*1000; if (a>now && a<best) best=a; }
-  return best===Infinity?null:best; }
-const trAct=row=>!row[6];   // row[6]=1: switched off by hand on this page
-const trSum4=rows=>rows.reduce((a,row)=>{ for (let k=0;k<4;k++) a[k]+=row[k]; return a; },[0,0,0,0]);
-function trTimes(mins){   // 24 starts an hour apart → "every hour", else the list with hourly runs joined
-  mins=[...mins].sort((a,b)=>a-b);
-  if (mins.length===24 && mins.every((m,i)=>m===mins[0]+i*60)) return mins[0]?`every hour at :${pad(mins[0])}`:'every hour';
-  const out=[]; for (let i=0;i<mins.length;){ let j=i; while (j+1<mins.length && mins[j+1]===mins[j]+60) j++;
-    out.push(j-i>=2 ? `${trHM(mins[i])}–${trHM(mins[j])} hourly` : mins.slice(i,j+1).map(trHM).join(', ')); i=j+1; }
-  return out.join(', ');
-}
-const trName=k=>{ for (const sk in trd.v) if (sk===k) return trd.v[sk].name; for (const sk in trd.v) for (const r of trd.v[sk].routes) if (r.to===k) return r.name; const v=trVil(k); return v?v[4]:k; };
-const trResCells=(a,cls='')=>a.map((n,k)=>`<td class="num${n?'':' z'}${cls}">${n?fmt(Math.round(n)):'–'}</td>`).join('')+`<td class="num tot${cls}">${fmt(Math.round(a[0]+a[1]+a[2]+a[3]))}</td>`;
-const trResHead=()=>RES.map(([n,c])=>`<th class="num"><span class="rd" style="background:${c}"></span>${n}</th>`).join('')+'<th class="num">Total</th>';
-function renderTrade(){
-  fEl('trMap').checked=fEl('optTrade').checked=!!trd.map;
-  const srcs=Object.keys(trd.v), now=Date.now();
-  fEl('trVilBox').hidden=!srcs.length;
-  if (!srcs.length){ fEl('trSum').innerHTML=''; fEl('trRoutes').innerHTML='<div class="empty">No trade routes yet. Paste a village\'s Trade routes page above.</div>'; return; }
-  if (trSel && !srcs.includes(trSel) && !srcs.some(sk=>trd.v[sk].routes.some(r=>(r.to||'?'+r.name)===trSel))) trSel='';
-  // per village and hour: what arrives and what leaves (a day's deliveries / 24)
-  const day=trd.per==='d', F=day?1:1/24, PER=day?'per day':'per hour';   // a day's deliveries, or / 24 for an hour
-  fEl('trPer').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.p===(day?'d':'h'))); fEl('trVilH').textContent=`Resources ${PER}, by village`;
-  const vil=new Map(), V4=k=>{ if (!vil.has(k)) vil.set(k,{in:[0,0,0,0], out:[0,0,0,0], nIn:0, nOut:0}); return vil.get(k); };
-  let trips=0, merch=0; const all=[0,0,0,0];
-  for (const sk of srcs) for (const r of trd.v[sk].routes){ const on=r.rows.filter(trAct); if (!on.length) continue; const s=trSum4(on), tk=r.to||'?'+r.name;
-    const a=V4(sk), b=V4(tk); for (let k=0;k<4;k++){ a.out[k]+=s[k]*F; b.in[k]+=s[k]*F; all[k]+=s[k]*F; } a.nOut++; b.nIn++; trips+=on.length; }
-  const road=trTrips(now); for (const t of road) merch+=t.row[5];
-  const st=(l,v,sub='',cls='')=>`<div class="st${cls?' '+cls:''}"><span>${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
-  fEl('trSum').innerHTML=st('Active routes', srcs.reduce((s,sk)=>s+trd.v[sk].routes.filter(r=>r.rows.some(trAct)).length,0), `from ${srcs.length} village${srcs.length>1?'s':''}`)+st('Deliveries a day', fmt(trips))
-    +st('Shipped '+PER, fmt(Math.round(all[0]+all[1]+all[2]+all[3])), RES.map(([n],k)=>all[k]?`${n.toLowerCase()} ${fmt(Math.round(all[k]))}`:'').filter(Boolean).join(' · '),'hot')
-    +st('Merchants on the road', fmt(merch), `${road.filter(t=>t.out).length} loaded · ${road.filter(t=>!t.out).length} returning`)
-    +st('Server time', `<span class="trClk">${trClock(now)}</span>`, `UTC${trd.tz>=0?'+':''}${+trd.tz||0}`);
-  const keys=[...vil.keys()].sort((a,b)=>{ const A=vil.get(a), B=vil.get(b), s=x=>x[0]+x[1]+x[2]+x[3]; return s(B.in)-s(A.in) || s(B.out)-s(A.out) || trName(a).localeCompare(trName(b)); });
-  fEl('trVil').querySelector('thead').innerHTML=`<tr><th rowspan="2">Village</th><th rowspan="2">x|y</th><th colspan="5" class="grp">Arriving ${PER}</th><th colspan="5" class="grp">Leaving ${PER}</th><th rowspan="2" class="num" title="Arriving minus leaving, all resources">Net</th></tr><tr>${trResHead()}${trResHead()}</tr>`;
-  fEl('trVil').querySelector('tbody').innerHTML=keys.map(k=>{ const o=vil.get(k), net=Math.round(o.in.reduce((a,b)=>a+b,0))-Math.round(o.out.reduce((a,b)=>a+b,0)), unk=k[0]==='?';
-    return `<tr class="fr${trSel===k?' sel':''}" data-k="${esc(k)}" title="${o.nIn} route${o.nIn===1?'':'s'} in · ${o.nOut} out · click to show only these"><td>${esc(unk?k.slice(1):trName(k))}</td><td>${unk?'<span class="tag warn">not on map</span>':esc(k)}</td>${trResCells(o.in)}${trResCells(o.out)}<td class="num tot ${net>0?'up':net<0?'down':''}">${net>0?'+':''}${fmt(Math.round(net))}</td></tr>`; }).join('');
-  fEl('trVil').querySelectorAll('tr.fr').forEach(tr=>tr.onclick=()=>{ trSel = trSel===tr.dataset.k ? '' : tr.dataset.k; renderTrade(); });
-  // routes, one card per pasted village
-  let html=trSel?`<div class="bar" style="justify-content:flex-start;gap:8px;margin:14px 0 0"><span class="note">Showing routes from or to <b>${esc(trSel[0]==='?'?trSel.slice(1):trName(trSel))}</b></span><button id="trAll" class="ghost">Show all</button></div>`:'';
-  for (const sk of srcs){ const S=trd.v[sk], rs=S.routes.filter(r=>!trSel || trSel===sk || (r.to||'?'+r.name)===trSel); if (!rs.length) continue;
-    html+=`<div class="pcard"><header><h3>${esc(S.name)} <span class="note">(${esc(sk)})</span></h3><span class="note">${S.routes.length} route${S.routes.length>1?'s':''} · pasted ${new Date(S.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span><button class="ghost sm" data-del="${esc(sk)}" style="margin-left:auto" title="Forget this village's routes">Remove</button></header>
-      <div class="tw"><table class="ptab ftab rlist2"><thead><tr><th>To</th><th>Travel</th><th>Starts (server time)</th><th class="num">Merch.</th>${RES.map(([n,c])=>`<th class="num"><span class="rd" style="background:${c}"></span>${n}</th>`).join('')}<th class="num" title="${day?'Resources per day on this route, all active deliveries':'Resources per hour on this route: a day\'s deliveries / 24'}">${day?'Per day':'Per hour'}</th><th>Next arrival</th></tr></thead><tbody>`;
-    for (const r of rs){ const ri=S.routes.indexOf(r), groups=new Map(), on=r.rows.filter(trAct);   // rows with the same load are shown together
-      for (const row of r.rows){ const g=row.slice(0,4).concat(row[5]).join(','); if (!groups.has(g)) groups.set(g,[]); groups.get(g).push(row); }
-      const nx=trNext(r,now), ph=trSum4(on).reduce((a,b)=>a+b,0)*F, n=groups.size; let first=true;
-      for (const [g,rows] of groups){ const R=rows[0], ga=rows.filter(trAct), id=sk+'#'+ri+'#'+g, open=trOpen.has(id), span=n+[...groups.keys()].filter(k=>trOpen.has(sk+'#'+ri+'#'+k)).length;
-        html+=`<tr class="${ga.length?'':'off'}">${first?`<td class="to${on.length?'':' off'}" rowspan="${span}"><input type="checkbox" class="rt" data-sk="${esc(sk)}" data-ri="${ri}"${on.length?' checked':''}${on.length&&on.length<r.rows.length?' data-mixed="1"':''} title="Route active: untick to leave it out of the totals and the map">${esc(r.name)} ${r.to?`<span class="note">(${esc(r.to)})</span>`:'<span class="tag warn">not on map</span>'}</td><td rowspan="${span}">${hms(r.travel)}</td>`:''}`
-          +`<td class="g">${n>1?`<input type="checkbox" class="rt" data-sk="${esc(sk)}" data-ri="${ri}" data-g="${g}"${ga.length?' checked':''}${ga.length&&ga.length<rows.length?' data-mixed="1"':''} title="These start times active">`:''}${ga.length?trTimes(ga.map(x=>x[4])):'off'} <span class="note">· ${ga.length}×/day${ga.length<rows.length&&ga.length?` · ${rows.length-ga.length} off`:''}</span><button class="ghost hbtn" data-open="${esc(id)}" title="Switch single start times on or off">${open?'hide':'times'} ▾</button></td><td class="num">${R[5]||'?'}</td>${R.slice(0,4).map(v=>`<td class="num${v?'':' z'}">${v?fmt(v):'–'}</td>`).join('')}`
-          +(first?`<td class="num tot" rowspan="${span}">${fmt(Math.round(ph))}</td><td rowspan="${span}">${nx?`${trClock(nx)} <span class="note cd" data-t="${nx}">in ${hms((nx-now)/1000)}</span>`:'–'}</td>`:'')+'</tr>';
-        if (open) html+=`<tr><td colspan="6"><div class="hcs">${[...rows].sort((a,b)=>a[4]-b[4]).map(x=>`<button class="hc${trAct(x)?'':' off'}" data-sk="${esc(sk)}" data-ri="${ri}" data-m="${x[4]}" data-g="${g}" title="${trAct(x)?'Active: click to switch off':'Off: click to switch on'}">${trHM(x[4])}</button>`).join('')}</div></td></tr>`;
-        first=false; } }
-    html+='</tbody></table></div></div>'; }
-  fEl('trRoutes').innerHTML=html;
-  const rowsOf=el=>{ const r=trd.v[el.dataset.sk].routes[+el.dataset.ri], g=el.dataset.g; return g==null ? r.rows : r.rows.filter(x=>x.slice(0,4).concat(x[5]).join(',')===g); };
-  fEl('trRoutes').querySelectorAll('input.rt').forEach(cb=>{ if (cb.dataset.mixed) cb.indeterminate=true;
-    cb.onchange=()=>{ for (const x of rowsOf(cb)){ if (cb.checked) x.length=Math.min(x.length,6); else x[6]=1; } trSave(); renderTrade(); }; });
-  fEl('trRoutes').querySelectorAll('button.hc').forEach(b=>b.onclick=()=>{ const x=rowsOf(b).find(x=>x[4]===+b.dataset.m); if (!x) return; if (x[6]) x.length=6; else x[6]=1; trSave(); renderTrade(); });
-  fEl('trRoutes').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{ const k=b.dataset.open; trOpen.has(k)?trOpen.delete(k):trOpen.add(k); renderTrade(); });
-  fEl('trRoutes').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ const k=b.dataset.del; if (!confirm(`Forget the trade routes of ${trd.v[k].name}?`)) return; delete trd.v[k]; trSave(); renderTrade(); });
-  const all2=document.getElementById('trAll'); if (all2) all2.onclick=()=>{ trSel=''; renderTrade(); };
-}
-setInterval(()=>{ if (curTab==='trade' && Object.keys(trd.v).length){ const now=Date.now();
-  document.querySelectorAll('#trade .trClk').forEach(el=>el.textContent=trClock(now));
-  let stale=false; document.querySelectorAll('#trRoutes .cd').forEach(el=>{ const t=+el.dataset.t; if (t<=now) stale=true; else el.textContent='in '+hms((t-now)/1000); });
-  if (stale) renderTrade(); }
-  else if (curTab==='map' && trd.map && Object.keys(trd.v).length && !drag) draw(); }, 2000);
-// on the Map tab: a line per route (offset to its right, so routes both ways stay apart) and a marker per group of merchants
-let trHits=[];
-function drawTrade(){
-  trHits=[]; if (!trd.map) return; const srcs=Object.keys(trd.v); if (!srcs.length) return;
-  const P=k=>{ const [x,y]=k.split('|').map(Number); return [ox+(x-MIN+.5)*scale, oy+(200-y+.5)*scale]; };
-  const off=Math.max(2, Math.min(6, scale*.35)), seg={};
-  ctx.save(); ctx.lineCap='round';
-  for (const sk of srcs) for (const r of trd.v[sk].routes){ if (!r.to || r.to===sk || !r.rows.some(trAct)) continue;
-    const [a,b]=P(sk), [c,d]=P(r.to), L=Math.hypot(c-a,d-b)||1, nx=-(d-b)/L*off, ny=(c-a)/L*off;
-    const x1=a+nx, y1=b+ny, x2=c+nx, y2=d+ny, ang=Math.atan2(y2-y1,x2-x1), rr=Math.max(4,scale*.7), hl=Math.max(6,Math.min(11,scale));
-    const ex=x2-Math.cos(ang)*rr, ey=y2-Math.sin(ang)*rr; seg[sk+'>'+r.to]=[x1,y1,x2,y2];
-    ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.lineWidth=3.5; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(ex,ey); ctx.stroke();
-    ctx.strokeStyle='rgba(95,205,210,.9)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(ex,ey); ctx.stroke();
-    ctx.fillStyle='rgba(95,205,210,.95)'; ctx.beginPath(); ctx.moveTo(ex,ey); ctx.lineTo(ex-hl*Math.cos(ang-.45),ey-hl*Math.sin(ang-.45)); ctx.lineTo(ex-hl*Math.cos(ang+.45),ey-hl*Math.sin(ang+.45)); ctx.closePath(); ctx.fill(); }
-  const ends=new Set(); for (const sk of srcs) for (const r of trd.v[sk].routes) if (r.to && r.rows.some(trAct)){ ends.add(sk); ends.add(r.to); }
-  for (const k of ends){ const [x,y]=P(k), rr=Math.max(5, scale*.75);   // a ring on every village a route starts or ends at
-    ctx.strokeStyle='rgba(0,0,0,.6)'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(x,y,rr,0,Math.PI*2); ctx.stroke();
-    ctx.strokeStyle='rgba(95,205,210,.95)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,rr,0,Math.PI*2); ctx.stroke(); }
-  const R=Math.max(5, Math.min(12, scale*.45));
-  for (const t of trTrips(Date.now())){ const s=seg[t.sk+'>'+t.r.to]; if (!s) continue;
-    const f=t.out?t.f:1-t.f, x=s[0]+(s[2]-s[0])*f, y=s[1]+(s[3]-s[1])*f;
-    if (t.out){ const tot=t.row[0]+t.row[1]+t.row[2]+t.row[3]||1; let a0=-Math.PI/2;   // a small pie of what it carries
-      for (let k=0;k<4;k++){ if (!t.row[k]) continue; const a1=a0+t.row[k]/tot*Math.PI*2; ctx.fillStyle=RES[k][1]; ctx.beginPath(); ctx.moveTo(x,y); ctx.arc(x,y,R,a0,a1); ctx.closePath(); ctx.fill(); a0=a1; }
-      ctx.strokeStyle='rgba(0,0,0,.85)'; ctx.lineWidth=1.2; ctx.beginPath(); ctx.arc(x,y,R,0,Math.PI*2); ctx.stroke(); }
-    else { ctx.fillStyle='rgba(0,0,0,.45)'; ctx.beginPath(); ctx.arc(x,y,R*.7,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='rgba(0,0,0,.8)'; ctx.lineWidth=4; ctx.stroke(); ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke(); }
-    trHits.push({x, y, r:t.out?R:R*.7, t}); }
-  ctx.restore();
-}
-function trHitHtml(mx,my){
-  if (!trHits.length) return ''; const now=Date.now();
-  const hits=trHits.filter(h=>Math.hypot(h.x-mx,h.y-my)<=h.r+3); if (!hits.length) return '';
-  return hits.slice(0,4).map(({t})=>{ const S=trd.v[t.sk], load=t.row.slice(0,4).map((n,k)=>n?`${fmt(n)} ${RES[k][0].toLowerCase()}`:'').filter(Boolean).join(', ')||'nothing';
-    if (t.out){ const a=t.dep+t.T; return `<b>Merchants → ${esc(t.r.name)}</b>\nfrom ${esc(S.name)} (${esc(t.sk)})\n${t.row[5]||'?'} merchants carrying ${load}\nleft ${trClock(t.dep)} · arrives <b>${trClock(a)}</b> server time (in ${hms((a-now)/1000)})\nyour time ${trLocal(a)}`; }
-    const b=t.dep+2*t.T; return `<b>Merchants returning → ${esc(S.name)}</b>\ndelivered ${load} to ${esc(t.r.name)} at ${trClock(t.dep+t.T)}\n${t.row[5]||'?'} merchants, empty · back <b>${trClock(b)}</b> server time (in ${hms((b-now)/1000)})`; }).join('\n\n')
-    +(hits.length>4?`\n\n+${hits.length-4} more here`:'');
-}
-
-// ---------- village builder: a build order per tribe, field layout and village role ----------
-// Levels are tracked per village in this browser (localStorage); a step is done when the levels reach it.
-// Building data follows Travian: Legends (prerequisites and max levels). The order is a planning guide, not a simulation.
-const BLD_KEY=SK('builder');
-const FT=[['wood','Woodcutters','woodcutter'],['clay','Clay Pits','clay pit'],['iron','Iron Mines','iron mine'],['crop','Croplands','cropland']];
-const LAYOUTS=['4-4-4-6','3-4-5-6','3-5-4-6','4-3-5-6','4-5-3-6','5-3-4-6','5-4-3-6','4-4-3-7','4-3-4-7','3-4-4-7','3-3-3-9','1-1-1-15'];
-const WALLS={1:'City Wall',2:'Earth Wall',3:'Palisade',6:'Stone Wall',7:'Makeshift Wall',8:'Defensive Wall'};
-// id: [name, max level, prerequisites {id: level}; 'f:crop' = one cropland at that level]
-const BLD={
-  mb:['Main Building',20,{}], rp:['Rally Point',20,{}], wh:['Warehouse',20,{mb:1}], gr:['Granary',20,{mb:1}], cr:['Cranny',10,{}],
-  wall:['Wall',20,{}], bar:['Barracks',20,{mb:3,rp:1}], mkt:['Marketplace',20,{mb:3,wh:1,gr:1}], emb:['Embassy',20,{mb:1}],
-  aca:['Academy',20,{mb:3,bar:3}], smi:['Smithy',20,{mb:3,aca:1}], sta:['Stable',20,{smi:3,aca:5}], ws:['Workshop',20,{mb:5,aca:10}],
-  res:['Residence',20,{mb:5}], pal:['Palace',20,{mb:5,emb:1}], cc:['Command Center',20,{mb:5}],
-  th:['Town Hall',20,{mb:10,aca:10}], ts:['Tournament Square',20,{rp:15}], to:['Trade Office',20,{mkt:20,sta:10}], hm:["Hero's Mansion",20,{mb:3,rp:1}],
-  gm:['Grain Mill',5,{'f:crop':5,mb:5}], bk:['Bakery',5,{'f:crop':10,mb:5,gm:5}], sm:['Sawmill',5,{'f:wood':10,mb:5}], by:['Brickyard',5,{'f:clay':10,mb:5}], fo:['Iron Foundry',5,{'f:iron':10,mb:5}],
-  hos:['Hospital',20,{mb:10,aca:15}], sl:["Stonemason's Lodge",20,{mb:5,pal:3}],
-  trap:['Trapper',20,{rp:1}], hdt:['Horse Drinking Trough',20,{rp:10,sta:20}], brew:['Brewery',20,{rp:10,gr:20}], ww:['Waterworks',20,{hm:10}],
-};
-const bName=(id,tribe)=>id==='wall'?(WALLS[tribe]||'Wall'):BLD[id][0];
-const NOTE={cr:'hides resources from raids while you are small', rp:'needed for barracks', res:'residence 10 gives 2 settler slots for a new village',
-  pal:'palace 10 / 15 / 20 for settler slots', cc:'Huns: command center replaces the residence', mkt:'send and trade resources', ts:'faster troops beyond 20 fields',
-  ws:'rams and catapults', to:'merchants carry more', hos:'heals part of the troops lost in battle', sl:'capital only: buildings harder to destroy',
-  bar:'infantry', sta:'cavalry', smi:'weapon and armour upgrades for the units you train', aca:'research units', emb:'culture points; joins an alliance', wall:'defence bonus for the troops in the village', th:'celebrations for culture points', hdt:'Romans: less crop upkeep for cavalry', trap:'Gauls: catches attackers',
-  ww:'Egyptians: stronger oasis bonuses', brew:'Teutons (capital): stronger attacks', gm:'+5% crop per level', bk:'+5% crop per level', sm:'+5% wood per level', by:'+5% clay per level', fo:'+5% iron per level'};
-const ROLES={off:'Offence', def:'Defence', sup:'Support / economy'};
-// Orders follow Travian's own guides (support.travian.com, Game Guides):
-//  - every village starts with "Developing resource villages": main building 10, all fields 2, rally point, one cropland 5, storage, marketplace,
-//    residence 1 against conquest, main building 14–15
-//  - economy before army: all fields 8, one of each 10 with the resource buildings to 3, all fields 9, all 10 with the resource buildings to 5;
-//    15-croppers build only the grain mill and bakery
-//  - offence ("Operational hammer"): barracks, stable and workshop running non-stop, smithy, tournament square, hospital; no great barracks/stable
-//  - defence ("Defensive play"): infantry bulk, about 1 stable per 3–4 barracks (Romans none), tournament square ~15, hospital, high wall
-//  - support / economy: storage, marketplace 20, trade office, academy, town hall for celebrations, cheap culture-point buildings
-//  - capital: main building 20 first, fields above 10, stonemason's lodge, palace
-function bldTemplate(role, tribe, cap, crop){
-  const settle = tribe===7 && !cap ? 'cc' : cap ? 'pal' : 'res', c15 = crop>=15;
-  const res3 = c15 ? [['gm',3]] : [['sm',3],['by',3],['fo',3],['gm',3]];
-  const res5 = c15 ? [['gm',5],['bk',5]] : [['sm',5],['by',5],['fo',5],['gm',5],['bk',5]];
-  // opening for every village
-  const T=[ ['mb',3], ['f',1], ['mb',5], ['f',2], ['rp',1], ['f1',5,3], ['wh',3], ['gr',2], ['mb',10], ['mkt',1], [settle,1], ['wh',5], ['gr',3] ];
-  if (cap) T.push(['mb',15], ['f',5], ['mb',20], ['wh',8], ['gr',8]);
-  else T.push(['mb',14], ['wh',8], ['gr',5], ['f',5], ['mb',15]);
-  const eco = [ ['f',8], ['f1',10], ...res3, ['wh',12], ['gr',10], ['f',9], ['f',10], ...res5 ];
-  if (role==='off') T.push(
-    ['bar',1], ['f',6], ['aca',5], ['smi',3], ['bar',5], ['f',7], ...(cap?[]:[['mb',20]]), ['sta',1],
-    ...eco.slice(0,2), ['bar',10], ['aca',10], ['sta',10], ['ws',1], ...eco.slice(2),
-    ['bar',15], ['sta',15], ['smi',10], ['ws',10], ['rp',10], ['ts',10], ['hos',5], ['wh',15], ['gr',15],
-    ['bar',20], ['sta',20], ['ws',20], ['smi',20], ['ts',15], ['hos',10], ['rp',20], ['aca',20], [settle,10],
-    ...(tribe===1?[['hdt',10]]:[]), ...(tribe===2&&cap?[['brew',10]]:[]),
-    ['ts',20], ['wh',20], ['gr',20], ['hos',20], ['wall',10], ...(tribe===1?[['hdt',20]]:[]));
-  else if (role==='def') T.push(
-    ['bar',1], ['wall',3], ...(tribe===3?[['trap',3]]:[]), ['f',6], ['aca',5], ['smi',3], ['bar',5], ['f',7], ...(cap?[]:[['mb',20]]),
-    ['wall',8], ...eco.slice(0,2), ['bar',10], ['smi',10], ...(tribe===3?[['trap',10]]:[]), ...eco.slice(2),
-    ...(tribe===6?[['hm',10], ['ww',5]]:[]),
-    ['bar',15], ['smi',15], ...(tribe===1?[]:[['sta',5]]), ['wall',15], ['wh',15], ['gr',15], ['rp',15], ['ts',10], ['hos',5],
-    ['bar',20], ['smi',20], ...(tribe===1?[]:[['sta',10]]), ['ts',15], ['hos',10], ['wall',20], [settle,10],
-    ...(tribe===6?[['ww',15]]:[]), ...(tribe===3?[['trap',20]]:[]), ['wh',20], ['gr',20], ['hos',15], ...(tribe===6?[['ww',20]]:[]));
-  else T.push(
-    ...eco.slice(0,2), ...res3, ['mkt',5], ['emb',1], ['f',9], ['wh',12], ['gr',12], ['f',10], ...res5, ...(cap?[]:[['mb',20]]),
-    ['mkt',10], ['aca',10], ['th',1], ['rp',10], ['wall',5], ['bar',3], ['smi',3], ['sta',3], ['emb',5],
-    ['th',10], ['to',5], ['mkt',15], ['wh',15], ['gr',15], [settle,10], ['aca',15], ['mkt',20], ['to',10], ['wall',10], ['emb',10],
-    ...(tribe===6?[['hm',10], ['ww',10]]:[]), ['aca',20], ['th',15], ['to',15], ['wh',20], ['gr',20], ['th',20], ['to',20]);
-  // capital: fields go past 10, buildings harder to destroy, palace for settlers / chiefs
-  if (cap) T.push(['pal',10], ['sl',10], ['ft','crop',c15?13:12], ...(c15?[]:[['f',12]]), ['pal',15], ['ft','crop',c15?16:15], ['sl',20], ['pal',20], ...(c15?[]:[['f',15]]), ['ft','crop',c15?20:18]);
-  return T;
-}
-const layoutCounts=l=>l.split('-').map(Number);
-// expand the template into single steps; prerequisites are put in front of what needs them
-function bldPlan(v){
-  const cnt=layoutCounts(v.layout), crop=cnt[3], order=crop>=9?[3,0,1,2]:[0,1,2,3], tribe=+v.tribe, fmax=v.cap?20:10;
-  const sim={f:cnt.map(n=>n?0:99), hi:cnt.map(n=>n?0:99), b:{mb:1}}, steps=[];
-  // all fields of a type to n / the best field of a type to n (one-field steps are only needed while not all fields are there yet)
-  const fstep=(t,n)=>{ n=Math.min(n,fmax); if (!cnt[t] || sim.f[t]>=n) return; steps.push({k:'f', t, lvl:n, from:sim.f[t]}); sim.f[t]=n; sim.hi[t]=Math.max(sim.hi[t],n); };
-  const ostep=(t,n,why)=>{ n=Math.min(n,fmax); if (!cnt[t] || sim.hi[t]>=n) return; if (cnt[t]===1) return fstep(t,n); steps.push({k:'f', t, lvl:n, one:true, from:sim.hi[t], why}); sim.hi[t]=n; };
-  const bstep=(id,lvl,why)=>{ const B=BLD[id]; lvl=Math.min(lvl,B[1]); if ((sim.b[id]||0)>=lvl) return;
-    for (const [p,pl] of Object.entries(B[2])){ if (p.startsWith('f:')) ostep(FT.findIndex(f=>f[0]===p.slice(2)), pl, bName(id,tribe)); else bstep(p, pl, bName(id,tribe)); }
-    steps.push({k:'b', id, lvl, from:sim.b[id]||0, why}); sim.b[id]=lvl; };
-  for (const s of bldTemplate(v.role, tribe, v.cap, crop)){
-    if (s[0]==='f') for (const t of order) fstep(t, s[1]);
-    else if (s[0]==='f1') for (const t of (s[2]!=null?[s[2]]:order)) ostep(t, s[1]);
-    else if (s[0]==='ft') fstep(FT.findIndex(f=>f[0]===s[1]), s[2]);
-    else bstep(s[0], s[1]); }
-  for (const t of order) fstep(t, 10);
-  return steps;
-}
-// ----- villages saved in this browser -----
-function bldNew(name){ return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,6), name:name||'My village', tribe:'1', layout:'4-4-4-6', role:'off', cap:false, f:[[],[],[],[]], b:{mb:1}}; }
-let bst={cur:'', v:[]}; try{ bst=Object.assign(bst, JSON.parse(localStorage.getItem(BLD_KEY)||'{}')); }catch(e){}
-if (!bst.v.length){ const v=bldNew(); bst.v=[v]; bst.cur=v.id; }
-const bCur=()=>bst.v.find(v=>v.id===bst.cur)||bst.v[0];
-function bSave(){ try{ localStorage.setItem(BLD_KEY, JSON.stringify(bst)); }catch(e){} }
-// field levels: one number per field of each type (missing = 0)
-function fLv(v,t){ const n=layoutCounts(v.layout)[t], a=v.f[t]||[]; return Array.from({length:n},(_,i)=>+a[i]||0); }
-const fMin=(v,t)=>{ const a=fLv(v,t); return a.length?Math.min(...a):99; }, fMaxLv=(v,t)=>{ const a=fLv(v,t); return a.length?Math.max(...a):99; };
-const stepKey=s=>s.k==='f'?`f${s.t}:${s.lvl}${s.one?'o':''}`:`${s.id}:${s.lvl}`, isSkip=(v,s)=>(v.skip||[]).includes(stepKey(s));
-const stepDone=(v,s)=>s.k==='f' ? (s.one?fMaxLv(v,s.t):fMin(v,s.t))>=s.lvl : (+v.b[s.id]||0)>=s.lvl;
-function stepTxt(s,tribe){ return s.k==='f' ? (s.one?`<b>One ${FT[s.t][2]}</b> to level ${s.lvl}`:`<b>All ${FT[s.t][1].toLowerCase()}</b> to level ${s.lvl}`) : `<b>${esc(bName(s.id,tribe))}</b> to level ${s.lvl}`; }
-let bHideDone=false, bOpenLv=false;
-function renderBuilder(){
-  const v=bCur(), tribe=+v.tribe, steps=bldPlan(v), done=steps.map(s=>stepDone(v,s)), skip=steps.map((s,i)=>!done[i]&&isSkip(v,s));
-  const nd=done.filter(Boolean).length, nk=skip.filter(Boolean).length, nx=steps.findIndex((s,i)=>!done[i]&&!skip[i]);
-  fEl('bVil').innerHTML=bst.v.map(x=>`<option value="${x.id}"${x.id===v.id?' selected':''}>${esc(x.name)}</option>`).join('');
-  if (document.activeElement!==fEl('bName')) fEl('bName').value=v.name;
-  fEl('bTribe').innerHTML=Object.entries(TRIBES).filter(([id])=>id!=='5').map(([id,[n]])=>`<option value="${id}"${id===String(v.tribe)?' selected':''}>${n}</option>`).join('');
-  fEl('bLayout').innerHTML=LAYOUTS.map(l=>`<option${l===v.layout?' selected':''}>${l}${l==='1-1-1-15'?' (15c)':l==='3-3-3-9'?' (9c)':''}</option>`).join('');
-  fEl('bLayout').value=v.layout;
-  fEl('bRole').querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.r===v.role));
-  fEl('bCap').checked=!!v.cap; fEl('bHide').checked=bHideDone;
-  const slots=new Set(steps.filter(s=>s.k==='b' && !['rp','wall'].includes(s.id)).map(s=>s.id)).size;
-  fEl('bSum').innerHTML=`<div class="bprog"><span style="width:${(100*nd/steps.length).toFixed(1)}%"></span><span class="sk" style="width:${(100*nk/steps.length).toFixed(1)}%"></span></div>
-    <span><b>${nd}</b> of ${steps.length} steps done</span>`+(nk?` · <span class="tr">${nk} skipped</span>`:'')+(nx>=0?` · next: ${stepTxt(steps[nx],tribe)}`:' · <span class="ok">all done</span>')+
-    ` · <span class="tr" title="Building slots in the village centre, not counting the rally point and wall">uses ${slots} of 22 building slots</span>`;
-  let rows='', shown=0;
-  steps.forEach((s,i)=>{ if (bHideDone && (done[i]||skip[i])) return; shown++;
-    const why=s.why?`<span class="tr">for ${esc(s.why)}</span>`:(s.k==='b'&&NOTE[s.id]&&s.from===0?`<span class="tr">${esc(NOTE[s.id])}</span>`:'');
-    const st=done[i]?'<span class="bst done">✓ done</span>':skip[i]?'<span class="bst skip">skipped</span>':'';
-    rows+=`<tr class="${done[i]?'done':skip[i]?'skipped':''}${i===nx?' next':''}"><td><input type="checkbox" data-i="${i}"${done[i]?' checked':''} title="Built"></td><td class="num tr">${i+1}</td>
-      <td>${s.k==='f'?'<span class="kind fk">fields</span>':''}${stepTxt(s,tribe)} <span class="tr">from ${s.from}</span> ${st}</td><td>${why}</td>
-      <td class="bskc">${done[i]?'':`<button class="ghost sm" data-skip="${i}" title="${skip[i]?'Plan this step again':'Leave this step out: it stays in the list as skipped and is not next'}">${skip[i]?'Unskip':'Skip'}</button>`}</td></tr>`; });
-  fEl('bSteps').tBodies[0].innerHTML=rows||'<tr><td colspan="5"><div class="aempty">Everything in this plan is built or skipped.</div></td></tr>';
-  renderBLevels(v, steps);
-}
-function renderBLevels(v, steps){
-  const tribe=+v.tribe, ids=[...new Set(['mb','rp','wall', ...steps.filter(s=>s.k==='b').map(s=>s.id), ...Object.keys(v.b).filter(k=>+v.b[k]>0)])];
-  fEl('bLevels').innerHTML=`<div class="blv">`+FT.map(([k,n],t)=>{ const a=fLv(v,t); return a.length?`<div class="bfr"><span class="bl">${n}</span>${a.map((x,i)=>`<input type="number" min="0" max="20" data-ft="${t}" data-fi="${i}" value="${x}">`).join('')}</div>`:''; }).join('')+`</div>
-    <div class="bbg">${ids.map(id=>`<label>${esc(bName(id,tribe))} <input type="number" min="0" max="${BLD[id][1]}" data-b="${id}" value="${+v.b[id]||0}"></label>`).join('')}</div>`;
-}
-// ----- events -----
-fEl('bVil').onchange=e=>{ bst.cur=e.target.value; bSave(); renderBuilder(); };
-fEl('bName').addEventListener('input', e=>{ bCur().name=e.target.value||'My village'; bSave(); const o=fEl('bVil').selectedOptions[0]; if (o) o.textContent=bCur().name; });
-fEl('bAdd').onclick=()=>{ const p=bCur(), v=bldNew('Village '+(bst.v.length+1)); v.tribe=p.tribe; bst.v.push(v); bst.cur=v.id; bSave(); renderBuilder(); fEl('bName').select(); };
-fEl('bDel').onclick=()=>{ const v=bCur(); if (!confirm(`Delete "${v.name}" and its levels from this browser?`)) return; bst.v=bst.v.filter(x=>x!==v); if (!bst.v.length) bst.v=[bldNew()]; bst.cur=bst.v[0].id; bSave(); renderBuilder(); };
-fEl('bTribe').onchange=e=>{ bCur().tribe=e.target.value; bSave(); renderBuilder(); };
-fEl('bLayout').onchange=e=>{ bCur().layout=e.target.value; bSave(); renderBuilder(); };
-fEl('bRole').onclick=e=>{ const b=e.target.closest('button'); if (!b) return; bCur().role=b.dataset.r; bSave(); renderBuilder(); };
-fEl('bCap').onchange=e=>{ bCur().cap=e.target.checked; bSave(); renderBuilder(); };
-fEl('bHide').onchange=e=>{ bHideDone=e.target.checked; renderBuilder(); };
-// ticking a step raises the levels to it; unticking lowers them to where the step starts
-fEl('bSteps').tBodies[0].addEventListener('click', e=>{ const b=e.target.closest('button[data-skip]'); if (!b) return; const v=bCur(), k=stepKey(bldPlan(v)[+b.dataset.skip]);
-  v.skip=v.skip||[]; v.skip=v.skip.includes(k)?v.skip.filter(x=>x!==k):[...v.skip,k]; bSave(); renderBuilder(); });
-fEl('bSteps').tBodies[0].addEventListener('change', e=>{ const i=e.target.dataset.i; if (i==null) return; const v=bCur(), s=bldPlan(v)[+i], on=e.target.checked;
-  if (s.k==='f' && s.one){ const a=fLv(v,s.t), i=a.indexOf(Math.max(...a)); a[i]=on?Math.max(a[i],s.lvl):Math.min(a[i],s.from); v.f[s.t]=a; }
-  else if (s.k==='f'){ v.f[s.t]=fLv(v,s.t).map(x=>on?Math.max(x,s.lvl):Math.min(x,s.from)); }
-  else v.b[s.id]=on?Math.max(+v.b[s.id]||0,s.lvl):Math.min(+v.b[s.id]||0,s.from);
-  bSave(); renderBuilder(); });
-fEl('bLevels').addEventListener('change', e=>{ const el=e.target, v=bCur(), n=Math.max(0,Math.min(+el.max||20, Math.round(+el.value||0)));
-  if (el.dataset.ft!=null){ const t=+el.dataset.ft, a=fLv(v,t); a[+el.dataset.fi]=n; v.f[t]=a; } else if (el.dataset.b) v.b[el.dataset.b]=n; else return;
-  bSave(); renderBuilder(); });
-fEl('bReset').onclick=()=>{ if (!confirm('Set every level of this village back to a new village (main building 1, rest 0)?')) return; const v=bCur(); v.f=[[],[],[],[]]; v.b={mb:1}; bSave(); renderBuilder(); };
-// ----- reading pasted page text -----
-// Looks for "<building or field name> … level N" (building pages, the construction list, tooltips). Fields of one type are filled
-// in the order they appear. Several pages can be pasted after each other.
-const B_ALIAS=Object.assign({}, ...Object.entries(BLD).map(([id,[n]])=>({[n.toLowerCase()]:id})), ...Object.values(WALLS).map(n=>({[n.toLowerCase()]:'wall'})),
-  {'mainbuilding':'mb','main bldg':'mb','rallypoint':'rp','heros mansion':'hm',"hero’s mansion":'hm','great warehouse':null,'great granary':null});
-const F_ALIAS={woodcutter:0,'clay pit':1,'iron mine':2,cropland:3,'crop field':3,'grain field':3,forester:0,lumber:null};
-// The Resources page copies its 18 field levels as one run of digits in slot order ("101010…" = all at 10).
-// Field types sit in fixed slots for each layout (1 wood, 2 clay, 3 iron, 4 crop); only the layouts known here can be mapped,
-// for the others the levels are used only when all fields share one level.
-const SLOTS={'3-3-3-9':'441442344334414212','3-4-5-6':'341322344334414212','4-4-4-6':'141322344334414212','4-5-3-6':'141222344334414212','5-3-4-6':'141312344334414212','1-1-1-15':'441344444444444244'};
-function fieldDigits(text, max){
-  const line=text.split('\n').map(l=>l.trim()).find(l=>/^\d{18,40}$/.test(l)); if (!line) return null;
-  // split into exactly 18 levels (0…max), taking two-digit levels where the count allows
-  const memo=new Map(), go=(i,k)=>{ if (i===line.length) return k===18?[]:null; if (k===18) return null; const key=i+','+k; if (memo.has(key)) return memo.get(key);
-    let r=null; if (line[i]!=='0' && i+1<line.length && +line.slice(i,i+2)<=max){ const t=go(i+2,k+1); if (t) r=[+line.slice(i,i+2), ...t]; }
-    if (!r){ const t=go(i+1,k+1); if (t) r=[+line[i], ...t]; } memo.set(key,r); return r; };
-  return go(0,0)||{bad:line};
-}
-function bldParse(text){
-  text=text.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'');
-  const names=[...Object.keys(B_ALIAS), ...Object.keys(F_ALIAS)].filter(Boolean).sort((a,b)=>b.length-a.length).map(s=>s.replace(/[.*+?^${}()|[\]\\’']/g,m=>m==='’'||m==="'"?"['’]?":'\\'+m));
-  // the level may run straight into a time ("Woodcutter Level 92:01:42 hrs." = level 9, 2:01:42 left)
-  const re=new RegExp(`(${names.join('|')})s?\\s*[\\(\\[:–-]?\\s*(?:level|lvl\\.?|lv\\.?|stufe|nivel|stopnja)\\s*(\\d{1,2}?)(?=(?:[1-9]\\d?|0):\\d\\d:\\d\\d|[^\\d]|$)`,'gi');
-  const b={}, f=[[],[],[],[]], queue=[]; let m, n=0;
-  while ((m=re.exec(text))){ const k=m[1].toLowerCase().replace(/['’]/g,''), lvl=+m[2]; n++;
-    // construction list: being built, not built yet
-    const line=text.slice(text.lastIndexOf('\n', m.index)+1, (text.indexOf('\n', m.index)+1||text.length+1)-1);
-    if (/done at|hrs\.|\d:\d\d:\d\d/i.test(line)){ queue.push(m[1].replace(/^cancel/i,'')+' to '+lvl); continue; }
-    const fk=Object.keys(F_ALIAS).find(a=>a.replace(/['’]/g,'')===k); if (fk!=null && F_ALIAS[fk]!=null){ f[F_ALIAS[fk]].push(lvl); continue; }
-    const bk=Object.keys(B_ALIAS).find(a=>a.replace(/['’]/g,'')===k), id=bk&&B_ALIAS[bk]; if (id) b[id]=Math.max(b[id]||0,lvl); }
-  return {b, f, n, queue};
-}
-fEl('bRead').onclick=()=>{ const v=bCur(), text=fEl('bText').value, r=bldParse(text), out=[], warn=[];
-  const fd=fieldDigits(text.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,''), v.cap?20:10);
-  if (fd && fd.bad) warn.push(`The field levels (${esc(fd.bad)}) could not be split into 18 fields.`);
-  else if (fd){ r.f=[[],[],[],[]];   // the slot run is the whole truth for fields; ignore a field named in an info box
-    const sl=SLOTS[v.layout];
-    if (sl){ fd.forEach((l,i)=>r.f[+sl[i]-1].push(l)); }
-    else if (fd.every(l=>l===fd[0])){ layoutCounts(v.layout).forEach((n,t)=>{ for (let i=0;i<n;i++) r.f[t].push(fd[0]); }); }
-    else warn.push(`Read 18 field levels (${fd.join(' ')}), but which slot holds which field is not known here for ${v.layout}: set the fields by hand under <b>Current levels</b>.`); }
-  for (const [id,l] of Object.entries(r.b)){ v.b[id]=l; out.push(bName(id,+v.tribe)+' '+l); }
-  r.f.forEach((a,t)=>{ if (!a.length) return; const cur=fLv(v,t); a.slice(0,cur.length).forEach((l,i)=>cur[i]=l); v.f[t]=cur; out.push(`${FT[t][1]} ${a.join(' ')}`); });
-  fEl('bMsg').innerHTML = (out.length ? `Read: ${esc(out.join(' · '))}` : '<span class="warn">No levels found in this text.</span> Paste the <b>Resources</b> page for the fields, or a building\'s own page for that building.')+(r.queue.length?`<br><span class="tr">Under construction, not counted yet: ${esc(r.queue.join(', '))}</span>`:'')+(warn.length?'<br><span class="warn">'+warn.join('<br>')+'</span>':'');
-  if (out.length){ fEl('bText').value=''; bSave(); renderBuilder(); } };
 
 // ---------- shareable links: map settings live in the URL's query string ----------
 // Only settings that differ from the defaults are written. A link with any of these parameters

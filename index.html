@@ -245,12 +245,12 @@
 <div id="trade" hidden>
   <div class="pwrap">
     <div class="phead"><h2>Trade routes</h2><span class="note">from the game's Trade routes pages you paste · kept in this browser only</span>
-      <div class="pbtns"><span class="seg" id="trPer" title="Show amounts per hour or per day"><button data-p="h">Per hour</button><button data-p="d">Per day</button></span><label class="tgl" title="Draw the routes and the merchants on the road on the Map tab"><input type="checkbox" id="trMap"> Show on map</label><button id="trShow" title="Open the Map tab zoomed to your routes">Go to map</button><button id="trClear" class="ghost" title="Forget all pasted trade routes">Clear all</button></div></div>
+      <div class="pbtns"><wa-radio-group id="trPer" orientation="horizontal" size="s" value="h" title="Show amounts per hour or per day"><wa-radio appearance="button" value="h">Per hour</wa-radio><wa-radio appearance="button" value="d">Per day</wa-radio></wa-radio-group><wa-switch id="trMap" size="s" title="Draw the routes and the merchants on the road on the Map tab">Show on map</wa-switch><wa-button id="trShow" size="s" appearance="outlined" title="Open the Map tab zoomed to your routes">Go to map</wa-button><wa-button id="trClear" size="s" appearance="plain" variant="danger" title="Forget all pasted trade routes">Clear all</wa-button></div></div>
     <div class="pcard">
       <header><h3>Paste a village's trade routes</h3><span class="note">one village per paste · pasting a village again replaces its routes</span></header>
       <div class="note">In the game open the <b>Marketplace → Trade routes</b> of a village, select the whole page (<b>⌘A</b> / <b>Ctrl+A</b>), copy it and paste it below. The village list on the right of the page is needed to know where each village is. Nothing is sent anywhere.</div>
-      <textarea id="trText" class="pnotes" style="min-height:70px;margin-top:6px" placeholder="To: …&#10;Travel time: 01:12:29h&#10;…"></textarea>
-      <div class="bar" style="justify-content:flex-start;margin-top:6px"><button id="trRead" class="primary">Read trade routes</button></div>
+      <wa-textarea id="trText" class="paste" rows="3" size="s" placeholder="To: …&#10;Travel time: 01:12:29h&#10;…"></wa-textarea>
+      <div class="bar" style="justify-content:flex-start;margin-top:6px"><wa-button id="trRead" size="s" variant="brand">Read trade routes</wa-button></div>
       <div class="pmsg" id="trMsg"></div>
     </div>
     <div class="asum" id="trSum"></div>
@@ -266,32 +266,32 @@
     <div class="phead"><h2>Village builder</h2><span class="note">a build order for your village · tick what is built · kept in this browser only</span></div>
     <div class="pcard">
       <div class="fctl" style="margin-top:0">
-        <label>Village <select id="bVil"></select></label>
-        <label>Name <input type="text" id="bName" style="width:150px"></label>
-        <button id="bAdd" title="Plan another village">+ Village</button><button id="bDel" class="ghost" title="Delete this village from the builder">Delete</button>
+        <span class="fl">Village <wa-select id="bVil" size="s" style="width:12rem"></wa-select></span>
+        <span class="fl">Name <wa-input id="bName" size="s" style="width:12rem"></wa-input></span>
+        <wa-button id="bAdd" size="s" appearance="outlined" title="Plan another village">+ Village</wa-button><wa-button id="bDel" size="s" appearance="plain" variant="danger" title="Delete this village from the builder">Delete</wa-button>
       </div>
       <div class="fctl">
-        <label>Tribe <select id="bTribe"></select></label>
-        <label title="Number of woodcutters - clay pits - iron mines - croplands">Fields <select id="bLayout"></select></label>
-        <span class="seg" id="bRole"><button data-r="off">Offence</button><button data-r="def">Defence</button><button data-r="sup" title="Economy village: marketplace, trade office, resource bonus buildings, settlers and celebrations">Support / economy</button></span>
-        <label title="Capital: main building 20 first, a palace instead of a residence, fields past level 10 (croplands highest), stonemason’s lodge; Teutons also get a brewery in an offence capital"><input type="checkbox" id="bCap"> capital</label>
+        <span class="fl">Tribe <wa-select id="bTribe" size="s" style="width:9rem"></wa-select></span>
+        <span class="fl" title="Number of woodcutters - clay pits - iron mines - croplands">Fields <wa-select id="bLayout" size="s" style="width:9rem"></wa-select></span>
+        <wa-radio-group id="bRole" orientation="horizontal" size="s" value="off"><wa-radio appearance="button" value="off">Offence</wa-radio><wa-radio appearance="button" value="def">Defence</wa-radio><wa-radio appearance="button" value="sup" title="Economy village: marketplace, trade office, resource bonus buildings, settlers and celebrations">Support / economy</wa-radio></wa-radio-group>
+        <wa-checkbox id="bCap" size="s" title="Capital: main building 20 first, a palace instead of a residence, fields past level 10 (croplands highest), stonemason’s lodge; Teutons also get a brewery in an offence capital">capital</wa-checkbox>
       </div>
       <div class="bsum" id="bSum"></div>
     </div>
     <div class="pcard">
       <header><h3>Paste from the game</h3><span class="note">select all (Ctrl+A / ⌘A) on a game page, copy, paste here · the text is read in this browser and not kept</span></header>
       <div class="note" style="margin-top:4px"><b>Fields:</b> paste the <b>Resources</b> page (pick the right field layout first). <b>Buildings:</b> the village centre page has no levels in its text, so open a building and paste its page (it says e.g. "Main Building Level 15"); several building pages can be pasted one after another. Anything else: tick the steps or set it under Current levels.</div>
-      <textarea id="bText" class="pnotes" style="min-height:70px;margin-top:6px" placeholder="Paste the page text here…"></textarea>
-      <div class="bar" style="justify-content:flex-start;margin-top:6px"><button id="bRead" class="primary">Read levels</button></div>
+      <wa-textarea id="bText" class="paste" rows="3" size="s" placeholder="Paste the page text here…"></wa-textarea>
+      <div class="bar" style="justify-content:flex-start;margin-top:6px"><wa-button id="bRead" size="s" variant="brand">Read levels</wa-button></div>
       <div class="pmsg" id="bMsg"></div>
     </div>
     <div class="pcard">
-      <header><h3>Build order</h3><span class="note">top to bottom · ticking a step sets the levels to it, unticking sets them back</span><label class="note" style="margin-left:auto"><input type="checkbox" id="bHide"> hide done and skipped</label></header>
+      <header><h3>Build order</h3><span class="note">top to bottom · ticking a step sets the levels to it, unticking sets them back</span><wa-checkbox id="bHide" size="s" style="margin-left:auto">hide done and skipped</wa-checkbox></header>
       <div class="tw"><table class="ptab ftab" id="bSteps"><thead><tr><th style="width:28px"></th><th class="num" style="width:36px">#</th><th>Step</th><th>Why</th><th style="width:64px"></th></tr></thead><tbody></tbody></table></div>
     </div>
-    <details class="pcard" id="bLvBox"><summary><h3 style="display:inline">Current levels</h3> <span class="note">set by ticking steps, pasting, or by hand here</span></summary>
-      <div id="bLevels"></div><div class="bar" style="justify-content:flex-start;margin-top:8px"><button id="bReset" class="ghost">Reset to a new village</button></div>
-    </details>
+    <wa-details class="pcard" id="bLvBox" appearance="plain" icon-placement="start"><span slot="summary"><h3 style="display:inline">Current levels</h3> <span class="note">set by ticking steps, pasting, or by hand here</span></span>
+      <div id="bLevels"></div><div class="bar" style="justify-content:flex-start;margin-top:8px"><wa-button id="bReset" size="s" appearance="plain" variant="danger">Reset to a new village</wa-button></div>
+    </wa-details>
   </div>
 </div>
 <div id="attacks" hidden>
