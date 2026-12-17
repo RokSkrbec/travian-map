@@ -12,7 +12,7 @@ const TA = window.TA = {
   get V(){ return V; },
   get curTab(){ return curTab; }, setTab: t=>setTab(t), draw: ()=>draw(),
   get dragging(){ return !!drag; },
-  names, url: DATA.url, parseXY: t=>parseXY(t), regionAt: (x,y)=>regionAt(x,y), villageAt: (x,y)=>vAt.get((200-y)*N+(x-MIN)),
+  names, url: DATA.url, data: DATA, get plan(){ return plan; }, syncUrl: ()=>syncUrlSoon(), xyHtml: a=>xyHtml(a), wireXY: (box, onChange, onEnter)=>wireXY(box, onChange, onEnter), parseXY: t=>parseXY(t), regionAt: (x,y)=>regionAt(x,y), villageAt: (x,y)=>vAt.get((200-y)*N+(x-MIN)),
   get lastRow(){ return lastRow; }, get highlighted(){ return [...checked].map(r=>names[r]); },   // the last clicked table row; regions highlighted on the map
   buildPicker: (id, onAdd, mode)=>buildPicker(id, onAdd, mode), xyOf: box=>xyOf(box), xySet: (box, xy)=>xySet(box, xy),   // village picker (alliance → player → village, or x|y)
   get ctx(){ return ctx; }, get scale(){ return scale; },
@@ -563,7 +563,7 @@ function setTab(t){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
   const hash=t==='map'?'':'#'+t;
   if (location.hash !== hash) history.replaceState(null,'', location.pathname+location.search+hash);
-  if (t==='plans') renderPlans(); else if (t==='farms') renderFarms(); else if (t==='attacks') renderAttacks(); else if (t==='builder' || t==='trade' || t==='oases') TA.tabs[t]?.render(); else { if (needFit||!(scale>0.5)) { fit(); needFit=false; } applyView(); renderOverlayPanel(); paintBase(); draw(); }
+  if (t==='plans') renderPlans(); else if (t==='attacks') renderAttacks(); else if (t==='farms' || t==='builder' || t==='trade' || t==='oases') TA.tabs[t]?.render(); else { if (needFit||!(scale>0.5)) { fit(); needFit=false; } applyView(); renderOverlayPanel(); paintBase(); draw(); }
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 
@@ -866,7 +866,7 @@ document.getElementById('pTokSave').onclick=async()=>{
   }catch(err){ note.textContent=err.message; }
 };
 function renderOverlayPanel(){
-  if (curTab==='farms') renderFarmTable();   // the farm list's alliance filter uses the plan
+  if (curTab==='farms') TA.tabs.farms?.render();   // the farm list's alliance filter uses the plan
   const el=document.getElementById('ovList');
   if (!plan.alliances.length){ el.innerHTML='<div>No alliance plans yet. Add them in the <a href="#plans" style="color:var(--accent)">Alliance plans</a> tab.</div>'; document.getElementById('ovBadge').textContent=''; renderApPanel(); return; }
   const lbl=(a,ai)=>`<label><input type="checkbox" data-tag="${esc(a.tag)}"${ovOff.has(a.tag)?'':' checked'}>`+
@@ -917,61 +917,13 @@ document.getElementById('apClose').onclick=()=>setSidePanel('');
 function ovChanged(){ try{ localStorage.setItem(OV_KEY, JSON.stringify([...ovOff])); }catch(e){} renderOverlayPanel(); paintBase(); draw(); }
 window.addEventListener('beforeunload',e=>{ if (dirty()){ e.preventDefault(); e.returnValue=''; } });
 
-// ---------- farms & changes (daily snapshots of map.sql, saved by the nightly build) ----------
-const H = DATA.h || {dates:[], vp:[], pp:{}, ev:[]};
-const HL = H.dates.length - 1;                                   // index of today's snapshot
+// ---------- shared by the tables (the farms tab lives in src/tabs/farms.js) ----------
 const dayNum = d => Date.UTC(+d.slice(0,4), +d.slice(5,7)-1, +d.slice(8,10)) / 864e5;
-const shortDate = d => new Date(dayNum(d)*864e5).toLocaleDateString('en-GB', {day:'numeric', month:'short', timeZone:'UTC'});
 // map.sql is generated around midnight UTC, so the snapshot downloaded on day D shows the world at the end of D-1
 const dayOf = d => new Date((dayNum(d)-1)*864e5).toLocaleDateString('en-GB', {day:'numeric', month:'short', timeZone:'UTC'});
-// days without growth: from the last snapshot where the population went up to today.
-// If it never went up in the history we have, it's at least the whole span (atLeast=true).
-function idleOf(s){
-  if (!s || HL<1) return {days:0, atLeast:true, delta:0};
-  let f=s.findIndex(x=>x>=0); if (f<0) f=HL;
-  let k=HL; while (k>f && !(s[k]>=0 && s[k-1]>=0 && s[k]>s[k-1])) k--;
-  return {days:dayNum(H.dates[HL])-dayNum(H.dates[k]), atLeast:k===f, delta:s[HL]-s[f], first:f};
-}
-const plIdle=new Map(), plInfo=new Map();
-for (const v of V){ let p=plInfo.get(v[11]); if(!p){ p={n:0,pop:0}; plInfo.set(v[11],p); } p.n++; p.pop+=v[7]; }
-// A player counts as growing on a day when any of their villages grew, or they founded or conquered one
-// (H.pg, worked out by the build from every snapshot). Not by total population: catapult and conquest
-// losses would hide growth elsewhere.
-for (const uid of plInfo.keys()){ const pp=H.pp[uid], g=H.pg?.[uid]; if (!pp){ plIdle.set(uid, idleOf(null)); continue; }
-  let c=0; plIdle.set(uid, idleOf(pp.map((x,k)=>x<0 ? -1 : (c+=(g && g[k]==='1' && k>0)?1:0)))); }
 const regionAt=(x,y)=>{ const r=grid[(200-y)*N+(x-MIN)]; return r>=0?names[r]:''; };
-// one column per snapshot day: that day's village population, with the change from the day before in ()
-const dDelta=(s,k)=>s && k>0 && s[k]>=0 && s[k-1]>=0 ? s[k]-s[k-1] : null;
-function dayCols(from){ const out=[];
-  for (let k=Math.max(0,from);k<=HL;k++) out.push({k:'d'+k, t:dayOf(H.dates[k]), num:1, day:1,
-    title:`Village population at the end of ${dayOf(H.dates[k])}`+(k>0?` (change during that day)`:''),
-    sv:r=>dDelta(r.s,k)??(r.s&&r.s[k]>=0?0:-1e9),
-    txt:r=>r.s&&r.s[k]>=0 ? r.s[k]+(dDelta(r.s,k)!=null?` (${dDelta(r.s,k)>0?'+':''}${dDelta(r.s,k)})`:'') : '',
-    f:r=>{ if (!r.s || r.s[k]<0) return ''; const d=dDelta(r.s,k);
-      const ch = d==null ? (k>0?' <span class="tr ch">(new)</span>':'') : ` <span class="ch ${d<0?'down':d>0?'up':'tr'}">(${d>0?'+':d<0?'−':''}${fmt(Math.abs(d))})</span>`;
-      return fmt(r.s[k])+ch; }});
-  return out; }
 const TRAVIAN=DATA.url;
-const xyCol={k:'xy', t:'x|y', sv:r=>r.x*1000+r.y, title:'Opens the village on travian.com in a new tab',
-  f:r=>`<a class="tv" href="${TRAVIAN}/position_details.php?x=${r.x}&amp;y=${r.y}" target="_blank" rel="noopener">${r.x}|${r.y} ↗</a>`};
-
-const FARM_KEY=SK('farms');
 const fEl=id=>document.getElementById(id);
-const FDEF={fFrom:'', fIdle:'2', fJudge:'player', fDist:'', fMin:'', fMax:'', fAlly:'nofriend', fIn:'', fQ:'', cSince:'1', cQ:''};
-const FURL={fFrom:'from', fIdle:'idle', fJudge:'judge', fDist:'dist', fMin:'fmin', fMax:'fmax', fAlly:'fally', cSince:'since'};
-let fSort={k:'dist', d:1}, fLimit=200, cLimit=200, cType='new';
-function farmSave(){ const o={}; for (const k in FDEF) o[k]=fEl(k).value; try{ localStorage.setItem(FARM_KEY, JSON.stringify(o)); }catch(e){} }
-function farmUrl(q){ for (const [id,k] of Object.entries(FURL)){ const v=fEl(id).value.trim(); if (v && v!==FDEF[id]) q.set(k,v); } }
-function applyFarmUrl(){
-  const sel=fEl('cSince'); sel.innerHTML='';
-  for (let n=1;n<=Math.max(1,HL);n++) sel.add(new Option((H.dates[HL-n]?`end of ${dayOf(H.dates[HL-n])} `:'')+`(${n} day${n>1?'s':''})`, String(n)));
-  let o={}; try{ o=JSON.parse(localStorage.getItem(FARM_KEY)||'{}'); }catch(e){}
-  const q=new URLSearchParams(location.search);
-  for (const id in FDEF){ const k=FURL[id]; fEl(id).value = (k && q.has(k)) ? q.get(k) : (o[id] ?? FDEF[id]); }
-  if (!fEl('cSince').value) fEl('cSince').value='1';
-  if (!fEl('fIdle').value) fEl('fIdle').value='2';
-  xySet(fEl('fFromXY'), parseXY(fEl('fFrom').value));
-}
 const parseXY=t=>{ const m=String(t).match(/^\s*\(?(-?\d+)\s*[|,\s]\s*(-?\d+)\)?\s*$/); return m?{x:+m[1],y:+m[2]}:null; };
 // coordinates are typed in two fields, x and y; pasting "12|-39" (or "(12|−39)") into either fills both
 const xyHtml=(a='')=>`<span class="xyp"><span class="xl">x</span><input type="text" inputmode="numeric" placeholder="x" data-c="x" ${a}><span class="xl">y</span><input type="text" inputmode="numeric" placeholder="y" data-c="y" ${a}></span>`;
@@ -992,297 +944,7 @@ function gotoXY(x,y){
   setTab('map'); const v=vAt.get((200-y)*N+(x-MIN)); focus=v?[v]:[];
   scale=Math.max(scale,8); ox=main.clientWidth/2-(x-MIN+.5)*scale; oy=main.clientHeight/2-(200-y+.5)*scale; draw();
 }
-function sortTable(rows, cols){
-  const c=cols.find(c=>c.k===fSort.k)||cols[0], key=c.sv||(r=>r[c.k]);
-  return rows.sort((a,b)=>{ const x=key(a), y=key(b); return (typeof x==='string' ? x.localeCompare(y) : x-y)*fSort.d; });
-}
-let FCOLS=[];
 const LAST_KEY=SK('lastrow'); let lastRow=''; try{ lastRow=localStorage.getItem(LAST_KEY)||''; }catch(e){}
-const flCol={k:'fl',t:'Farm list',title:'Which of your pasted farm lists has this village',f:r=>r.fl?`<span class="tag new">${esc(r.fl)}</span>`:''};
-const flOf=(x,y)=>(flAt.get(x+'|'+y)||[]).join(', ');
-const farmCols=()=>[
-  {k:'dist',t:'Dist.',num:1,f:r=>r.dist==null?'':r.dist.toFixed(1), sv:r=>r.dist??1e9, txt:r=>r.dist==null?'':r.dist.toFixed(1)},
-  {k:'vname',t:'Village'}, xyCol,
-  flCol,
-  {k:'region',t:'Region'}, {k:'player',t:'Player'}, {k:'ally',t:'Alliance'},
-  {k:'tribe',t:'Tribe'},
-  {k:'pop',t:'Pop',num:1},
-  {k:'idle',t:'Idle',title:'Days without population growth',num:1,f:r=>(r.atLeast?'≥ ':'')+r.idle+' d', sv:r=>r.idle+(r.atLeast?.5:0), txt:r=>(r.atLeast?'>=':'')+r.idle},
-  ...dayCols(HL-(+fEl('fIdle').value||2)),
-  {k:'pn',t:'Vill.',title:"Player's villages",num:1}, {k:'ppop',t:'Pl. pop',title:'Player population',num:1},
-];
-function farmRows(){
-  const from=parseXY(fEl('fFrom').value), N_=+fEl('fIdle').value||2, judge=fEl('fJudge').value;
-  const maxD=+fEl('fDist').value||0, mn=+fEl('fMin').value||0, mx=+fEl('fMax').value||0, am=fEl('fAlly').value, fin=fEl('fIn').value, q=fEl('fQ').value.trim().toLowerCase();
-  const friends=new Set(plan.alliances.filter(a=>a.kind!=='enemy').map(a=>a.tag)), enemies=new Set(plan.alliances.filter(a=>a.kind==='enemy').map(a=>a.tag));
-  const out=[];
-  V.forEach((v,i)=>{
-    if (v[11]===1 || v[3]===5) return;                                      // Natars
-    if (am==='nofriend' && friends.has(v[6])) return; if (am==='none' && v[6]) return; if (am==='enemy' && !enemies.has(v[6])) return;
-    if (mn && v[7]<mn) return; if (mx && v[7]>mx) return;
-    const fl=flOf(v[0],v[1]); if (fin==='in' && !fl) return; if (fin==='out' && fl) return;
-    const id = judge==='village' ? idleOf(H.vp[i]) : plIdle.get(v[11]);
-    if (!id || id.days<N_) return;
-    const dist = from ? Math.hypot(v[0]-from.x, v[1]-from.y) : null; if (maxD && dist!=null && dist>maxD) return;
-    const p=plInfo.get(v[11]), r={dist, vname:v[4], x:v[0], y:v[1], xy:`${v[0]}|${v[1]}`, region:v[2]>=0?names[v[2]]:'', player:v[5], ally:v[6],
-      tribe:(TRIBES[v[3]]||['?'])[0], pop:v[7], idle:id.days, atLeast:id.atLeast, delta:id.delta,
-      s:H.vp[i], pn:p.n, ppop:p.pop, fl};
-    if (q && !`${r.vname} ${r.player} ${r.ally} ${r.region} ${r.xy}`.toLowerCase().includes(q)) return;
-    out.push(r);
-  });
-  return out;
-}
-// long names are cut with … (full text on hover) so the tables fit the window
-const CUT=new Set(['vname','player','ally','region','list','fl']);
-// with more than 4 date columns the change goes under the population, so the table still fits
-const stackDays=(id, cols)=>fEl(id).classList.toggle('stack', cols.filter(c=>c.day).length>4);
-function tableHtml(cols, rows, limit){
-  const th=cols.map(c=>`<th data-k="${c.k}"${c.title?` title="${esc(c.title)}"`:''} class="${[c.num?'num':'',c.day?'day':'',fSort.k===c.k?'sorted':''].join(' ').trim()}">${c.t}${fSort.k===c.k?(fSort.d>0?' ▲':' ▼'):''}</th>`).join('');
-  const tb=rows.slice(0,limit).map(r=>`<tr${r.xy?` class="fr${r.x+'|'+r.y===lastRow?' last':''}" data-x="${r.x}" data-y="${r.y}"`:''}>`+cols.map(c=>`<td class="${[c.num?'num':'',c.day?'day':'',CUT.has(c.k)?'cut':''].join(' ').trim()}"${CUT.has(c.k)&&r[c.k]?` title="${esc(r[c.k])}"`:''}>${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')+'</tr>').join('');
-  return [`<tr>${th}</tr>`, tb];
-}
-let fRowsCache=[];
-function renderFarmTable(){
-  if (HL<1){ fEl('fNote').innerHTML=`Tracking started with the world at the end of <b>${dayOf(H.dates[0]||new Date().toISOString())}</b>. Each night's map.sql is saved, so players who stop growing show up here once there are at least two days of history.`;
-    fEl('fTab').tHead.innerHTML=''; fEl('fTab').tBodies[0].innerHTML=''; fEl('fMore').hidden=true; return; }
-  FCOLS=farmCols(); const rows=sortTable(farmRows(), FCOLS); fRowsCache=rows;
-  const from=parseXY(fEl('fFrom').value), N_=+fEl('fIdle').value;
-  const pl=new Set(rows.map(r=>r.player)).size;
-  fEl('fNote').innerHTML=`${fmt(rows.length)} villages of ${fmt(pl)} players`+(HL+1<=N_?` · <span class="warn">only ${HL+1} days of history so far, so nobody can show ${N_}+ days yet</span>`:'')+
-    (from?'':' · enter your coordinates in <b>From</b> to sort by distance')+' · click a row to see it on the map';
-  const [h,b]=tableHtml(FCOLS, rows, fLimit); fEl('fTab').tHead.innerHTML=h; fEl('fTab').tBodies[0].innerHTML=b; stackDays('fTab', FCOLS);
-  fEl('fMore').hidden=rows.length<=fLimit; fEl('fMore').textContent=`Show all ${fmt(rows.length)}`;
-}
-const CTYPES={new:'New villages', conq:'Conquered', gone:'Gone', quit:'Deleted accounts', drop:'Pop drops', ally:'Alliance changes'};
-const allyTxt=t=>t?`[${esc(t)}]`:'<span class="note">none</span>';
-const cDistCol={k:'dist',t:'Dist.',num:1,title:'Fields from your village (From, under Potential farms)',sv:r=>r.dist??1e9,f:r=>r.dist==null?'':r.dist.toFixed(1),txt:r=>r.dist==null?'':r.dist.toFixed(1)};
-const CCOLS={
-  new:[{k:'date',t:'Day'},{k:'vname',t:'Village',f:r=>esc(r.vname)+(r.extra?'<span class="tag new">new player</span>':'')},xyCol,cDistCol,flCol,{k:'region',t:'Region'},{k:'player',t:'Player'},{k:'ally',t:'Alliance'},{k:'tribe',t:'Tribe'},{k:'pop',t:'Pop',num:1}],
-  conq:[{k:'date',t:'Day'},{k:'vname',t:'Village'},xyCol,cDistCol,flCol,{k:'region',t:'Region'},{k:'extra',t:'From'},{k:'player',t:'To'},{k:'ally',t:'Alliance'},{k:'pop',t:'Pop',num:1}],
-  gone:[{k:'date',t:'Day'},{k:'vname',t:'Village',f:r=>esc(r.vname)+(r.extra?'<span class="tag">player gone</span>':'')},xyCol,cDistCol,flCol,{k:'region',t:'Region'},{k:'player',t:'Player'},{k:'ally',t:'Alliance'},{k:'pop',t:'Last pop',num:1}],
-  drop:[{k:'date',t:'Last drop'},{k:'vname',t:'Village'},xyCol,cDistCol,flCol,{k:'region',t:'Region'},{k:'player',t:'Player'},{k:'ally',t:'Alliance'},
-    {k:'pop',t:'Pop',num:1},{k:'extra',t:'Lost',num:1,f:r=>`<span class="down">−${fmt(r.extra)}</span>`},{k:'pct',t:'%',num:1,f:r=>`${r.pct}%`}],
-  quit:[{k:'date',t:'Day'},{k:'player',t:'Player'},{k:'ally',t:'Alliance',f:r=>allyTxt(r.ally)},{k:'tribe',t:'Tribe'},{k:'nv',t:'Villages',num:1,title:'Villages that disappeared with the account'},
-    {k:'pop',t:'Last pop',num:1,title:'Population of those villages the day before'},{k:'xy',t:'Biggest',sv:r=>r.x*1000+r.y,title:'Their biggest village (opens on travian.com); the row opens it on the map',f:r=>esc(r.vname)+' '+xyCol.f(r)},
-    {k:'region',t:'Region'},{...cDistCol, title:'Fields from your village (From, under Potential farms) to their nearest village'}],
-  ally:[{k:'date',t:'Day'},{k:'player',t:'Player'},{k:'extra',t:'From',f:r=>allyTxt(r.extra)},{k:'ally',t:'To',f:r=>allyTxt(r.ally)},{k:'pop',t:'Player pop',num:1}],
-};
-function changeRows(){
-  const since=+fEl('cSince').value||1, q=fEl('cQ').value.trim().toLowerCase(), out={new:[],conq:[],gone:[],quit:[],drop:[],ally:[]};
-  const from=parseXY(fEl('fFrom').value), dOf=(x,y)=>from?Math.hypot(x-from.x,y-from.y):null;
-  // population drops: every day-to-day decrease in the window, added up per village (catapults, conquest, …)
-  const st=Math.max(0,HL-since);
-  V.forEach((v,i)=>{ const s=H.vp[i]; if (!s) return; let drop=0, last=-1;
-    for (let k=st;k<=HL;k++){ if (s[k]<0) continue; if (k>st && s[k-1]>=0 && s[k]<s[k-1]){ drop+=s[k-1]-s[k]; last=k; } }
-    if (!drop) return;
-    const r={type:'drop', date:dayOf(H.dates[last]), day:last, x:v[0], y:v[1], xy:`${v[0]}|${v[1]}`, region:v[2]>=0?names[v[2]]:'', vname:v[4], player:v[5], ally:v[6],
-      pop:v[7], fl:flOf(v[0],v[1]), dist:dOf(v[0],v[1]), extra:drop, pct:Math.min(100,Math.round(100*drop/Math.max(...s.slice(st)))), s};
-    if (q && !`${r.vname} ${r.player} ${r.ally} ${r.region} ${r.xy}`.toLowerCase().includes(q)) return;
-    out.drop.push(r); });
-  for (const e of H.ev){ if (e[1]<=HL-since) continue;
-    const r={type:e[0], date:dayOf(H.dates[e[1]]), day:e[1], x:e[2], y:e[3], xy:e[0]==='ally'?'':`${e[2]}|${e[3]}`, region:e[0]==='ally'?'':regionAt(e[2],e[3]),
-      vname:e[4], player:e[5], ally:e[6], pop:e[7], tribe:(TRIBES[e[8]]||[''])[0], extra:e[9], fl:e[0]==='ally'?'':flOf(e[2],e[3]), dist:e[0]==='ally'?null:dOf(e[2],e[3])};
-    if (q && !`${r.vname} ${r.player} ${r.ally} ${r.region} ${r.xy} ${r.extra}`.toLowerCase().includes(q)) continue;
-    out[r.type]?.push(r); }
-  // deleted accounts: players whose villages all vanished (the player is gone from the map the next day, not conquered out)
-  const qm=new Map();
-  for (const e of H.ev){ if (e[0]!=='gone' || !e[9] || e[1]<=HL-since) continue; const k=e[1]+'|'+e[5]; let r=qm.get(k);
-    if (!r){ r={type:'quit', date:dayOf(H.dates[e[1]]), day:e[1], player:e[5], ally:e[6], tribe:(TRIBES[e[8]]||[''])[0], nv:0, pop:0, big:-1, dist:null, vl:[]}; qm.set(k,r); }
-    r.nv++; r.pop+=e[7]; r.vl.push(e[4]+' '+e[2]+'|'+e[3]); const d=dOf(e[2],e[3]); if (d!=null && (r.dist==null || d<r.dist)) r.dist=d;
-    if (e[7]>r.big){ r.big=e[7]; r.x=e[2]; r.y=e[3]; r.xy=`${e[2]}|${e[3]}`; r.vname=e[4]; r.region=regionAt(e[2],e[3]); } }
-  for (const r of qm.values()) if (!q || `${r.player} ${r.ally} ${r.vl.join(' ')}`.toLowerCase().includes(q)) out.quit.push(r);
-  return out;
-}
-let cSort={k:'date', d:-1};
-function renderChanges(){
-  if (HL<1){ fEl('cSum').innerHTML=''; fEl('cNote').textContent='Day-to-day changes appear after the next nightly update.'; fEl('cTab').tHead.innerHTML=''; fEl('cTab').tBodies[0].innerHTML=''; fEl('cMore').hidden=true; return; }
-  const all=changeRows();
-  fEl('cSum').innerHTML=Object.entries(CTYPES).map(([k,t])=>`<button data-ct="${k}" class="${k===cType?'on':''}">${t} <b>${fmt(all[k].length)}</b></button>`).join('');
-  const newPl=new Set(all.new.filter(r=>r.extra).map(r=>r.player)).size;
-  fEl('cNote').textContent = cType==='new' ? `${newPl} new players.` : cType==='gone' ? 'Villages that are no longer on the map (destroyed or deleted).' : cType==='quit' ? `${fmt(all.quit.reduce((n,r)=>n+r.nv,0))} villages. Players whose villages all disappeared from the map and who are gone from it themselves: the account was deleted (or banned). Players conquered out of their last village are not counted. Click a row to see their biggest village on the map.` : cType==='conq' ? 'Villages that changed owner.' : cType==='drop' ? 'Villages whose population went down (catapults, conquest, or the owner demolishing). Lost = all the day-to-day drops added up; % = of its highest population in that time.' : 'Players who joined, left or switched alliance.';
-  const cols=cType==='drop' ? [...CCOLS.drop, ...dayCols(HL-(+fEl('cSince').value||1))] : CCOLS[cType], save=fSort; fSort=cSort;
-  const rows=sortTable(all[cType], cols.map(c=>c.k==='date'?{...c, sv:r=>r.day}:c));
-  const [h,b]=tableHtml(cols, rows, cLimit); fSort=save;
-  fEl('cTab').tHead.innerHTML=h; fEl('cTab').tBodies[0].innerHTML=b; stackDays('cTab', cols);
-  fEl('cMore').hidden=rows.length<=cLimit; fEl('cMore').textContent=`Show all ${fmt(rows.length)}`;
-}
-// ---------- my farm lists: pasted from Travian's rally point, kept in this browser only ----------
-// The farm list page has no coordinates, only "name <tab> population <tab> distance" per target.
-// Each row is matched to the village with that name at that distance from the list's own village
-// (the village list at the bottom of the page gives its coordinates); renamed villages fall back to
-// distance + population.
-const FL_KEY=SK('farmlists');
-let myLists=null; try{ myLists=JSON.parse(localStorage.getItem(FL_KEY)||'null'); }catch(e){}
-const byName=new Map(); for (const v of V){ const a=byName.get(v[4]); if (a) a.push(v); else byName.set(v[4],[v]); }
-function matchEntry(e, src){
-  const dist=v=>Math.hypot(v[0]-src.x, v[1]-src.y);
-  let c=(byName.get(e.n)||[]).filter(v=>Math.abs(dist(v)-e.d)<=0.15);
-  if (c.length) return {v:c.sort((a,b)=>Math.abs(a[7]-e.p)-Math.abs(b[7]-e.p))[0], how:'name'};
-  c=V.filter(v=>Math.abs(dist(v)-e.d)<=0.06 && Math.abs(v[7]-e.p)<=Math.max(10,e.p*.1));
-  return c.length===1 ? {v:c[0], how:'distance'} : null;
-}
-function parseFarmLists(text){
-  const t=text.replace(/[​-‏‪-‮⁦-⁩]/g,'').replace(/−/g,'-');
-  const lines=t.split(/\r?\n/), own=[], lists=[]; let cur=null, prev='';
-  lines.forEach((ln,i)=>{
-    const m=(lines[i+1]||'').match(/^\s*\(\s*(-?\d+)\s*\|\s*(-?\d+)\s*\)\s*$/);
-    if (m && ln.trim()) own.push({name:ln.trim(), x:+m[1], y:+m[2]});
-    if (/being raided\s*$/.test(ln)){ cur={name:prev, e:[]}; lists.push(cur); return; }
-    const p=ln.split('\t').map(s=>s.trim()).filter(Boolean);
-    if (cur && ln.includes('\t') && p.length===3 && /^\d+$/.test(p[1]) && /^\d+(\.\d+)?$/.test(p[2])){
-      // the lines after a target hold its last raid: troops sent, time, loot, and a second total
-      const e={n:p[0], p:+p[1], d:+p[2]}, nums=[];
-      for (let j=i+1;j<lines.length && j<=i+6;j++){ const t=lines[j].trim(); if (lines[j].includes('\t') || /being raided\s*$/.test(t)) break;
-        if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(t)) e.t=t; else if (/^[\d,.]+$/.test(t)) nums.push(+t.replace(/[,.]/g,'')); }
-      if (nums.length>=2){ e.tr=nums[0]; e.a=nums[1]; if (nums.length>2) e.b=nums[2]; }
-      cur.e.push(e);
-    }
-    if (ln.trim()) prev=ln.trim();
-  });
-  const from=parseXY(fEl('fFrom').value), srcs=own.length?own:(from?[{name:'From', ...from}]:[]);
-  for (const L of lists){
-    let best=null;                      // the list's own village: the one that matches the most rows
-    for (const s of srcs){ const n=L.e.filter(e=>matchEntry(e,s)).length; if (!best || n>best.n) best={s,n}; }
-    L.src=best?best.s:null;
-    L.e=L.e.map(e=>{ const m=L.src&&matchEntry(e,L.src); return m?{...e, x:m.v[0], y:m.v[1], u:m.v[11], how:m.how}:e; });
-  }
-  // carry per unit: the best loot per unit in the paste (a full raid)
-  let cap=0; for (const L of lists) for (const e of L.e) if (e.tr) cap=Math.max(cap, e.a/e.tr);
-  return {at:new Date().toISOString(), own:own.length, lists, cap:Math.round(cap)||0};
-}
-const flAt=new Map();                    // "x|y" -> [list names]
-function indexLists(){ flAt.clear(); for (const L of myLists?.lists||[]) for (const e of L.e) if (e.x!=null){ const k=e.x+'|'+e.y, a=flAt.get(k)||[]; if (!a.includes(L.name)) a.push(L.name); flAt.set(k,a); } }
-indexLists();
-const ST={inactive:['Inactive','new','The player (or village, depending on "Judged by") has not grown for the selected number of days'], growing:['Growing','warn','Grew within the selected number of days: probably active again'],
-  owner:['New owner','bad','Someone else owns this village since you pasted the list (conquered)'], gone:['Gone','bad','No longer on the map'],
-  natars:['Natars','','Natars village'], notfound:['Not found','','No village with this name at this distance; it may be an oasis, or renamed and resized']};
-// raid advice from the last raid: full bags -> more troops, under 30% -> fewer, nothing -> check or remove
-const ADV={more:['More','new','Came back full: the farm had more. Send more troops or raid it more often'],
-  fewer:['Fewer','warn','Came back under 30% full: send fewer troops or raid it less often'],
-  empty:['Empty','bad','Came back with nothing: someone else farms it, it is empty, or the troops died. Check the report or remove it'],
-  remove:['Remove','bad','The village is gone or has a new owner'], ok:['OK','','30–95% full']};
-const carry=()=>+fEl('mCap').value||myLists?.cap||0;
-function raidOf(e, st){
-  if (st==='owner'||st==='gone') return {u:e.tr, a:e.a, t:e.t, fill:null, adv:'remove', sug:0};
-  const c=carry(); if (!e.tr || !c) return {fill:null, adv:'', sug:null};
-  const fill=e.a/(e.tr*c);
-  const adv = !e.a ? 'empty' : fill>=.95 ? 'more' : fill<.3 ? 'fewer' : 'ok';
-  const sug = adv==='more' ? Math.ceil(e.tr*1.5) : adv==='fewer' ? Math.max(1, Math.ceil(e.a*1.25/c)) : adv==='empty' ? 0 : e.tr;
-  return {u:e.tr, a:e.a, t:e.t, fill, adv, sug};
-}
-const advTag=k=>k?`<span class="tag ${ADV[k][1]}" title="${esc(ADV[k][2])}">${ADV[k][0]}</span>`:'';
-const stTag=k=>`<span class="tag ${ST[k][1]}" title="${esc(ST[k][2])}">${ST[k][0]}</span>`;
-function myFarmRows(){
-  const N_=+fEl('fIdle').value||2, judge=fEl('fJudge').value, lf=fEl('mList').value, sf=fEl('mStatus').value, af=fEl('mAdv').value, q=fEl('mQ').value.trim().toLowerCase(), out=[];
-  for (const L of myLists?.lists||[]){ if (lf && L.name!==lf) continue;
-    for (const e of L.e){
-      const v=e.x!=null ? vAt.get((200-e.y)*N+(e.x-MIN)) : null, i=v?V.indexOf(v):-1;
-      let st, id=null;
-      if (e.x==null) st='notfound'; else if (!v) st='gone'; else if (v[11]!==e.u) st='owner';
-      else if (v[11]===1 || v[3]===5) st='natars';
-      else { id=judge==='village'?idleOf(H.vp[i]):plIdle.get(v[11]); st=id && id.days>=N_ ? 'inactive' : 'growing'; }
-      if (sf && st!==sf && !(sf==='check' && ['growing','owner','gone','notfound'].includes(st))) continue;
-      const rd=raidOf(e, st); if (af && rd.adv!==af) continue;
-      const p=v?plInfo.get(v[11]):null;
-      const r={list:L.name, st, vname:v?v[4]:e.n, x:e.x, y:e.y, xy:e.x!=null?`${e.x}|${e.y}`:'', region:e.x!=null?regionAt(e.x,e.y):'',
-        player:v?v[5]:'', ally:v?v[6]:'', pop:v?v[7]:e.p, dist:e.d, idle:id?id.days:-1, atLeast:id?.atLeast, s:i>=0?H.vp[i]:null, ppop:p?p.pop:0, ...rd};
-      if (q && !`${r.vname} ${r.player} ${r.ally} ${r.region} ${r.xy} ${r.list}`.toLowerCase().includes(q)) continue;
-      out.push(r);
-    } }
-  return out;
-}
-const myCols=()=>[
-  {k:'list',t:'Farm list'}, {k:'st',t:'Status',f:r=>stTag(r.st), sv:r=>Object.keys(ST).indexOf(r.st), txt:r=>ST[r.st][0]},
-  {k:'vname',t:'Village',f:r=>esc(r.vname)}, {...xyCol, f:r=>r.xy?xyCol.f(r):''},
-  {k:'player',t:'Player'}, {k:'ally',t:'Alliance'},
-  {k:'dist',t:'Dist.',num:1,title:"Distance from the farm list's village, as Travian shows it",f:r=>r.dist.toFixed(1)},
-  {k:'pop',t:'Pop',num:1},
-  {k:'t',t:'Raided',title:'Time of the last raid (server time) when you pasted the list',f:r=>r.t||''},
-  {k:'u',t:'Troops',num:1,f:r=>r.u??'',sv:r=>r.u??-1},
-  {k:'a',t:'Loot',num:1,f:r=>r.a==null?'':fmt(r.a),sv:r=>r.a??-1},
-  {k:'fill',t:'Full',num:1,title:'Loot ÷ (troops × carry per unit)',f:r=>r.fill==null?'':`<span class="${r.fill>=.95?'up':r.fill<.3?'down':''}">${Math.round(100*r.fill)}%</span>`,sv:r=>r.fill??-1,txt:r=>r.fill==null?'':Math.round(100*r.fill)+'%'},
-  {k:'adv',t:'Advice',f:r=>advTag(r.adv),sv:r=>['remove','empty','fewer','more','ok',''].indexOf(r.adv),txt:r=>r.adv?ADV[r.adv][0]:''},
-  {k:'sug',t:'Send',num:1,title:'Suggested troops for the next raid',f:r=>r.sug==null||r.sug===r.u?'':`<b>${r.sug}</b>`,sv:r=>r.sug??-1},
-  {k:'idle',t:'Idle',title:'Days without population growth',num:1,f:r=>r.idle<0?'':(r.atLeast?'≥ ':'')+r.idle+' d', txt:r=>r.idle<0?'':(r.atLeast?'>=':'')+r.idle},
-  ...dayCols(HL-2),                         // last 3 days only: this table is about raids
-  {k:'ppop',t:'Pl. pop',title:'Player population',num:1,f:r=>r.ppop?fmt(r.ppop):''},
-];
-let mSort={k:'st',d:1}, mLimit=200, mRowsCache=[], mColsCache=[];
-function raidSummary(rows){
-  const R=rows.filter(r=>r.u && r.fill!=null); if (!R.length) return myLists?.lists?.length ? '<br>No raid results in this paste. Paste the Farm List page again (with the lists unfolded) to see loot and advice.' : '';
-  const c=carry(), by=new Map(); for (const r of R){ const g=by.get(r.list)||{u:0,a:0,n:0,full:0,empty:0}; g.u+=r.u; g.a+=r.a; g.n++; if (r.adv==='more') g.full++; if (r.adv==='empty') g.empty++; by.set(r.list,g); }
-  const tot={u:0,a:0}; for (const g of by.values()){ tot.u+=g.u; tot.a+=g.a; }
-  const pct=g=>Math.round(100*g.a/(g.u*c));
-  return `<br>Last raids: <b>${fmt(tot.a)}</b> loot with ${fmt(tot.u)} troops, <b>${pct(tot)}% full</b> (${c} per unit) · `+
-    [...by].map(([n,g])=>`${esc(n)} <b class="${pct(g)<30?'down':''}">${pct(g)}%</b>${g.empty?` <span class="note">${g.empty} empty</span>`:''}`).join(' · ');
-}
-function renderMyFarms(){
-  const ls=myLists?.lists||[], sel=fEl('mList'), keep=sel.value;
-  fEl('mCap').placeholder=myLists?.cap||'';
-  sel.innerHTML='<option value="">all lists</option>'+ls.map(L=>`<option${L.name===keep?' selected':''}>${esc(L.name)}</option>`).join('');
-  if (!ls.length){ fEl('mSum').innerHTML='No farm lists yet. Click <b>Paste farm lists</b>.'; fEl('mPaste').hidden=false;
-    fEl('mTab').tHead.innerHTML=''; fEl('mTab').tBodies[0].innerHTML=''; fEl('mMore').hidden=true; return; }
-  const cnt={}; let all=0; for (const L of ls) for (const e of L.e) all++;
-  const rowsAll=(()=>{ const a=fEl('mStatus').value, b=fEl('mList').value, c=fEl('mQ').value, d=fEl('mAdv').value; fEl('mStatus').value=''; fEl('mList').value=''; fEl('mQ').value=''; fEl('mAdv').value='';
-    const r=myFarmRows(); fEl('mStatus').value=a; fEl('mList').value=b; fEl('mQ').value=c; fEl('mAdv').value=d; return r; })();
-  for (const r of rowsAll) cnt[r.st]=(cnt[r.st]||0)+1;
-  fEl('mSum').innerHTML=`${ls.length} lists · ${fmt(all)} targets · pasted ${new Date(myLists.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · `+
-    Object.keys(ST).filter(k=>cnt[k]).map(k=>`${stTag(k)} ${cnt[k]}`).join(' &nbsp;')+raidSummary(rowsAll);
-  mColsCache=myCols(); const save=fSort; fSort=mSort;
-  const rows=sortTable(myFarmRows(), mColsCache); mRowsCache=rows;
-  const [h,b]=tableHtml(mColsCache, rows, mLimit); fSort=save;
-  fEl('mTab').tHead.innerHTML=h; fEl('mTab').tBodies[0].innerHTML=b; stackDays('mTab', mColsCache);
-  fEl('mMore').hidden=rows.length<=mLimit; fEl('mMore').textContent=`Show all ${fmt(rows.length)}`;
-}
-fEl('mPasteBtn').onclick=()=>{ fEl('mPaste').hidden=!fEl('mPaste').hidden; if (!fEl('mPaste').hidden) fEl('mText').focus(); };
-fEl('mRead').onclick=()=>{
-  const res=parseFarmLists(fEl('mText').value), n=res.lists.reduce((s,L)=>s+L.e.length,0);
-  if (!res.lists.length || !n){ fEl('mMsg').className='pmsg err'; fEl('mMsg').textContent='No farm list rows found. In the rally point, open Farm List, press Ctrl/⌘+A, Ctrl/⌘+C and paste the whole page here.'; return; }
-  if (!res.own && !parseXY(fEl('fFrom').value)){ fEl('mMsg').className='pmsg err'; fEl('mMsg').textContent="Couldn't find your villages' coordinates in the text. Copy the whole page (including the village list on the right), or enter your village in From first."; return; }
-  myLists=res; try{ localStorage.setItem(FL_KEY, JSON.stringify(myLists)); }catch(e){}
-  indexLists(); fEl('mText').value=''; fEl('mPaste').hidden=true;
-  const found=res.lists.reduce((s,L)=>s+L.e.filter(e=>e.x!=null).length,0), src=res.lists.find(L=>L.src)?.src;
-  if (src && !fEl('fFrom').value.trim()){ fEl('fFrom').value=`${src.x}|${src.y}`; xySet(fEl('fFromXY'), src); farmSave(); }
-  fEl('mMsg').className='pmsg ok'; fEl('mMsg').textContent=`Read ${res.lists.length} farm lists with ${n} targets; found ${found} on the map`+(n>found?`, ${n-found} not found (oases or renamed)`:'')+'.';
-  renderFarms(); syncUrlSoon();
-};
-fEl('mClear').onclick=()=>{ if (!confirm('Forget the pasted farm lists in this browser?')) return; myLists=null; try{ localStorage.removeItem(FL_KEY); }catch(e){} indexLists(); fEl('mMsg').textContent=''; renderFarms(); };
-for (const id of ['mList','mStatus','mAdv']) fEl(id).addEventListener('change',()=>{ mLimit=200; renderMyFarms(); });
-fEl('mCap').addEventListener('input',()=>{ mLimit=200; renderMyFarms(); });
-fEl('mQ').addEventListener('input',()=>{ mLimit=200; renderMyFarms(); });
-fEl('mMore').onclick=()=>{ mLimit=1e9; renderMyFarms(); };
-fEl('mTab').tHead.onclick=e=>{ const k=e.target.closest('th')?.dataset.k; if(!k) return; mSort = mSort.k===k ? {k, d:-mSort.d} : {k, d:['pop','idle','ppop'].includes(k)?-1:1}; renderMyFarms(); };
-fEl('mCopy').onclick=async e=>{
-  const L=[mColsCache.map(c=>c.t).join('\t'), ...mRowsCache.map(r=>mColsCache.map(c=>c.txt?c.txt(r):r[c.k]).join('\t'))].join('\n');
-  const btn=e.currentTarget, old=btn.textContent;
-  try{ await navigator.clipboard.writeText(L); btn.textContent='✓ Copied'; }catch(_){ window.prompt('Copy:', L); }
-  setTimeout(()=>btn.textContent=old,1600);
-};
-
-// farms tab cards fold open/closed by clicking their header (remembered per browser)
-const CARD_KEY=SK('farmcards');
-let closedCards=new Set(); try{ closedCards=new Set(JSON.parse(localStorage.getItem(CARD_KEY)||'[]')); }catch(e){}
-document.querySelectorAll('.fcard').forEach(card=>{
-  card.classList.toggle('closed', closedCards.has(card.dataset.card));
-  card.querySelector('header').addEventListener('click', e=>{
-    if (e.target.closest('button, input, select, label, a, textarea')) return;
-    card.classList.toggle('closed'); closedCards[card.classList.contains('closed')?'add':'delete'](card.dataset.card);
-    try{ localStorage.setItem(CARD_KEY, JSON.stringify([...closedCards])); }catch(_){}
-  });
-});
-function renderFarms(){
-  fEl('fHist').textContent = H.dates.length ? `Data as of the end of ${dayOf(H.dates[HL])} (map.sql is made at midnight UTC; downloaded ${DATA.updated}) · ${H.dates.length} daily snapshot${H.dates.length>1?'s':''}, end of ${dayOf(H.dates[0])} – ${dayOf(H.dates[HL])}` : '';
-  renderFarmTable(); renderMyFarms(); renderChanges();
-}
-function farmChanged(){ fLimit=200; cLimit=200; farmSave(); renderFarms(); syncUrlSoon(); }
-for (const id of Object.keys(FDEF)) fEl(id).addEventListener(fEl(id).tagName==='SELECT'?'change':'input', farmChanged);
-fEl('fFromXY').innerHTML=xyHtml(); xySet(fEl('fFromXY'), parseXY(fEl('fFrom').value));
-wireXY(fEl('fFromXY'), xy=>{ const v=xy?xy.x+'|'+xy.y:''; if (v===fEl('fFrom').value) return; fEl('fFrom').value=v; fEl('fFrom').dispatchEvent(new Event('input')); });
-fEl('fMore').onclick=()=>{ fLimit=1e9; renderFarmTable(); };
-fEl('cMore').onclick=()=>{ cLimit=1e9; renderChanges(); };
-fEl('cSum').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; cType=b.dataset.ct; cSort=cType==='drop'?{k:'extra',d:-1}:{k:'date',d:-1}; cLimit=200; renderChanges(); };
-fEl('fTab').tHead.onclick=e=>{ const k=e.target.closest('th')?.dataset.k; if(!k) return; fSort = fSort.k===k ? {k, d:-fSort.d} : {k, d:['pop','idle','pn','ppop'].includes(k)?-1:1}; renderFarmTable(); };
-fEl('cTab').tHead.onclick=e=>{ const k=e.target.closest('th')?.dataset.k; if(!k) return; cSort = cSort.k===k ? {k, d:-cSort.d} : {k, d:['pop','extra','pct','trend','nv'].includes(k)?-1:1}; renderChanges(); };
 // the last village clicked (row or Travian link) stays highlighted in every table, remembered per browser
 function markRow(tr){
   lastRow=tr.dataset.x+'|'+tr.dataset.y; try{ localStorage.setItem(LAST_KEY, lastRow); }catch(_){}
@@ -1293,12 +955,6 @@ for (const t of ['fTab','cTab','mTab','oTab']){
   tb.onclick=e=>{ const tr=e.target.closest('tr.fr'); if (!tr) return; markRow(tr); if (!e.target.closest('a')) gotoXY(+tr.dataset.x, +tr.dataset.y); };
   tb.addEventListener('auxclick', e=>{ const tr=e.target.closest('tr.fr'); if (tr && e.target.closest('a')) markRow(tr); });
 }
-fEl('fCopy').onclick=async e=>{
-  const L=[FCOLS.map(c=>c.t).join('\t'), ...fRowsCache.map(r=>FCOLS.map(c=>c.txt?c.txt(r):r[c.k]).join('\t'))].join('\n');
-  const btn=e.currentTarget, old=btn.textContent;
-  try{ await navigator.clipboard.writeText(L); btn.textContent='✓ Copied'; }catch(_){ window.prompt('Copy:', L); }
-  setTimeout(()=>btn.textContent=old,1600);
-};
 
 // ---------- attacks: group attack, fake & defence coordinator ----------
 // Plan = targets, sending villages with their speed settings, the sends (attacker → target, wave, troops, hero),
@@ -1704,7 +1360,7 @@ function urlState(){
   const panel=!document.getElementById('res').hidden?'res':!document.getElementById('ap').hidden?'ap':''; if (panel) q.set('panel',panel);
   if (panel==='res' && resTab()!=='players') q.set('list',resTab());
   if (dayDate) q.set('day',dayDate); if (cmpDate) q.set('cmp',cmpDate);
-  farmUrl(q);
+  TA.tabs.farms?.urlParams(q);
   return q.toString().replace(/%2C/g,',').replace(/%7C/g,'|');
 }
 // remember the map centre (as x|y) and zoom whenever the map is drawn
@@ -1810,7 +1466,7 @@ fEl('cmpSel').onchange=e=>setDay(dayDate, e.target.value);
 fEl('cmpLeg').onchange=e=>{ const k=e.target.dataset.ct; if (!k) return; e.target.checked?cmpOn.add(k):cmpOn.delete(k); renderDayPanel(); draw(); };
 renderDayPanel();
 
-applyUrl(); applyFarmUrl();
+applyUrl();
 if (urlDay && (urlDay.day || urlDay.cmp)) setDay(DAYS.includes(urlDay.day)?urlDay.day:'', DAYS.includes(urlDay.cmp)?urlDay.cmp:'');
 fit(); applyView(); allyChanged(); refresh();
 if (DATA.plans) loadPlan();
