@@ -267,7 +267,7 @@
   .ftab th.sorted { color:var(--accent); }
   .ftab tr.fr { cursor:pointer; } .ftab tr.fr:hover td { background:var(--hov); }
   .dayrow { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .dayrow select { flex:0 0 150px; }
+  .dayrow wa-select { flex:0 0 160px; }
   #cmpLeg { display:grid; grid-template-columns:1fr 1fr; gap:2px 8px; }
   #cmpLeg label { display:flex; align-items:center; gap:5px; }
   #cmpLeg .n { opacity:.6; margin-left:auto; font-variant-numeric:tabular-nums; }
