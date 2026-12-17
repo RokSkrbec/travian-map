@@ -1,0 +1,59 @@
+name: Update data
+
+# Every game world renews its map.sql at its own midnight, so check every 3 hours.
+# Unchanged worlds are skipped (same file hash), so extra runs are cheap.
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write   # to force-push the data branch
+  pages: write
+  id-token: write
+
+concurrency:
+  group: data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # the builder script lives in the app repo
+      - uses: actions/checkout@v4
+        with:
+          repository: RokSkrbec/travian-map
+          path: app
+          sparse-checkout: build/travatlas_data.py
+          sparse-checkout-cone-mode: false
+
+      # the last 30 days of data, kept as a single commit on the "data" branch
+      - name: Get current data
+        run: |
+          git clone --depth 1 --branch data "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" site \
+            || (mkdir site && cd site && git init -q -b data && git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git")
+
+      - name: Download map.sql of every running world
+        run: python3 app/build/travatlas_data.py site
+
+      # one orphan commit, force-pushed: the repo never grows past the last 30 days
+      - name: Save data
+        run: |
+          cd site
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan next
+          git add -A
+          git commit -q -m "Data $(date -u +%FT%H:%MZ)"
+          git push -q -f origin next:data
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

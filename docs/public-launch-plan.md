@@ -1,0 +1,108 @@
+# Public launch plan
+
+Goal: open the map to every Travian server and every player, free, with as little infrastructure as possible.
+No accounts, no backend. Personal settings live in the browser (localStorage) or in the URL.
+
+## 1. Name and logo
+
+**Name: TravAtlas.** "Trav" is recognisable to players, "atlas" = a book of maps.
+Data repo: `travatlas-data`.
+
+**Logo:** green map tile with a grid and a yellow pin, in [assets/logo.svg](../assets/logo.svg).
+
+Still to do: check the domain (travatlas.com / .app / .eu) or use the free github.io address.
+Add a footer line: "Not affiliated with Travian Games. Map data from the public map.sql."
+
+## 2. Hosting (all free, GitHub only)
+
+- **App repo** (this one): the static app, served by GitHub Pages as today. A custom domain is optional (~€10/year).
+- **Data repo** (new, e.g. `travatlas-data`): only map data, served by its own GitHub Pages site
+  (GitHub Pages sends `Access-Control-Allow-Origin: *`, so the app can fetch it).
+  - The nightly workflow commits to an orphan branch and **force-pushes a single commit**, so git history
+    never grows; the repo is always just "the last 30 days".
+  - Size check: GitHub Pages allows 1 GB per site and ~100 GB traffic a month.
+- The app no longer has data inlined: it loads `servers.json`, then the chosen server's files.
+
+### Data layout (built by `build/travatlas_data.py`)
+
+```
+servers.json                      worlds: id, url, name, speed, start, end, date, villages, size, days
+<world>/latest.json               newest full snapshot: villages, players {id:[name, allianceId]}, alliances {id: tag}
+<world>/days/YYYY-MM-DD.json      slim daily snapshot: [tile, playerId, pop, ...] + players + alliances
+```
+
+Villages are stored by map.sql's tile id, which encodes the coordinates, so old days need no x/y.
+Alliance ids are kept, so alliance renames are exact instead of guessed.
+
+Measured on 2026-12-17: 66 running worlds, 516k villages. One day = 37 MB (latest 24 MB + slim days 13 MB),
+so 30 days is about 420 MB, under the 1 GB Pages limit. A full run takes ~30 s.
+
+### Game world list
+
+The lobby's public list `https://lobby.legends.travian.com/api/metadata` (used by travian.com's own start page,
+no login): every world with url, name, speed, start and end. Worlds that started and haven't ended are fetched.
+
+### Workflow (in the data repo: `build/data-repo/` holds its files)
+
+- Every 3 hours: check out the builder from the app repo, clone the `data` branch, run the builder,
+  commit as one orphan commit, force-push, deploy to Pages.
+- map.sql is renewed at each world's own midnight; unchanged files (same hash) are skipped.
+- Days older than 30 are dropped. An ended world is kept 30 days after its last snapshot, then removed.
+- A failed fetch keeps the old data and marks the world `stale` in servers.json.
+
+## 3. How much history to keep: 30 days
+
+What uses history today:
+- Inactive farms: 8 days (7 days without growth is the usual "inactive" rule).
+- Day & changes: compare today with any saved day. Weekly is the common use.
+
+14 days would cover both. 30 days adds "what happened this month" (conquests, alliance growth) and,
+with the slim format, costs little. Nothing in the app needs more than 30 days. So: **30 days**.
+
+## 4. Personal settings: browser and URL only
+
+- **URL** (shareable view): server, map position and zoom, filters, highlighted alliance/player, selected tab.
+- **localStorage, keyed per server** (`travatlas:<server>:...`): own villages, region names and presets,
+  oasis farm lists, attack plans, trade routes, reminders, village builder queues.
+- **Export / import** all settings as one JSON file, for moving to another device or browser.
+- **Alliance plans** currently save through a GitHub token. Replace this with "share as link / file":
+  a leader exports the plan, members open the link or import the file. No accounts needed.
+
+## 5. Make the app server-independent
+
+- Server picker on first visit (search by name / region, remembers the last one).
+- Remove alliance- and server-specific defaults (region presets, names, our own coordinates).
+- Map size and tribes from the server (some servers have different sizes and special tribes).
+- Performance pass for large servers (30–40k villages): draw only what is in view, parse in a worker.
+- Empty state for every tab: short explanation, link to the tutorial video.
+- Clean the public repo history of anything personal before announcing.
+
+## 6. UI overhaul (later, separate project)
+
+Today the app is one large `build/template.html` with hand-written CSS and vanilla JS.
+
+Recommended:
+- **Vite** for the build, with the code split into modules per tab (map, farms, attacks, oases, trade, builder).
+- **Web Awesome** (the successor of Shoelace) as the component library: web components, no framework
+  needed, so the existing vanilla JS keeps working; dark theme, tables, dialogs, tabs, tooltips,
+  inputs; design tokens for colour, spacing and type.
+- One design-token layer (colours per tribe/resource/status, spacing, radius, type scale) used by both the
+  components and the canvas map drawing.
+- Layout: map as the main view, tools as a side panel / bottom sheet on mobile, instead of separate pages.
+- Accessibility basics: keyboard navigation, contrast, focus states.
+
+Alternative if a framework is wanted: Svelte + shadcn-svelte. More rewrite, nicer for a growing app.
+
+## 7. Before launch
+
+- Read Travian Games' rules for fan sites and use of the name/logo; keep the "not affiliated" line.
+- Privacy page: what data is shown (public map.sql only), that personal settings never leave the browser,
+  a contact address for removal requests. No tracking cookies, so no cookie banner.
+- Languages: English first, then German and others.
+- Feedback link (GitHub issues or an email address).
+
+## 8. Later: optional paid features
+
+Only things that need a server can be paid for (anything in the static app can be unlocked by anyone):
+alliance workspaces, longer history, alerts. That needs accounts, a small database and a merchant of
+record (e.g. Lemon Squeezy / Paddle) for EU VAT. Not part of this plan.
