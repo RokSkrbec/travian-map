@@ -1,7 +1,9 @@
 // TravAtlas entry: Web Awesome (theme, utilities, the components the shell uses), the app's styles, then the loader.
 import '@awesome.me/webawesome/dist/styles/themes/default.css';
 import '@awesome.me/webawesome/dist/styles/utilities.css';
+import '@awesome.me/webawesome/dist/styles/native.css';   // native buttons, inputs, tables… in Web Awesome's look (a CSS layer, so app rules still win)
 import '@awesome.me/webawesome/dist/components/button/button.js';
+import '@awesome.me/webawesome/dist/components/details/details.js';
 import '@awesome.me/webawesome/dist/components/select/select.js';
 import '@awesome.me/webawesome/dist/components/option/option.js';
 import './styles/legacy.css';

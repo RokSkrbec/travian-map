@@ -69,3 +69,74 @@ body {
   color: var(--wa-color-text-normal);
   border-bottom-color: var(--wa-color-brand-fill-loud);
 }
+
+/* sidebar panels (wa-details, plain, chevron first) */
+#sideScroll .panel {
+  border-block-end: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+}
+#sideScroll .panel::part(header) {
+  padding: var(--wa-space-s) var(--wa-space-m);
+  font-weight: var(--wa-font-weight-semibold);
+}
+#sideScroll .panel::part(header):hover {
+  background: var(--wa-color-neutral-fill-quiet);
+}
+#sideScroll .panel::part(content) {
+  padding: 0;
+}
+#sideScroll .panel .sum {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--wa-space-xs);
+}
+#sideScroll .panel .badge {
+  margin-inline-start: auto;
+  font-weight: var(--wa-font-weight-normal);
+  font-size: var(--wa-font-size-xs);
+  color: var(--wa-color-brand-on-quiet);
+}
+
+/* Dense tool UI: compact form controls everywhere (heights follow these, in em). */
+:root {
+  --wa-form-control-padding-block: 0.375em;
+  --wa-form-control-padding-inline: 0.625em;
+}
+
+/* Web Awesome's native label rules stack every label on its own full-width row; this app puts
+   labels inline next to their fields, so keep labels inline and let the app's own rules lay them out. */
+label {
+  display: inline;
+  width: auto;
+  color: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+label:has(input[type='checkbox'], input[type='radio']) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--wa-space-2xs);
+}
+label > :is(input, select, textarea),
+label + :is(input, select, textarea) {
+  margin-block-start: 0;
+}
+select {
+  width: auto;
+}
+
+/* Native buttons: Web Awesome's default is the loud fill, too heavy for a page full of buttons.
+   Default to the quiet neutral fill; :where() keeps this at zero specificity so the app's own
+   button classes (.primary, .on, .tabs button…) still win. */
+:where(button) {
+  color: var(--wa-color-neutral-on-quiet);
+  background-color: var(--wa-color-neutral-fill-quiet);
+  border-color: var(--wa-color-neutral-border-quiet);
+}
+:where(button:not(:disabled):hover) {
+  background-color: color-mix(in oklab, var(--wa-color-neutral-fill-quiet), var(--wa-color-mix-hover));
+}
+:where(button:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}

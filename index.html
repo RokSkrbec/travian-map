@@ -22,34 +22,34 @@
 <div id="side">
   <div class="sub"><span id="worldSub"></span> · <span id="cnt"></span></div>
   <div id="sideScroll">
-    <details class="panel" data-k="day" open>
-      <summary>Day &amp; changes <span class="badge" id="dayBadge"></span></summary>
+    <wa-details class="panel" data-k="day" appearance="plain" icon-placement="start" open>
+      <span slot="summary" class="sum">Day &amp; changes <span class="badge" id="dayBadge"></span></span>
       <div class="body">
         <label class="dayrow">Map at the end of <select id="daySel"></select></label>
         <label class="dayrow">Compare with <select id="cmpSel"></select></label>
         <div id="cmpLeg"></div>
         <div class="note" id="dayNote"></div>
       </div>
-    </details>
-    <details class="panel" data-k="regions" open>
-      <summary>Regions <span class="badge" id="regBadge"></span></summary>
+    </wa-details>
+    <wa-details class="panel" data-k="regions" appearance="plain" icon-placement="start" open>
+      <span slot="summary" class="sum">Regions <span class="badge" id="regBadge"></span></span>
       <div class="body">
         <input type="text" id="q" placeholder="Filter regions…">
         <div class="bar" style="justify-content:flex-start;gap:6px"><span class="note">Go to</span><span id="goXY"></span><button id="goBtn">Go</button></div>
         <div class="bar"><span id="selcount">No regions highlighted</span><button id="clearSel" disabled>Clear</button></div>
         <div id="list"></div>
       </div>
-    </details>
-    <details class="panel" data-k="overlay" open>
-      <summary>Alliance plans overlay <span class="badge" id="ovBadge"></span></summary>
+    </wa-details>
+    <wa-details class="panel" data-k="overlay" appearance="plain" icon-placement="start" open>
+      <span slot="summary" class="sum">Alliance plans overlay <span class="badge" id="ovBadge"></span></span>
       <div class="body">
         <div id="ovList"></div>
         <div class="ovleg"><span><i class="ovs" style="background:#4f96d9"></i>Taken</span><span><i class="ovs" style="background:#2e5780"></i>Settling now</span><span><i class="ovs" style="background:#abcdec"></i>Planned next</span><span><i class="ovs" style="background:repeating-linear-gradient(135deg,#bf0000 0 3px,rgba(0,0,0,.65) 3px 4.5px)"></i>Enemy-held</span></div>
         <div>Each alliance has its own colour (set in the Alliance plans tab): taken = its colour, settling now = darker, planned next = lighter. Enemy regions are in the enemy's colour, hatched with thin dark lines. Wide stripes = region in several shown plans. Other regions turn grey.</div>
       </div>
-    </details>
-    <details class="panel" data-k="display">
-      <summary>Map display</summary>
+    </wa-details>
+    <wa-details class="panel" data-k="display" appearance="plain" icon-placement="start">
+      <span slot="summary" class="sum">Map display</span>
       <div class="body">
         <label><input type="checkbox" id="optLabels" checked> Region names</label>
         <label><input type="checkbox" id="optBorders" checked> Borders</label>
@@ -62,9 +62,9 @@
         <label>Colour villages by
           <span class="seg"><label><input type="radio" name="colorBy" value="tribe" checked>Tribe</label><label><input type="radio" name="colorBy" value="ally">Alliance</label></span></label>
       </div>
-    </details>
-    <details class="panel" data-k="type" open>
-      <summary>Village type &amp; tribe <span class="badge" id="typeBadge"></span></summary>
+    </wa-details>
+    <wa-details class="panel" data-k="type" appearance="plain" icon-placement="start" open>
+      <span slot="summary" class="sum">Village type &amp; tribe <span class="badge" id="typeBadge"></span></span>
       <div class="body">
         <div class="row">
           <label><input type="checkbox" class="vf" id="stNormal" checked> ● Village</label>
@@ -73,24 +73,24 @@
         </div>
         <div class="grid2" id="tribeF"></div>
       </div>
-    </details>
-    <details class="panel" data-k="filters" open>
-      <summary>Player &amp; village filters <span class="badge" id="filtBadge"></span></summary>
+    </wa-details>
+    <wa-details class="panel" data-k="filters" appearance="plain" icon-placement="start" open>
+      <span slot="summary" class="sum">Player &amp; village filters <span class="badge" id="filtBadge"></span></span>
       <div class="body">
         <label><input type="text" class="vf" id="who" placeholder="Player name…"></label>
         <label>Min. population <input type="number" class="vf" id="minPop" value="0" min="0" step="50"></label>
         <label><input type="checkbox" class="vf" id="optVP"> Only villages with victory points</label>
         <label><input type="checkbox" class="vf" id="optInSel"> Only in highlighted regions</label>
       </div>
-    </details>
-    <details class="panel" data-k="ally">
-      <summary>Alliances <span class="badge" id="allySel"></span></summary>
+    </wa-details>
+    <wa-details class="panel" data-k="ally" appearance="plain" icon-placement="start">
+      <span slot="summary" class="sum">Alliances <span class="badge" id="allySel"></span></span>
       <div class="body">
         <div class="bar"><input type="text" id="allyQ" placeholder="Find alliance…"><button id="allyClear" disabled>Clear</button></div>
         <div id="allyList"></div>
         <div>Tick alliances to show only their villages. Sorted by villages · population.</div>
       </div>
-    </details>
+    </wa-details>
   </div>
   <div id="foot"><span id="vcount"></span><button id="resetAll">Reset filters</button></div>
 </div>
