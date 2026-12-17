@@ -110,7 +110,11 @@ keeps working after each one.
 - The app script is built with a hashed file name (`assets/app-<hash>.js`, imported with `?url`): with a fixed name,
   browsers kept the old copy for up to 10 minutes after a deploy (GitHub Pages: `max-age=600`) and ran it with
   the new modules.
-- Next, in order: farms & changes, attacks, alliance plans, then the map itself.
+- Done: **farms & changes** (`src/tabs/farms.js`): potential farms, my farm lists and changes, with Web Awesome
+  selects and inputs. Drop-downs use `all` instead of an empty value for "no filter" (older saved `''` falls back to the
+  default); farm lists are picked by index. The x|y fields, row highlight and row → map stay in the legacy script for now,
+  because Attacks and the map's Go to use them too.
+- Next, in order: attacks, alliance plans, then the map itself.
 
 **Next phases:**
 3. (continued) the remaining tabs, then the map; drop the bridge when `src/legacy/app.js` is empty.

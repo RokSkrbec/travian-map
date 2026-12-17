@@ -159,16 +159,16 @@
     <div class="phead"><h2>Farms &amp; changes</h2><span class="note" id="fHist"></span></div>
     <div class="pcard fcard" data-card="farms">
       <header><h3>Potential farms</h3><span class="note">players whose population hasn't grown</span>
-        <div class="sp"><button id="fCopy" title="Copy this list as tab-separated text (pastes into spreadsheets)">Copy list</button></div></header>
+        <div class="sp"><wa-button id="fCopy" size="s" appearance="outlined" title="Copy this list as tab-separated text (pastes into spreadsheets)">Copy list</wa-button></div></header>
       <div class="fctl">
-        <label title="Your village's coordinates, for distances">From <span id="fFromXY"></span><input type="hidden" id="fFrom"></label>
-        <label>No growth for <select id="fIdle"><option value="1">1+ day</option><option value="2">2+ days</option><option value="3">3+ days</option><option value="4">4+ days</option><option value="5">5+ days</option><option value="7">7+ days</option></select></label>
-        <label>Judged by <select id="fJudge" title="Player: the player counts as growing when any of their villages grew, or they founded or conquered a village (losses from catapults or conquest don't hide that). Village: just that village's population."><option value="player">player (any village grew)</option><option value="village">village pop</option></select></label>
-        <label>Max distance <input type="number" id="fDist" min="0" step="5" placeholder="any"></label>
-        <label>Village pop <input type="number" id="fMin" min="0" step="50" placeholder="min"> – <input type="number" id="fMax" min="0" step="50" placeholder="max"></label>
-        <label>Alliances <select id="fAlly"><option value="nofriend">all except friendly (plans)</option><option value="all">all</option><option value="none">players without alliance</option><option value="enemy">enemy alliances (plans)</option></select></label>
-        <label>Farm lists <select id="fIn" title="Compare with the farm lists you pasted under My farms"><option value="">all</option><option value="out">not in my farm lists</option><option value="in">already in my farm lists</option></select></label>
-        <label><input type="text" id="fQ" class="wide" placeholder="Search player, alliance, region…"></label>
+        <span class="fl" title="Your village's coordinates, for distances">From <span id="fFromXY"></span><input type="hidden" id="fFrom"></span>
+        <span class="fl">No growth for <wa-select id="fIdle" size="s" style="width:7rem"><wa-option value="1">1+ day</wa-option><wa-option value="2">2+ days</wa-option><wa-option value="3">3+ days</wa-option><wa-option value="4">4+ days</wa-option><wa-option value="5">5+ days</wa-option><wa-option value="7">7+ days</wa-option></wa-select></span>
+        <span class="fl" title="Player: the player counts as growing when any of their villages grew, or they founded or conquered a village (losses from catapults or conquest don't hide that). Village: just that village's population.">Judged by <wa-select id="fJudge" size="s" style="width:13rem"><wa-option value="player">player (any village grew)</wa-option><wa-option value="village">village pop</wa-option></wa-select></span>
+        <span class="fl">Max distance <wa-input type="number" id="fDist" size="s" min="0" step="5" placeholder="any" style="width:5.5rem"></wa-input></span>
+        <span class="fl">Village pop <wa-input type="number" id="fMin" size="s" min="0" step="50" placeholder="min" style="width:5.5rem"></wa-input> – <wa-input type="number" id="fMax" size="s" min="0" step="50" placeholder="max" style="width:5.5rem"></wa-input></span>
+        <span class="fl">Alliances <wa-select id="fAlly" size="s" style="width:15rem"><wa-option value="nofriend">all except friendly (plans)</wa-option><wa-option value="all">all</wa-option><wa-option value="none">players without alliance</wa-option><wa-option value="enemy">enemy alliances (plans)</wa-option></wa-select></span>
+        <span class="fl" title="Compare with the farm lists you pasted under My farms">Farm lists <wa-select id="fIn" size="s" style="width:13rem"><wa-option value="all">all</wa-option><wa-option value="out">not in my farm lists</wa-option><wa-option value="in">already in my farm lists</wa-option></wa-select></span>
+        <wa-input type="search" id="fQ" size="s" placeholder="Search player, alliance, region…" style="width:16rem"></wa-input>
       </div>
       <div class="note" id="fNote"></div>
       <div class="tw"><table class="ptab ftab" id="fTab"><thead></thead><tbody></tbody></table></div>
@@ -176,19 +176,19 @@
     </div>
     <div class="pcard fcard" data-card="mine">
       <header><h3>My farms</h3><span class="note">from your Travian farm lists · kept in this browser only</span>
-        <div class="sp"><button id="mPasteBtn" class="primary">Paste farm lists</button><button id="mCopy" title="Copy this list as tab-separated text">Copy list</button><button id="mClear" title="Forget the pasted farm lists">Clear</button></div></header>
+        <div class="sp pbtns"><wa-button id="mPasteBtn" size="s" variant="brand">Paste farm lists</wa-button><wa-button id="mCopy" size="s" appearance="outlined" title="Copy this list as tab-separated text">Copy list</wa-button><wa-button id="mClear" size="s" appearance="plain" variant="danger" title="Forget the pasted farm lists">Clear</wa-button></div></header>
       <div id="mPaste" hidden style="margin-top:10px">
         <div class="note">In Travian open <b>Rally point → Farm List</b>, press <b>Ctrl/⌘+A</b> then <b>Ctrl/⌘+C</b>, and paste the whole page below. All lists on the page are read. Paste again whenever your lists change; the text itself isn't kept, and nothing is sent anywhere.</div>
-        <textarea id="mText" class="pnotes" style="min-height:90px;margin-top:6px" placeholder="Paste the farm list page here…"></textarea>
-        <div class="bar" style="justify-content:flex-start;margin-top:6px"><button id="mRead" class="primary">Read farm lists</button></div>
+        <wa-textarea id="mText" class="paste" rows="4" size="s" placeholder="Paste the farm list page here…"></wa-textarea>
+        <div class="bar" style="justify-content:flex-start;margin-top:6px"><wa-button id="mRead" size="s" variant="brand">Read farm lists</wa-button></div>
       </div>
       <div class="pmsg" id="mMsg"></div>
       <div class="fctl">
-        <label>List <select id="mList"></select></label>
-        <label>Status <select id="mStatus"><option value="">all</option><option value="check">needs a look (growing, new owner, gone, not found)</option><option value="inactive">inactive</option><option value="growing">growing</option><option value="owner">new owner</option><option value="gone">gone</option><option value="notfound">not found</option></select></label>
-        <label>Advice <select id="mAdv"><option value="">all</option><option value="more">more troops</option><option value="fewer">fewer troops</option><option value="empty">empty</option><option value="remove">remove</option><option value="ok">OK</option></select></label>
-        <label title="How much one of your raiding units carries. Read from the paste (the best loot per unit); change it if no raid came back full">Carry/unit <input type="number" id="mCap" min="1" style="width:64px"></label>
-        <label><input type="text" id="mQ" class="wide" placeholder="Search…"></label>
+        <span class="fl">List <wa-select id="mList" size="s" style="width:12rem"></wa-select></span>
+        <span class="fl">Status <wa-select id="mStatus" size="s" value="all" style="width:13rem"><wa-option value="all">all</wa-option><wa-option value="check">needs a look (growing, new owner, gone, not found)</wa-option><wa-option value="inactive">inactive</wa-option><wa-option value="growing">growing</wa-option><wa-option value="owner">new owner</wa-option><wa-option value="gone">gone</wa-option><wa-option value="notfound">not found</wa-option></wa-select></span>
+        <span class="fl">Advice <wa-select id="mAdv" size="s" value="all" style="width:9rem"><wa-option value="all">all</wa-option><wa-option value="more">more troops</wa-option><wa-option value="fewer">fewer troops</wa-option><wa-option value="empty">empty</wa-option><wa-option value="remove">remove</wa-option><wa-option value="ok">OK</wa-option></wa-select></span>
+        <span class="fl" title="How much one of your raiding units carries. Read from the paste (the best loot per unit); change it if no raid came back full">Carry/unit <wa-input type="number" id="mCap" size="s" min="1" style="width:5.5rem"></wa-input></span>
+        <wa-input type="search" id="mQ" size="s" placeholder="Search…" style="width:14rem"></wa-input>
       </div>
       <div class="note" id="mSum"></div>
       <div class="tw"><table class="ptab ftab" id="mTab"><thead></thead><tbody></tbody></table></div>
@@ -196,8 +196,8 @@
     </div>
     <div class="pcard fcard" data-card="changes">
       <header><h3>Changes</h3>
-        <label class="note" style="display:inline-flex;gap:6px;align-items:center">since <select id="cSince"></select></label>
-        <div class="sp"><input type="text" id="cQ" placeholder="Search…" style="width:200px"></div></header>
+        <span class="fl note">since <wa-select id="cSince" size="s" style="width:13rem"></wa-select></span>
+        <div class="sp"><wa-input type="search" id="cQ" size="s" placeholder="Search…" style="width:13rem"></wa-input></div></header>
       <div class="csum" id="cSum"></div>
       <div class="note" id="cNote" style="margin-top:8px"></div>
       <div class="tw"><table class="ptab ftab" id="cTab"><thead></thead><tbody></tbody></table></div>

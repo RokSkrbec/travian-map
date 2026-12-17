@@ -19,3 +19,10 @@ export function stored(key, defaults) {
     save() { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } },
   };
 }
+
+/** Copy text to the clipboard and say so on the button for a moment (falls back to a prompt to copy from). */
+export async function copyWithFeedback(btn, text) {
+  const old = btn.textContent;
+  try { await navigator.clipboard.writeText(text); btn.textContent = '✓ Copied'; } catch (e) { window.prompt('Copy:', text); }
+  setTimeout(() => { btn.textContent = old; }, 1600);
+}
