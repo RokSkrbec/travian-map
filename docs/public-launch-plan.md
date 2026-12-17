@@ -84,7 +84,7 @@ keeps working after each one.
 
 **Phase 1 (done):** foundation.
 - Vite build, Web Awesome 3 (free, MIT) from npm: default theme, green brand, utilities.
-- The original app runs unchanged as `public/legacy/app.js`; the loader is an ES module in `src/`.
+- The original app runs unchanged as `src/legacy/app.js`; the loader is an ES module in `src/`.
 - The app's colour variables come from Web Awesome tokens (`src/styles/theme.css`), light and dark.
 - New header: logo, world picker (`wa-select`, grouped by region), theme and copy-link buttons (`wa-button`).
 
@@ -107,10 +107,13 @@ keeps working after each one.
   tabs the village picker (`buildPicker`), region lookup, the last clicked row and the map's highlighted regions.
 - Notes: a `<label>` must not wrap a `wa-select` / `wa-input` (the click reaches it twice and the menu closes again);
   use `<span class="fl">`. `[hidden]` is forced to `display:none`, as Web Awesome's native styles can override it.
+- The app script is built with a hashed file name (`assets/app-<hash>.js`, imported with `?url`): with a fixed name,
+  browsers kept the old copy for up to 10 minutes after a deploy (GitHub Pages: `max-age=600`) and ran it with
+  the new modules.
 - Next, in order: farms & changes, attacks, alliance plans, then the map itself.
 
 **Next phases:**
-3. (continued) the remaining tabs, then the map; drop the bridge when `public/legacy/app.js` is empty.
+3. (continued) the remaining tabs, then the map; drop the bridge when `src/legacy/app.js` is empty.
 4. Layout: map as the main view, tools in a side panel / bottom sheet on mobile.
 5. Icons: Font Awesome Free self-hosted (no outside CDN), replacing the emoji and text symbols.
 6. Shared colour tokens for tribes, resources and statuses, used by both the components and the canvas map.

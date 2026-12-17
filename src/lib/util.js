@@ -1,4 +1,4 @@
-// Small helpers shared by the tab modules. (public/legacy/app.js still has its own copies until its tabs move here.)
+// Small helpers shared by the tab modules. (src/legacy/app.js still has its own copies until its tabs move here.)
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const fmt = n => Number(n).toLocaleString('en-US');
