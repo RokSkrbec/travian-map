@@ -2,3 +2,5 @@
 _site/
 travian-regions.html
 .DS_Store
+node_modules/
+dist/

@@ -25,19 +25,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build the page
-        run: python3 build/build_app.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
 
-      - name: Prepare site
+      - name: Build the app (Vite)
         run: |
-          mkdir -p _site
-          cp travian-regions.html _site/index.html
-          cp -r assets _site/assets
-          touch _site/.nojekyll
+          npm ci
+          npm run build
+          touch dist/.nojekyll
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: dist
 
       - id: deploy
         uses: actions/deploy-pages@v4
