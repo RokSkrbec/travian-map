@@ -107,6 +107,7 @@ def update_world(w, out, prev, today, keep):
             write(os.path.join(d, 'days', today + '.json'),
                   {'date': today, 'v': [n for r in v for n in (r[0], r[3], r[4])], 'p': p, 'a': a})
             entry.update(hash=h, date=today, villages=len(v), size=size)
+            entry['_new'] = True
             if bad:
                 entry['unparsed'] = bad
         entry.pop('stale', None)
@@ -141,7 +142,7 @@ def main():
         entries = list(ex.map(lambda w: update_world(w, args.out, prev.get(w['id'], {}), today, args.days), worlds))
 
     # worlds that ended (or left the lobby list): keep their data KEEP_DAYS after the last snapshot, then delete
-    seen = {e['id'] for e in entries}
+    seen, removed = {e['id'] for e in entries}, 0
     cutoff = (datetime.date.today() - datetime.timedelta(days=args.days)).isoformat()
     for wid, e in prev.items():
         if wid in seen or (args.only and wid not in args.only.split(',')):
@@ -152,13 +153,18 @@ def main():
             entries.append({**e, 'ended': True})
         else:
             shutil.rmtree(os.path.join(args.out, wid), ignore_errors=True)
+            removed += 1
 
+    changed = sum(1 for e in entries if e.pop('_new', False)) + removed
     entries.sort(key=lambda e: (e.get('ended', False), -e['start']))
     write(sj, {'updated': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'),
                'worlds': entries})
     ok = sum(1 for e in entries if not e.get('stale') and not e.get('ended'))
     stale = [e['id'] + ': ' + e['stale'] for e in entries if e.get('stale')]
-    print(f'{ok} worlds up to date, {len(stale)} stale, {len(entries)} in servers.json')
+    print(f'{ok} worlds up to date, {changed} changed, {len(stale)} stale, {len(entries)} in servers.json')
+    if os.environ.get('GITHUB_OUTPUT'):                  # the workflow skips saving and deploying when nothing changed
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+            f.write(f'changed={changed}\n')
     for s in stale:
         print('  stale', s)
 
