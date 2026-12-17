@@ -13,22 +13,11 @@
   .tabs button.on { color:var(--text); border-bottom-color:var(--accent); }
   #app { flex:1; display:flex; min-height:0; }
   #app[hidden], #plans[hidden], #farms[hidden] { display:none; }
-  button { background:var(--btn); color:var(--text); border:1px solid var(--bd2); border-radius:4px; padding:2px 8px; font-size:12px; cursor:pointer; font-family:inherit; }
-  button:disabled { opacity:.4; cursor:default; }
-  input[type=text], input[type=number] { padding:5px 8px; background:var(--inp); border:1px solid var(--bd1); color:var(--text); border-radius:4px; font:inherit; font-size:13px; width:100%; }
-  input[type=checkbox] { accent-color:var(--accent); cursor:pointer; margin:0; }
 
   /* sidebar */
   #side { width:330px; flex:none; background:var(--panel); display:flex; flex-direction:column; border-right:1px solid var(--line); }
   #side .sub { color:var(--muted); font-size:12px; margin:10px 14px 8px; }
   #sideScroll { flex:1; overflow:auto; border-top:1px solid var(--line); }
-  details.panel { border-bottom:1px solid var(--line); }
-  details.panel > summary { list-style:none; cursor:pointer; padding:9px 14px; font-weight:600; display:flex; align-items:center; gap:8px; user-select:none; }
-  details.panel > summary::-webkit-details-marker { display:none; }
-  details.panel > summary::before { content:'▸'; color:var(--muted); width:10px; transition:transform .15s; }
-  details.panel[open] > summary::before { transform:rotate(90deg); }
-  details.panel > summary:hover { background:var(--hov); }
-  details.panel > summary .badge { margin-left:auto; font-weight:400; font-size:12px; color:var(--accent); }
   .body { padding:2px 14px 12px; font-size:12px; color:var(--muted); }
   .body label { display:flex; align-items:center; gap:6px; margin:4px 0; }
   .body .row { display:flex; flex-wrap:wrap; gap:2px 14px; }
@@ -112,7 +101,7 @@
   .pbtns { margin-left:auto; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
   .pbtns input[type=text] { width:200px; }
   .pbtns button, .pcard button { padding:4px 10px; }
-  button.primary { background:var(--pri); border-color:var(--pri-bd); }
+  button.primary { background:var(--wa-color-brand-fill-loud); border-color:transparent; color:var(--wa-color-brand-on-loud); }
   .note { color:var(--muted); font-size:12px; }
   .pmsg { margin:12px 0 0; padding:8px 12px; border-radius:4px; background:var(--hov); font-size:13px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
   .pmsg:empty { display:none; }

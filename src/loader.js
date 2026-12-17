@@ -76,7 +76,7 @@ async function taBoot(){
   document.title=`${world.name} – TravAtlas`;
   sub.textContent=`${world.url.replace('https://','')} · ${regions.length?'official region outlines · ':''}map.sql of ${L.date}`;
   if (!window.__TA.plans){ document.querySelector('[data-tab=plans]')?.remove(); document.getElementById('apBtn').style.display='none';
-    document.getElementById('ovBadge').closest('details').hidden=true; }
+    document.getElementById('ovBadge').closest('.panel').hidden=true; }
   const s=document.createElement('script'); s.src=new URL('legacy/app.js', document.baseURI).href; document.body.append(s);
 }
 Object.assign(window, {WORLD, SK, taDay, taRows});

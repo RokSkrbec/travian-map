@@ -406,9 +406,10 @@ document.getElementById('resCopy').onclick=async e=>{
 // expansion panels remember whether they're open
 {
   const KEY=SK('panels'); let st={}; try{ st=JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){}
-  document.querySelectorAll('details.panel').forEach(d=>{
+  document.querySelectorAll('.panel[data-k]').forEach(d=>{   // <wa-details> in the sidebar
     if (d.dataset.k in st) d.open=st[d.dataset.k];
-    d.addEventListener('toggle',()=>{ st[d.dataset.k]=d.open; try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} });
+    const save=open=>e=>{ if (e.target!==d) return; st[d.dataset.k]=open; try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} };
+    d.addEventListener('wa-show',save(true)); d.addEventListener('wa-hide',save(false));
   });
 }
 // reset every village filter (region highlights stay)

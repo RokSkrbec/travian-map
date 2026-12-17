@@ -88,8 +88,15 @@ keeps working after each one.
 - The app's colour variables come from Web Awesome tokens (`src/styles/theme.css`), light and dark.
 - New header: logo, world picker (`wa-select`, grouped by region), theme and copy-link buttons (`wa-button`).
 
+**Phase 2 (done):** native styles and sidebar.
+- Web Awesome's native styles (`native.css`) for every plain button, input, select, table and checkbox, so the
+  app's ~100 inline handlers keep working on the same elements. Tuned in `theme.css`: compact controls (dense
+  tool UI), labels inline beside their fields, quiet neutral buttons by default, brand green for `.primary`.
+- Sidebar panels are `wa-details` (chevron first); open/closed state is still saved per panel.
+- Swapping each field for `wa-input` / `wa-checkbox` / `wa-select` is left to phase 3, tab by tab, when that
+  tab's code moves to a module and its handlers can be rewritten for the components' events.
+
 **Next phases:**
-2. Sidebar panels → `wa-details`, form fields → `wa-input` / `wa-checkbox` / `wa-select`, native styles from Web Awesome.
 3. Tabs one by one into ES modules under `src/tabs/` (trade routes and village builder first: least coupled),
    using `wa-card`, tables, `wa-dialog`, `wa-tooltip`, `wa-badge`.
 4. Layout: map as the main view, tools in a side panel / bottom sheet on mobile.
