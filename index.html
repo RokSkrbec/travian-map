@@ -294,8 +294,8 @@
 <div id="attacks" hidden>
   <div class="pwrap">
     <div class="phead"><h2>Attacks</h2>
-      <div class="seg" id="aMode" title="Attack: hits and fakes landing at one time. Defence: support arriving before a time"><button data-m="attack">Attack</button><button data-m="defence">Defence</button></div>
-      <div class="pbtns"><label class="tgl" title="Draw this plan's sends as arrows on the Map tab"><input type="checkbox" id="aMap"> Lines on map</label><select id="aML" hidden title="Which landing's sends to draw on the map"></select><button id="aShow" title="Open the Map tab zoomed to this plan">Show on map</button><button id="aLink" class="primary" title="A link that contains the whole plan: targets, villages, settings, sends and landing time">Copy plan link</button><button id="aClear" class="ghost" title="Start over (plan links you shared keep working)">New plan</button></div></div>
+      <wa-radio-group id="aMode" orientation="horizontal" size="s" value="attack" title="Attack: hits and fakes landing at one time. Defence: support arriving before a time"><wa-radio appearance="button" value="attack">Attack</wa-radio><wa-radio appearance="button" value="defence">Defence</wa-radio></wa-radio-group>
+      <div class="pbtns"><wa-switch id="aMap" size="s" title="Draw this plan's sends as arrows on the Map tab">Lines on map</wa-switch><wa-select id="aML" size="s" hidden title="Which landing's sends to draw on the map" style="width:11rem"></wa-select><wa-button id="aShow" size="s" appearance="outlined" title="Open the Map tab zoomed to this plan">Show on map</wa-button><wa-button id="aLink" size="s" variant="brand" title="A link that contains the whole plan: targets, villages, settings, sends and landing time">Copy plan link</wa-button><wa-button id="aClear" size="s" appearance="plain" variant="danger" title="Start over (plan links you shared keep working)">New plan</wa-button></div></div>
     <div class="pmsg" id="aMsg"></div>
     <div class="asum" id="aSum"></div>
     <div class="acols">
@@ -313,7 +313,7 @@
     <div class="pcard">
       <header><span class="stepn" id="aN3">3</span><h3>Timing &amp; sends</h3><span class="note">one or more landing times · click cells to plan sends</span></header>
       <div class="atime">
-        <label title="The game server's time zone (the clock shown in the game). rog.x2 runs on UTC. Stored in the plan link">Server UTC+ <input type="number" id="aTz" step="1" min="-12" max="14" style="width:46px"></label>
+        <span class="fl" title="The game server's time zone (the clock shown in the game). rog.x2 runs on UTC. Stored in the plan link">Server UTC+ <wa-input type="number" id="aTz" size="s" step="1" min="-12" max="14" style="width:4.5rem"></wa-input></span>
         <span class="tr">all times are server time</span>
       </div>
       <div class="alands" id="aLands"></div>
