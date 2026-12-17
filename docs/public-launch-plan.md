@@ -123,10 +123,13 @@ keeps working after each one.
   inputs for now. The token is read from storage on every use, so removing it takes effect at once. The plan's map
   overlay, the overlay list and the side panel stay in the legacy script (they are part of the map) and read the plan
   through `TA.plan`.
-- Next: the map itself (canvas, sidebar, overlay, players & villages, day & changes, shareable links).
+- Done: **the map** (`src/map/`): the last of the legacy script, now ES modules. Region rasterising is its own module,
+  the village picker and the x|y fields are shared modules, and the loader imports the map once the data is in (its
+  own hashed chunk). The sidebar's toggles, inputs, selects and the two segmented choices are Web Awesome; the long
+  lists (regions, alliances, overlay, change legend) keep native checkboxes for density. `src/legacy/` is gone; the
+  `TA` bridge stays as the map's API for the tab modules.
 
 **Next phases:**
-3. (continued) the remaining tabs, then the map; drop the bridge when `src/legacy/app.js` is empty.
 4. Layout: map as the main view, tools in a side panel / bottom sheet on mobile.
 5. Icons: Font Awesome Free self-hosted (no outside CDN), replacing the emoji and text symbols.
 6. Shared colour tokens for tribes, resources and statuses, used by both the components and the canvas map.

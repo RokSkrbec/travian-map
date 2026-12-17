@@ -25,8 +25,8 @@
     <wa-details class="panel" data-k="day" appearance="plain" icon-placement="start" open>
       <span slot="summary" class="sum">Day &amp; changes <span class="badge" id="dayBadge"></span></span>
       <div class="body">
-        <label class="dayrow">Map at the end of <select id="daySel"></select></label>
-        <label class="dayrow">Compare with <select id="cmpSel"></select></label>
+        <span class="fl dayrow">Map at the end of <wa-select size="s" id="daySel"></wa-select></span>
+        <span class="fl dayrow">Compare with <wa-select size="s" id="cmpSel"></wa-select></span>
         <div id="cmpLeg"></div>
         <div class="note" id="dayNote"></div>
       </div>
@@ -34,9 +34,9 @@
     <wa-details class="panel" data-k="regions" appearance="plain" icon-placement="start" open>
       <span slot="summary" class="sum">Regions <span class="badge" id="regBadge"></span></span>
       <div class="body">
-        <input type="text" id="q" placeholder="Filter regions…">
-        <div class="bar" style="justify-content:flex-start;gap:6px"><span class="note">Go to</span><span id="goXY"></span><button id="goBtn">Go</button></div>
-        <div class="bar"><span id="selcount">No regions highlighted</span><button id="clearSel" disabled>Clear</button></div>
+        <wa-input size="s" id="q" placeholder="Filter regions or go to x|y…" with-clear></wa-input>
+        <div class="bar" style="justify-content:flex-start;gap:6px"><span class="note">Go to</span><span id="goXY"></span><wa-button size="s" id="goBtn">Go</wa-button></div>
+        <div class="bar"><span id="selcount">No regions highlighted</span><wa-button size="s" appearance="outlined" id="clearSel" disabled>Clear</wa-button></div>
         <div id="list"></div>
       </div>
     </wa-details>
@@ -51,25 +51,25 @@
     <wa-details class="panel" data-k="display" appearance="plain" icon-placement="start">
       <span slot="summary" class="sum">Map display</span>
       <div class="body">
-        <label><input type="checkbox" id="optLabels" checked> Region names</label>
-        <label><input type="checkbox" id="optBorders" checked> Borders</label>
-        <label><input type="checkbox" id="optGrid" checked> Grid every 50</label>
-        <label><input type="checkbox" id="optTiles" checked> Tile grid when zoomed in</label>
-        <label><input type="checkbox" id="optVillages" checked> Show villages</label>
-        <label><input type="checkbox" id="optColors" checked> Region colours</label>
-        <label><input type="checkbox" id="optMute" checked> Mute region colours under villages</label>
-        <label title="Routes pasted in the Trade routes tab, with the merchants on the road now. Hover a merchant for its load and arrival"><input type="checkbox" id="optTrade"> Trade routes &amp; merchants</label>
-        <label>Colour villages by
-          <span class="seg"><label><input type="radio" name="colorBy" value="tribe" checked>Tribe</label><label><input type="radio" name="colorBy" value="ally">Alliance</label></span></label>
+        <wa-checkbox size="s" id="optLabels" checked>Region names</wa-checkbox>
+        <wa-checkbox size="s" id="optBorders" checked>Borders</wa-checkbox>
+        <wa-checkbox size="s" id="optGrid" checked>Grid every 50</wa-checkbox>
+        <wa-checkbox size="s" id="optTiles" checked>Tile grid when zoomed in</wa-checkbox>
+        <wa-checkbox size="s" id="optVillages" checked>Show villages</wa-checkbox>
+        <wa-checkbox size="s" id="optColors" checked>Region colours</wa-checkbox>
+        <wa-checkbox size="s" id="optMute" checked>Mute region colours under villages</wa-checkbox>
+        <wa-checkbox size="s" id="optTrade" title="Routes pasted in the Trade routes tab, with the merchants on the road now. Hover a merchant for its load and arrival">Trade routes &amp; merchants</wa-checkbox>
+        <span class="fl">Colour villages by
+          <wa-radio-group size="s" id="colorBy" orientation="horizontal" value="tribe"><wa-radio appearance="button" value="tribe">Tribe</wa-radio><wa-radio appearance="button" value="ally">Alliance</wa-radio></wa-radio-group></span>
       </div>
     </wa-details>
     <wa-details class="panel" data-k="type" appearance="plain" icon-placement="start" open>
       <span slot="summary" class="sum">Village type &amp; tribe <span class="badge" id="typeBadge"></span></span>
       <div class="body">
         <div class="row">
-          <label><input type="checkbox" class="vf" id="stNormal" checked> ● Village</label>
-          <label><input type="checkbox" class="vf" id="stCapital" checked> ◉ Capital</label>
-          <label><input type="checkbox" class="vf" id="stCity" checked> ■ City</label>
+          <wa-checkbox size="s" id="stNormal" class="vf" checked>● Village</wa-checkbox>
+          <wa-checkbox size="s" id="stCapital" class="vf" checked>◉ Capital</wa-checkbox>
+          <wa-checkbox size="s" id="stCity" class="vf" checked>■ City</wa-checkbox>
         </div>
         <div class="grid2" id="tribeF"></div>
       </div>
@@ -77,44 +77,44 @@
     <wa-details class="panel" data-k="filters" appearance="plain" icon-placement="start" open>
       <span slot="summary" class="sum">Player &amp; village filters <span class="badge" id="filtBadge"></span></span>
       <div class="body">
-        <label><input type="text" class="vf" id="who" placeholder="Player name…"></label>
-        <label>Min. population <input type="number" class="vf" id="minPop" value="0" min="0" step="50"></label>
-        <label><input type="checkbox" class="vf" id="optVP"> Only villages with victory points</label>
-        <label><input type="checkbox" class="vf" id="optInSel"> Only in highlighted regions</label>
+        <wa-input size="s" class="vf" id="who" placeholder="Player name…" with-clear></wa-input>
+        <span class="fl">Min. population <wa-input size="s" type="number" class="vf" id="minPop" value="0" min="0" step="50" style="width:110px"></wa-input></span>
+        <wa-checkbox size="s" id="optVP" class="vf">Only villages with victory points</wa-checkbox>
+        <wa-checkbox size="s" id="optInSel" class="vf">Only in highlighted regions</wa-checkbox>
       </div>
     </wa-details>
     <wa-details class="panel" data-k="ally" appearance="plain" icon-placement="start">
       <span slot="summary" class="sum">Alliances <span class="badge" id="allySel"></span></span>
       <div class="body">
-        <div class="bar"><input type="text" id="allyQ" placeholder="Find alliance…"><button id="allyClear" disabled>Clear</button></div>
+        <div class="bar"><wa-input size="s" id="allyQ" placeholder="Find alliance…" with-clear style="flex:1"></wa-input><wa-button size="s" appearance="outlined" id="allyClear" disabled>Clear</wa-button></div>
         <div id="allyList"></div>
         <div>Tick alliances to show only their villages. Sorted by villages · population.</div>
       </div>
     </wa-details>
   </div>
-  <div id="foot"><span id="vcount"></span><button id="resetAll">Reset filters</button></div>
+  <div id="foot"><span id="vcount"></span><wa-button size="s" appearance="outlined" id="resetAll">Reset filters</wa-button></div>
 </div>
 <div id="main">
   <canvas id="cv"></canvas>
   <div id="tip"></div>
-  <div id="rbtns"><button id="apBtn">☰ Alliance plans</button><button id="resBtn">☰ Players &amp; villages</button></div>
+  <div id="rbtns"><wa-button size="s" id="apBtn">☰ Alliance plans</wa-button><wa-button size="s" id="resBtn">☰ Players &amp; villages</wa-button></div>
   <div id="help">Scroll to zoom · drag to pan · click a region to highlight it · hover a village for details · gold ring = victory points (zoomed in)</div>
 </div>
 <div id="ap" hidden>
   <div class="head">
-    <div class="bar"><span class="title">Alliance plans</span><button id="apClose" title="Close">✕</button></div>
+    <div class="bar"><span class="title">Alliance plans</span><wa-button size="s" appearance="plain" id="apClose" title="Close">✕</wa-button></div>
     <div class="note">Ticked alliances are coloured on the map. Click a region to go to it. Edit plans in the Alliance plans tab.</div>
   </div>
   <div id="apList"></div>
 </div>
 <div id="res" hidden>
   <div class="head">
-    <div class="bar"><span class="title">Matching filters</span><button id="resClose" title="Close">✕</button></div>
+    <div class="bar"><span class="title">Matching filters</span><wa-button size="s" appearance="plain" id="resClose" title="Close">✕</wa-button></div>
     <div class="bar">
-      <span class="seg"><label><input type="radio" name="resTab" value="players" checked>Players</label><label><input type="radio" name="resTab" value="villages">Villages</label></span>
-      <button id="resCopy" title="Copy this list as tab-separated text (pastes into spreadsheets)">Copy list</button>
+      <wa-radio-group size="s" id="resTab" orientation="horizontal" value="players"><wa-radio appearance="button" value="players">Players</wa-radio><wa-radio appearance="button" value="villages">Villages</wa-radio></wa-radio-group>
+      <wa-button size="s" appearance="outlined" id="resCopy" title="Copy this list as tab-separated text (pastes into spreadsheets)">Copy list</wa-button>
     </div>
-    <input type="text" id="resQ" placeholder="Search this list…">
+    <wa-input size="s" id="resQ" placeholder="Search this list…" with-clear></wa-input>
     <div class="note" id="resNote"></div>
     <div id="copyBox" hidden><div class="bar"><span class="note">Your browser blocked copying. Press Ctrl/⌘+C to copy the selected text.</span><button onclick="this.closest('#copyBox').hidden=true">Done</button></div><textarea readonly></textarea></div>
   </div>

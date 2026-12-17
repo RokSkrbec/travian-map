@@ -1,13 +1,24 @@
-// The original app (one global script). Tabs move out of here into src/ one by one.
-const DATA = window.__TA;
-const N = 401, MIN = -200, S = N / 185;
+// The map: canvas, sidebar, players & villages list, plan overlay, day & changes and shareable links.
+// Imported by the loader once the world's data is in (src/map/boot.js holds it); the tab modules in
+// src/tabs/ reach the map through the bridge TA, and register in TA.tabs as {render, drawMap?, hitHtml?}.
+import { esc, fmt } from '../lib/util.js';
+import { parseXY, xyHtml, xyOf, xySet, wireXY } from '../lib/xy.js';
+import { toHex, hexRgb, mixRgb, defaultColor, OV_MIX } from './colors.js';
+import { buildRegions, N, MIN } from './regions.js';
+import { makePicker } from './picker.js';
+import { dayOf } from '../lib/days.js';
+import { boot } from './boot.js';
+
+const { DATA, SK, WORLD, taDay, taRows } = boot;
+const fEl = id => document.getElementById(id);
+const val = id => String(fEl(id).value ?? '');   // a wa-input's value is null until something is typed
 const REG = DATA.regions, names = REG.map(r => r.n), NR = names.length;
 const nameIdx = Object.fromEntries(names.map((n, i) => [n, i]));
 // village row: [x, y, regionIdx, tribe, villageName, player, alliance, population, flags(1=capital,2=city,4=harbor), victoryPoints, villageId, playerId]
 const V = DATA.v.map(a => [a[0], a[1], nameIdx[a[2]] ?? -1, ...a.slice(3)]);
 const TRIBES = {1:['Romans','#e5534b'],2:['Teutons','#4f8fe6'],3:['Gauls','#3fcf6e'],5:['Natars','#a0a0a0'],6:['Egyptians','#f0cf3a'],7:['Huns','#b56cf0'],8:['Spartans','#f58b35']};
 // The bridge the tab modules in src/tabs/ use. They register in TA.tabs as {render, drawMap?, hitHtml?}.
-const TA = window.TA = {
+export const TA = window.TA = {   // on window too, for debugging in the console
   tabs: {}, TRIBES, SK,
   get V(){ return V; },
   get curTab(){ return curTab; }, setTab: t=>setTab(t), draw: ()=>draw(),
@@ -34,97 +45,8 @@ const ALLY_REN = new Map(); for (const [o,n] of (DATA.ren||[])) ALLY_REN.set(o,n
 const allyCanon = t => { let x=t, k=0; while (ALLY_REN.has(x) && k++<20) x=ALLY_REN.get(x); return x; };
 
 
-// ---------- colours ----------
-const colors = names.map((_, i) => {
-  const h = (i * 137.508) % 360, s = 45 + (i % 3) * 12, l = 42 + ((i * 7) % 4) * 6;
-  return `hsl(${h.toFixed(1)},${s}%,${l}%)`;
-});
-function hslToRgb(str){ const c=document.createElement('canvas').getContext('2d'); c.fillStyle=str; const h=c.fillStyle; return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]; }
-const rgb = colors.map(hslToRgb);
-const counts = new Array(NR).fill(0);
-for (const [, , r] of V) if (r >= 0) counts[r]++;
-
-// ---------- rasterise the official region outlines onto the 401x401 tile grid ----------
-const grid = new Int16Array(N*N).fill(-1);   // index = row*N+col, row 0 = y 200 (north)
-{
-  const oc = document.createElement('canvas'); oc.width = N; oc.height = N;
-  const octx = oc.getContext('2d', { willReadFrequently: true });
-  REG.forEach((reg, r) => {
-    octx.setTransform(1,0,0,1,0,0); octx.clearRect(0,0,N,N);
-    octx.setTransform(S,0,0,S,0,0); octx.fillStyle = '#000';
-    for (const d of reg.d) octx.fill(new Path2D(d), 'evenodd');
-    const px = octx.getImageData(0,0,N,N).data;
-    for (let i = 0; i < N*N; i++) if (px[i*4+3] >= 128) grid[i] = r;
-  });
-}
-// close hairline gaps between neighbouring outlines (does not grow into open sea)
-for (let pass = 0; pass < 2; pass++) {
-  const g2 = grid.slice();
-  for (let row=1; row<N-1; row++) for (let col=1; col<N-1; col++) {
-    const i=row*N+col; if (grid[i]>=0) continue;
-    const c={}; let best=-1, bc=0;
-    for (let dy=-1; dy<=1; dy++) for (let dx=-1; dx<=1; dx++) { const r=grid[i+dy*N+dx]; if(r<0) continue; c[r]=(c[r]||0)+1; if(c[r]>bc){bc=c[r];best=r;} }
-    if (bc >= 5) g2[i] = best;
-  }
-  grid.set(g2);
-}
-// check against the server's own village list, then let villages override (they are ground truth)
-let agree = 0, nVil = 0;
-for (const [x,y,r] of V) {
-  if (r<0) continue; const i=(200-y)*N+(x-MIN); nVil++;
-  if (grid[i]===r) { agree++; continue; }
-  // The outline is a smoothed drawing, so a few villages sit 1-3 tiles outside their region.
-  // Repaint the shortest tile path from the village back to its region, so the correction joins
-  // the region instead of leaving a lone coloured tile that looks like a village dot.
-  const prev=new Map([[i,-1]]); let q=[i], found=-1;
-  for (let d=0; d<6 && found<0 && q.length; d++) {
-    const nq=[];
-    for (const j of q) { const row=(j/N)|0, col=j%N;
-      for (const [dr,dc] of [[1,0],[-1,0],[0,1],[0,-1]]) { const rr=row+dr, cc=col+dc;
-        if (rr<0||cc<0||rr>=N||cc>=N) continue; const k=rr*N+cc; if (prev.has(k)) continue;
-        prev.set(k,j); if (grid[k]===r) { found=k; break; } nq.push(k); }
-      if (found>=0) break; }
-    q=nq;
-  }
-  if (found<0) continue;   // far from its outline (rare): leave the map alone; the tooltip still shows the village's own region
-  for (let j=prev.get(found); j!==-1; j=prev.get(j)) grid[j]=r;
-}
-// Merge tiny leftover slivers (no village on them) into the region around them, so the map has no
-// stray single-tile specks that could be mistaken for village markers.
-{
-  const hasV=new Uint8Array(N*N); for (const [x,y] of V) hasV[(200-y)*N+(x-MIN)]=1;
-  const seen=new Uint8Array(N*N), D4=[[1,0],[-1,0],[0,1],[0,-1]];
-  for (let i=0;i<N*N;i++){
-    if (seen[i]||grid[i]<0) continue;
-    const r=grid[i], comp=[i], st=[i]; seen[i]=1; let vil=false;
-    while (st.length){ const j=st.pop(); if (hasV[j]) vil=true; const row=(j/N)|0, col=j%N;
-      for (const [dr,dc] of D4){ const rr=row+dr, cc=col+dc; if(rr<0||cc<0||rr>=N||cc>=N) continue; const k=rr*N+cc;
-        if (!seen[k]&&grid[k]===r){ seen[k]=1; st.push(k); comp.push(k); } } }
-    if (comp.length>3 || vil) continue;
-    const c={}; let best=-1, bc=0;
-    for (const j of comp){ const row=(j/N)|0, col=j%N;
-      for (const [dr,dc] of D4){ const rr=row+dr, cc=col+dc; if(rr<0||cc<0||rr>=N||cc>=N) continue; const n=grid[rr*N+cc];
-        if (n<0||n===r) continue; c[n]=(c[n]||0)+1; if (c[n]>bc){ bc=c[n]; best=n; } } }
-    if (best>=0) for (const j of comp) grid[j]=best;
-  }
-}
-const ACCURACY = { agree, checked: nVil };
-
-// ---------- label anchor: interior tile (max distance to border) per region ----------
-const dist = new Int16Array(N*N);
-{
-  const q = [];
-  for (let row=0; row<N; row++) for (let col=0; col<N; col++) {
-    const i=row*N+col, r=grid[i]; if (r<0) continue;
-    let edge = row==0||col==0||row==N-1||col==N-1;
-    if (!edge) edge = grid[i-1]!==r||grid[i+1]!==r||grid[i-N]!==r||grid[i+N]!==r;
-    if (edge) { dist[i]=1; q.push(i); } else dist[i]=0;
-  }
-  for (let h=0; h<q.length; h++) { const i=q[h], r=grid[i];
-    for (const j of [i-1,i+1,i-N,i+N]) if (j>=0&&j<N*N&&grid[j]===r&&dist[j]===0) { dist[j]=dist[i]+1; q.push(j); } }
-}
-const anchor = new Array(NR).fill(null), area = new Array(NR).fill(0);
-for (let i=0;i<N*N;i++){ const r=grid[i]; if(r<0) continue; area[r]++; if(!anchor[r]||dist[i]>anchor[r].d) anchor[r]={d:dist[i],row:Math.floor(i/N),col:i%N}; }
+// ---------- region outlines, label anchors and colours (src/map/regions.js) ----------
+const { grid, anchor, area, colors, rgb, counts, accuracy: ACCURACY } = buildRegions(REG, V);
 
 // ---------- base image ----------
 const base = document.createElement('canvas'); base.width=N; base.height=N;
@@ -163,19 +85,6 @@ function paintBase(){
 // The coalition's alliances use the colours from its own map; others get a generated one:
 // cool colours for friendly alliances, warm ones for enemies.
 const OV_ST=['taken','settling','planned'];
-const KNOWN_COLORS={'B.U.':'#4f96d9','BUPhx':'#a12c93','BU-UN':'#4fa72e','NEFES':'#ffffff','NnFn':'#bf0000','C&D':'#cccd02'};
-const GEN_HUES={friend:[135,215,185,265,95,160,240,200], enemy:[0,30,55,320,345,15,42,295]};
-const toHex=c=>'#'+c.map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');
-const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
-function defaultColor(tag,kind,list){
-  if (KNOWN_COLORS[tag]) return KNOWN_COLORS[tag];
-  const used=new Set(list.map(a=>(a.color||'').toLowerCase()).concat(Object.values(KNOWN_COLORS))), H=GEN_HUES[kind==='enemy'?'enemy':'friend'];
-  for (let k=0;k<32;k++){ const hex=toHex(hslToRgb(`hsl(${H[k%H.length]+(k>=H.length?12*Math.floor(k/H.length):0)},${kind==='enemy'?85:75}%,${k>=H.length?42:50}%)`)); if (!used.has(hex)) return hex; }
-  return '#888888';
-}
-// shades of an alliance's colour: taken = the colour itself, settling now = darker, planned next = lighter; enemies = the colour (hatched)
-const mixRgb=(c,t,f)=>c.map((v,i)=>v+(t[i]-v)*f);
-const OV_MIX={taken:null, enemy:null, settling:[[0,0,0],.42], planned:[[255,255,255],.55]};
 function ovRgbOf(ai,st){ const a=plan.alliances[ai], c=hexRgb(a&&a.color||'#888888'), m=OV_MIX[st]; return m?mixRgb(c,m[0],m[1]):c; }
 const ovCss=(ai,st)=>toHex(ovRgbOf(ai,st));
 const ovSw=(ai,st)=>st==='enemy' ? `repeating-linear-gradient(135deg,${ovCss(ai,st)} 0 3px,rgba(0,0,0,.65) 3px 4.5px)` : ovCss(ai,st);
@@ -268,8 +177,8 @@ function vVisible(v){
   if (!tribeOn.has(v[3])) return false;
   if (opt('optVP') && !(v[9]>0)) return false;
   if (opt('optInSel') && checked.size && !checked.has(v[2])) return false;
-  if (v[7] < (+document.getElementById('minPop').value||0)) return false;
-  const w=document.getElementById('who').value.trim().toLowerCase();
+  if (v[7] < (+val('minPop')||0)) return false;
+  const w=val('who').trim().toLowerCase();
   if (w && !v[5].toLowerCase().includes(w)) return false;
   if (allyOn.size && !allyOn.has(allyCanon(v[6]))) return false;
   return true;
@@ -298,7 +207,7 @@ function drawVillages(c0,c1,r0,r1){
 let visSig=null, visCache=[];
 function filterSig(){
   return [opt('stNormal'),opt('stCapital'),opt('stCity'),[...tribeOn].sort().join(','),opt('optVP'),opt('optInSel'),
-    opt('optInSel')?[...checked].sort().join(','):'', document.getElementById('minPop').value, document.getElementById('who').value.trim().toLowerCase(),
+    opt('optInSel')?[...checked].sort().join(','):'', val('minPop'), val('who').trim().toLowerCase(),
     [...allyOn].sort().join('|'), dayKey()].join(';');
 }
 function visible(){ const s=filterSig(); if (s!==visSig){ visSig=s; visCache=MV.filter(v=>vVisible(v) && cmpShown(v)); } return visCache; }
@@ -319,7 +228,7 @@ function afterDraw(){
   document.getElementById('vcount').textContent=`Showing ${vis.length} of ${MV.length} villages`;
   const tribesOff=Object.keys(TRIBES).length-tribeOn.size, stOff=['stNormal','stCapital','stCity'].filter(id=>!opt(id)).length;
   document.getElementById('typeBadge').textContent = tribesOff||stOff ? 'filtered' : '';
-  const nf=[document.getElementById('who').value.trim(), +document.getElementById('minPop').value>0, opt('optVP'), opt('optInSel')&&checked.size].filter(Boolean).length;
+  const nf=[val('who').trim(), +val('minPop')>0, opt('optVP'), opt('optInSel')&&checked.size].filter(Boolean).length;
   document.getElementById('filtBadge').textContent = nf ? `${nf} active` : '';
   document.getElementById('regBadge').textContent = checked.size ? `${checked.size} highlighted` : '';
   if (!document.getElementById('res').hidden && resSig!==visSig) renderResults();
@@ -347,7 +256,7 @@ const RES_COLS={
 };
 const resSort={players:{k:'pop',dir:-1}, villages:{k:'pop',dir:-1}};
 let resSig=null, resLimit=300, resRows=[];
-const resTab=()=>document.querySelector('input[name=resTab]:checked').value;
+const resTab=()=>fEl('resTab').value;
 function playersOf(vis){
   const m=new Map();
   for (const v of vis){ let p=m.get(v[5]); if(!p){ p={name:v[5],ally:v[6],tribes:new Set(),n:0,pop:0,vp:0,vs:[]}; m.set(v[5],p); }
@@ -359,7 +268,7 @@ function renderResults(){
   resSig=visSig;
   const tab=resTab(), cols=cmp&&tab==='villages' ? [...RES_COLS.villages, CHG_COL] : RES_COLS[tab], so=resSort[tab], vis=visible();
   let rows = tab==='players' ? playersOf(vis) : vis.slice();
-  const q=document.getElementById('resQ').value.trim().toLowerCase();
+  const q=val('resQ').trim().toLowerCase();
   if (q) rows=rows.filter(r=> tab==='players' ? (r.name+' '+r.ally).toLowerCase().includes(q)
     : (r[4]+' '+r[5]+' '+r[6]+' '+`${r[0]}|${r[1]}`).toLowerCase().includes(q));
   const col=cols.find(c=>c.k===so.k)||cols[0], key=col.sort||col.get;
@@ -395,7 +304,7 @@ document.querySelector('#resTable tbody').addEventListener('click',e=>{
   ox=w/2-((x0+x1)/2-MIN+.5)*scale; oy=h/2-(200-(y0+y1)/2+.5)*scale; draw();
 });
 document.getElementById('resMore').onclick=()=>{ resLimit=1e9; renderResults(); };
-document.querySelectorAll('input[name=resTab]').forEach(r=>r.addEventListener('change',()=>{ resLimit=300; renderResults(); }));
+fEl('resTab').addEventListener('change',()=>{ resLimit=300; renderResults(); syncUrlSoon(); });
 document.getElementById('resQ').addEventListener('input',()=>renderResults());
 // right-hand panels: Players & villages ('res') or Alliance plans ('ap'), one at a time
 function setSidePanel(which){
@@ -435,18 +344,18 @@ document.getElementById('resCopy').onclick=async e=>{
 document.getElementById('resetAll').onclick=()=>{
   for (const id of ['stNormal','stCapital','stCity']) document.getElementById(id).checked=true;
   for (const id of ['optVP','optInSel']) document.getElementById(id).checked=false;
-  document.getElementById('minPop').value=0; document.getElementById('who').value='';
-  Object.keys(TRIBES).forEach(id=>tribeOn.add(+id)); document.querySelectorAll('#tribeF input').forEach(i=>i.checked=true);
+  document.getElementById('minPop').value='0'; document.getElementById('who').value='';
+  Object.keys(TRIBES).forEach(id=>tribeOn.add(+id)); document.querySelectorAll('#tribeF wa-checkbox').forEach(i=>i.checked=true);
   allyOn.clear(); focus=[]; allyChanged();
 };
 {
   const tf=document.getElementById('tribeF'), tc={}; for (const v of V) tc[v[3]]=(tc[v[3]]||0)+1;
   for (const [id,[nm,col]] of Object.entries(TRIBES)){
-    const l=document.createElement('label'); l.innerHTML=`<input type="checkbox" checked><span class="sw" style="background:${col}"></span>${nm} <span style="opacity:.6">${tc[id]||0}</span>`;
-    l.querySelector('input').onchange=e=>{ e.target.checked?tribeOn.add(+id):tribeOn.delete(+id); draw(); };
+    const l=document.createElement('wa-checkbox'); l.size='s'; l.checked=true; l.dataset.tribe=id; l.innerHTML=`<span class="sw" style="background:${col}"></span>${nm} <span style="opacity:.6">${tc[id]||0}</span>`;
+    l.addEventListener('change',()=>{ l.checked?tribeOn.add(+id):tribeOn.delete(+id); draw(); });
     tf.appendChild(l);
   }
-  document.querySelectorAll('.vf').forEach(el=>el.addEventListener('input',draw));
+  document.querySelectorAll('.vf').forEach(el=>el.addEventListener(el.localName==='wa-input'?'input':'change',draw));
 }
 // ---------- alliances ----------
 const ALLY_STORE=SK('alliances');
@@ -459,7 +368,7 @@ function allyColor(tag){
   if (allyOn.size){ const i=[...allyOn].indexOf(tag); return i<0 ? '#6b7280' : PAL[i%PAL.length]; }
   const r=allyRank.get(tag); return tag && r<PAL.length ? PAL[r] : '#6b7280';
 }
-function vColor(v){ if (cmp) return CMP[cmpType(v)][1]; return document.querySelector('input[name=colorBy]:checked').value==='ally' ? allyColor(allyCanon(v[6])) : (TRIBES[v[3]]||['','#fff'])[1]; }
+function vColor(v){ if (cmp) return CMP[cmpType(v)][1]; return fEl('colorBy').value==='ally' ? allyColor(allyCanon(v[6])) : (TRIBES[v[3]]||['','#fff'])[1]; }
 // the list follows the day on the map: an older day lists its alliances under today's name (renamed ones show the old name too),
 // and alliances that no longer exist are listed with their old name
 let mapAlliesSrc=null, mapAlliesList=allies;
@@ -469,8 +378,8 @@ function mapAllies(){
   mapAlliesSrc=MV; mapAlliesList=[...m.values()].sort((a,b)=>b.n-a.n||b.pop-a.pop); return mapAlliesList;
 }
 function renderAllies(){
-  const q=document.getElementById('allyQ').value.trim().toLowerCase(), el=document.getElementById('allyList'); el.innerHTML='';
-  const byAlly=document.querySelector('input[name=colorBy]:checked').value==='ally', old=MV!==V;
+  const q=val('allyQ').trim().toLowerCase(), el=document.getElementById('allyList'); el.innerHTML='';
+  const byAlly=fEl('colorBy').value==='ally', old=MV!==V;
   for (const a of mapAllies()){
     const was=a.was?[...a.was]:[], gone=old&&a.tag&&!allyRank.has(a.tag);
     if (q && !a.tag.toLowerCase().includes(q) && !was.some(w=>w.toLowerCase().includes(q))) continue;
@@ -490,9 +399,9 @@ function allyChanged(){
 }
 document.getElementById('allyQ').addEventListener('input',renderAllies);
 document.getElementById('allyClear').onclick=()=>{ allyOn.clear(); allyChanged(); };
-document.querySelectorAll('input[name=colorBy]').forEach(r=>r.addEventListener('change',()=>{ renderAllies(); draw(); }));
+fEl('colorBy').addEventListener('change',()=>{ renderAllies(); draw(); });
 
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
 
 function tileAt(px,py){ const col=Math.floor((px-ox)/scale), row=Math.floor((py-oy)/scale); if(col<0||row<0||col>=N||row>=N) return null; return {col,row,x:col+MIN,y:200-row,r:grid[row*N+col]}; }
 
@@ -547,7 +456,7 @@ function refresh(){
   const n=checked.size, vil=[...checked].reduce((s,r)=>s+counts[r],0);
   document.getElementById('selcount').textContent = n ? `${n} highlighted · ${vil} villages` : 'No regions highlighted';
   document.getElementById('clearSel').disabled = !n;
-  paintBase(); renderList(document.getElementById('q').value); draw();
+  paintBase(); renderList(val('q')); draw();
 }
 function toggle(r){ checked.has(r)?checked.delete(r):checked.add(r); refresh(); }
 document.getElementById('clearSel').onclick=()=>{ checked.clear(); refresh(); };
@@ -571,7 +480,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.data
 
 // ---------- alliance plans on the map: overlay list and side panel (the Alliance plans tab is src/tabs/plans.js) ----------
 // the plan itself is loaded and edited by the tab module, which sets it through TA.plan
-const fmt=n=>Number(n).toLocaleString('en-US');
+
 // villages / population / VP per region, split by alliance
 const regStats=names.map(()=>({n:0,pop:0,by:new Map()}));
 const allyVP=new Map();
@@ -634,24 +543,7 @@ document.getElementById('apClose').onclick=()=>setSidePanel('');
 function ovChanged(){ try{ localStorage.setItem(OV_KEY, JSON.stringify([...ovOff])); }catch(e){} renderOverlayPanel(); paintBase(); draw(); }
 
 // ---------- shared by the tables (the farms tab lives in src/tabs/farms.js) ----------
-const dayNum = d => Date.UTC(+d.slice(0,4), +d.slice(5,7)-1, +d.slice(8,10)) / 864e5;
-// map.sql is generated around midnight UTC, so the snapshot downloaded on day D shows the world at the end of D-1
-const dayOf = d => new Date((dayNum(d)-1)*864e5).toLocaleDateString('en-GB', {day:'numeric', month:'short', timeZone:'UTC'});
 const regionAt=(x,y)=>{ const r=grid[(200-y)*N+(x-MIN)]; return r>=0?names[r]:''; };
-const TRAVIAN=DATA.url;
-const fEl=id=>document.getElementById(id);
-const parseXY=t=>{ const m=String(t).match(/^\s*\(?(-?\d+)\s*[|,\s]\s*(-?\d+)\)?\s*$/); return m?{x:+m[1],y:+m[2]}:null; };
-// coordinates are typed in two fields, x and y; pasting "12|-39" (or "(12|−39)") into either fills both
-const xyHtml=(a='')=>`<span class="xyp"><span class="xl">x</span><input type="text" inputmode="numeric" placeholder="x" data-c="x" ${a}><span class="xl">y</span><input type="text" inputmode="numeric" placeholder="y" data-c="y" ${a}></span>`;
-const xyClean=t=>String(t).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/[−–]/g,'-');
-function xyOf(box){ const x=xyClean(box.querySelector('[data-c=x]').value).trim(), y=xyClean(box.querySelector('[data-c=y]').value).trim();
-  return /^-?\d+$/.test(x) && /^-?\d+$/.test(y) ? {x:+x, y:+y} : null; }
-function xySet(box, xy){ box.querySelector('[data-c=x]').value=xy?xy.x:''; box.querySelector('[data-c=y]').value=xy?xy.y:''; }
-function wireXY(box, onChange, onEnter){
-  for (const el of box.querySelectorAll('[data-c]')){
-    el.addEventListener('input', ()=>{ const p=parseXY(xyClean(el.value)); if (p) xySet(box,p); if (onChange) onChange(xyOf(box)); });
-    if (onEnter) el.addEventListener('keydown', e=>{ if (e.key==='Enter'){ e.preventDefault(); onEnter(xyOf(box)); } }); }
-}
 // map: go to coordinates
 { const box=document.getElementById('goXY'); box.innerHTML=xyHtml(); const go=()=>{ const p=xyOf(box); if (p && Math.abs(p.x)<=200 && Math.abs(p.y)<=200) centerOn(p.x-MIN,200-p.y); };
   wireXY(box, null, go); document.getElementById('goBtn').onclick=go; }
@@ -672,44 +564,27 @@ for (const t of ['fTab','cTab','mTab','oTab']){
   tb.addEventListener('auxclick', e=>{ const tr=e.target.closest('tr.fr'); if (tr && e.target.closest('a')) markRow(tr); });
 }
 
-// ---------- village picker: alliance → player → village, or x|y (used by the Attacks and Oasis farm tabs) ----------
-const PL=new Map();   // player → {ally, vs:[v]}
-for (const v of V){ let p=PL.get(v[5]); if (!p) PL.set(v[5], p={ally:v[6], vs:[]}); p.vs.push(v); }
-function buildPicker(id, onAdd, one){
-  const el=fEl(id);
-  el.innerHTML=`<select data-r="ally" title="Alliance"><option value="*">Any alliance</option><option value="">No alliance</option>${allies.filter(a=>a.tag).map(a=>`<option value="${esc(a.tag)}">${esc(a.tag)} (${a.players.size})</option>`).join('')}</select>
-    <select data-r="pl" title="Player"></select><select data-r="vil" title="Village"></select>
-    ${one==='bare'?'':`<button data-r="add1" title="${one?'Use the chosen village':'Add the chosen village'}">${one?'Use village':'+ Village'}</button>`}${one?'':'<button data-r="addAll" title="Add every village of the chosen player">+ All of player</button>'}
-    <span class="or">or</span><span data-r="xy" title="Type coordinates (or paste x|y) and press Enter">${xyHtml()}</span>${one==='bare'?'':`<button data-r="addXY">${one?'Use':'Add'}</button>`}`;
-  const q=r=>el.querySelector(`[data-r=${r}]`);
-  const fillPl=()=>{ const a=q('ally').value; const ps=[...PL.entries()].filter(([,p])=>a==='*'||p.ally===a).sort((x,y)=>x[0].localeCompare(y[0]));
-    q('pl').innerHTML=ps.map(([n,p])=>`<option value="${esc(n)}">${esc(n)} (${p.vs.length})</option>`).join(''); fillVil(); };
-  const fillVil=()=>{ const p=PL.get(q('pl').value); q('vil').innerHTML=(p?p.vs:[]).slice().sort((a,b)=>b[7]-a[7]).map(v=>`<option value="${v[0]}|${v[1]}">${esc(v[4])} (${v[0]}|${v[1]}) ${v[7]}</option>`).join(''); };
-  q('ally').onchange=fillPl; q('pl').onchange=fillVil; fillPl();
-  if (one==='bare'){ q('ally').addEventListener('change',()=>onAdd(null)); q('pl').addEventListener('change',()=>onAdd(null)); q('vil').onchange=()=>onAdd(null); wireXY(q('xy'), ()=>onAdd(null)); return; }
-  q('add1').onclick=()=>{ const xy=parseXY(q('vil').value); if (xy) onAdd([xy]); };
-  if (!one) q('addAll').onclick=()=>{ const p=PL.get(q('pl').value); if (p) onAdd(p.vs.map(v=>({x:v[0],y:v[1]}))); };
-  const addXY=()=>{ const xy=xyOf(q('xy')); if (!xy){ q('xy').querySelector('[data-c=x]').focus(); return; } onAdd([xy]); xySet(q('xy'), null); };
-  q('addXY').onclick=addXY; wireXY(q('xy'), null, addXY);
-}
+// ---------- village picker (src/map/picker.js), used by the Attacks and Oasis farm tabs ----------
+const buildPicker = makePicker(V, allies);
 
 // ---------- shareable links: map settings live in the URL's query string ----------
 // Only settings that differ from the defaults are written. A link with any of these parameters
 // replaces the settings saved in the browser; a plain link keeps them.
 const URL_OPTS={labels:'optLabels',borders:'optBorders',grid:'optGrid',tiles:'optTiles',villages:'optVillages',colors:'optColors',mute:'optMute',
   normal:'stNormal',capital:'stCapital',city:'stCity',vp:'optVP',insel:'optInSel'};
+const OPT_OFF=new Set(['optVP','optInSel']);   // the toggles that start unticked; all others start ticked
 const URL_KEYS=['v','o','by','r','t','p','pop','a','hide','panel','list','day','cmp'];
 let pendingView=null, lastView=null, urlTimer=0;
 function urlState(){
   const q=new URLSearchParams(); q.set('w', WORLD);
   if (lastView) q.set('v',lastView);
-  const tog=Object.entries(URL_OPTS).filter(([,id])=>document.getElementById(id).checked!==document.getElementById(id).defaultChecked).map(([k])=>k);
+  const tog=Object.entries(URL_OPTS).filter(([,id])=>document.getElementById(id).checked===OPT_OFF.has(id)).map(([k])=>k);
   if (tog.length) q.set('o',tog.join(','));
-  if (document.querySelector('input[name=colorBy]:checked').value!=='tribe') q.set('by','ally');
+  if (fEl('colorBy').value!=='tribe') q.set('by','ally');
   if (checked.size) q.set('r',[...checked].map(r=>names[r]).sort().join(','));
   if (tribeOn.size!==Object.keys(TRIBES).length) q.set('t',[...tribeOn].sort().join(',')||'none');
-  const who=document.getElementById('who').value.trim(); if (who) q.set('p',who);
-  if (+document.getElementById('minPop').value>0) q.set('pop',document.getElementById('minPop').value);
+  const who=val('who').trim(); if (who) q.set('p',who);
+  if (+val('minPop')>0) q.set('pop',val('minPop'));
   for (const tg of allyOn) q.append('a',tg);
   for (const tg of ovOff) q.append('hide',tg);
   const panel=!document.getElementById('res').hidden?'res':!document.getElementById('ap').hidden?'ap':''; if (panel) q.set('panel',panel);
@@ -727,17 +602,17 @@ function syncUrlSoon(){ clearTimeout(urlTimer); urlTimer=setTimeout(syncUrl,250)
 function applyUrl(){
   const q=new URLSearchParams(location.search); if (!URL_KEYS.some(k=>q.has(k))) return false;
   const tog=new Set((q.get('o')||'').split(',').filter(Boolean));
-  for (const [k,id] of Object.entries(URL_OPTS)){ const el=document.getElementById(id); el.checked = tog.has(k) ? !el.defaultChecked : el.defaultChecked; }
-  document.querySelector(`input[name=colorBy][value=${q.get('by')==='ally'?'ally':'tribe'}]`).checked=true;
+  for (const [k,id] of Object.entries(URL_OPTS)){ const el=document.getElementById(id); el.checked = tog.has(k) === OPT_OFF.has(id); }
+  fEl('colorBy').value = q.get('by')==='ally' ? 'ally' : 'tribe';
   checked.clear(); for (const n of (q.get('r')||'').split(',')) if (n in nameIdx) checked.add(nameIdx[n]);
   tribeOn.clear(); const ts=q.get('t'); for (const id of Object.keys(TRIBES)) if (!ts || ts.split(',').includes(id)) tribeOn.add(+id);
-  document.querySelectorAll('#tribeF input').forEach((el,i)=>el.checked=tribeOn.has(+Object.keys(TRIBES)[i]));
-  document.getElementById('who').value=q.get('p')||''; document.getElementById('minPop').value=q.get('pop')||0;
+  document.querySelectorAll('#tribeF wa-checkbox').forEach(el=>el.checked=tribeOn.has(+el.dataset.tribe));
+  document.getElementById('who').value=q.get('p')||''; document.getElementById('minPop').value=q.get('pop')||'0';
   allyOn.clear(); for (const tg of q.getAll('a')) if (allyRank.has(tg) || q.get('day')) allyOn.add(allyCanon(tg));   // old names are kept for links to an older day
   ovOff=new Set(q.getAll('hide')); try{ localStorage.setItem(OV_KEY, JSON.stringify([...ovOff])); }catch(e){}
   const v=(q.get('v')||'').split(',').map(Number);
   if (v.length===3 && v.every(Number.isFinite)) pendingView={x:v[0],y:v[1],z:Math.min(40,Math.max(0.8,v[2]))};
-  if (q.get('list')==='villages') document.querySelector('input[name=resTab][value=villages]').checked=true;
+  fEl('resTab').value = q.get('list')==='villages' ? 'villages' : 'players';
   urlDay={day:q.get('day')||'', cmp:q.get('cmp')||''};
   const panel=q.get('panel'), set=(id,on)=>{ document.getElementById(id).hidden=!on; document.getElementById(id==='res'?'resBtn':'apBtn').hidden=on; };
   set('res',panel==='res'); set('ap',panel==='ap');
@@ -753,7 +628,6 @@ document.getElementById('copyLink').onclick=async e=>{
   catch(_){ window.prompt('Copy this link:', location.href); }
   setTimeout(()=>btn.textContent=old,1600);
 };
-document.querySelectorAll('input[name=resTab]').forEach(r=>r.addEventListener('change',syncUrlSoon));
 
 // ---------- Day & changes: show any saved day, and what changed since an earlier one ----------
 // history/YYYY-MM-DD.json is the map.sql downloaded that day (= the world at the end of the day before);
@@ -797,8 +671,8 @@ function buildCmp(A, B){
 }
 function renderDayPanel(){
   const ds=fEl('daySel'), cs=fEl('cmpSel'), cur=dayDate||LATEST;
-  ds.innerHTML=[...DAYS].reverse().map(d=>`<option value="${d===LATEST?'':d}"${d===cur?' selected':''}>${dayOf(d)}${d===LATEST?' (latest)':''}</option>`).join('');
-  cs.innerHTML='<option value="">— nothing —</option>'+[...DAYS].reverse().filter(d=>d<cur).map(d=>`<option value="${d}"${d===cmpDate?' selected':''}>${dayOf(d)}</option>`).join('');
+  ds.innerHTML=[...DAYS].reverse().map(d=>`<wa-option value="${d===LATEST?'latest':d}">${dayOf(d)}${d===LATEST?' (latest)':''}</wa-option>`).join(''); ds.value=dayDate||'latest';
+  cs.innerHTML='<wa-option value="none">— nothing —</wa-option>'+[...DAYS].reverse().filter(d=>d<cur).map(d=>`<wa-option value="${d}">${dayOf(d)}</wa-option>`).join(''); cs.value=cmpDate||'none';
   fEl('cmpLeg').innerHTML = cmp ? Object.entries(CMP).map(([k,[t,c,tt]])=>`<label title="${esc(tt)}"><input type="checkbox" data-ct="${k}"${cmpOn.has(k)?' checked':''}><span class="sw" style="background:${c}"></span>${t}<span class="n">${fmt(cmp.n[k])}</span></label>`).join('') : '';
   fEl('dayNote').textContent = cmp ? `Changes from the end of ${dayOf(cmpDate)} to the end of ${dayOf(cur)}. Villages are coloured by change; untick a kind to hide it. Gone villages are drawn as ×.`
     : dayDate ? `The map shows the villages at the end of ${dayOf(cur)}. Village type and victory points are today's. The alliance list shows this day's alliances under today's names (renamed ones say what they were called).` : `Tracking started with the world at the end of ${dayOf(DAYS[0])}.`;
@@ -816,8 +690,8 @@ async function setDay(day, cmpWith){
   if (MV===V){ let n=allyOn.size; for (const t of [...allyOn]) if (!allyRank.has(t)) allyOn.delete(t); if (allyOn.size!==n){ allyChanged(); } }   // names that only existed on an older day
   visSig=null; resSig=null; renderDayPanel(); renderAllies(); draw();
 }
-fEl('daySel').onchange=e=>setDay(e.target.value, cmpDate);
-fEl('cmpSel').onchange=e=>setDay(dayDate, e.target.value);
+fEl('daySel').addEventListener('change',()=>{ const v=fEl('daySel').value; if (v!==(dayDate||'latest')) setDay(v==='latest'?'':v, cmpDate); });
+fEl('cmpSel').addEventListener('change',()=>{ const v=fEl('cmpSel').value; if (v!==(cmpDate||'none')) setDay(dayDate, v==='none'?'':v); });
 fEl('cmpLeg').onchange=e=>{ const k=e.target.dataset.ct; if (!k) return; e.target.checked?cmpOn.add(k):cmpOn.delete(k); renderDayPanel(); draw(); };
 renderDayPanel();
 

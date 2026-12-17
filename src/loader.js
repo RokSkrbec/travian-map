@@ -4,10 +4,9 @@ import { initOases } from './tabs/oases.js';
 import { initFarms } from './tabs/farms.js';
 import { initAttacks } from './tabs/attacks.js';
 import { initPlans } from './tabs/plans.js';
-// the original app: still one classic script (global names, inline handlers), so it is loaded by URL, not imported
-import appUrl from './legacy/app.js?url';
+import { boot as mapBoot } from './map/boot.js';
 // TravAtlas loader: pick the world, fetch its data from the data repo, then start the app.
-// The app (src/legacy/app.js) is still one global script, so what it uses from here goes on window.
+// The map (src/map/map.js) is imported once the data is in; it gets the data through src/map/boot.js.
 // Builds the same DATA the page used to get inlined: villages, region outlines, 8 days of history, renames.
 const DATA_URL='https://rokskrbec.github.io/travatlas-data/', HOME_WORLD='rog.x2.europe', HIST_DAYS=8;
 const WORLD=(new URLSearchParams(location.search).get('w') || (()=>{ try{ return localStorage.getItem('travatlas-world'); }catch(e){} })() || HOME_WORLD).toLowerCase();
@@ -85,11 +84,12 @@ async function taBoot(){
   sub.textContent=`${world.url.replace('https://','')} · ${regions.length?'official region outlines · ':''}map.sql of ${L.date}`;
   if (!window.__TA.plans){ document.querySelector('[data-tab=plans]')?.remove(); document.getElementById('apBtn').style.display='none';
     document.getElementById('ovBadge').closest('.panel').hidden=true; }
-  const s=document.createElement('script'); s.src=appUrl;   // a hashed file name in the build, so a deploy never mixes old and new code
-  s.onload=()=>initTabs(window.TA); document.body.append(s);
+  Object.assign(mapBoot, {DATA:window.__TA, SK, WORLD, taDay, taRows});
+  const { TA }=await import('./map/map.js');   // its own hashed chunk in the build
+  initTabs(TA);
 }
 Object.assign(window, {WORLD, SK, taDay, taRows});
-// Tabs that live in src/tabs/: they register in TA.tabs once the app script has made TA.
+// Tabs that live in src/tabs/: they register in TA.tabs once the map has made TA.
 function initTabs(TA){
   initPlans(TA); initFarms(TA); initAttacks(TA); initTrade(TA); initBuilder(TA); initOases(TA);
   if (TA.tabs[TA.curTab]) TA.tabs[TA.curTab].render();   // opened straight on one of these tabs (#trade, #builder, #oases)

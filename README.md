@@ -89,7 +89,8 @@ The ☀ / ☾ button in the top bar switches the whole page, including the map, 
 - `index.html` — the page markup; `src/main.js` loads Web Awesome, the styles and the loader.
 - `src/loader.js` — picks the world, fetches its data from travatlas-data and works out the history, then starts the app.
 - `src/styles/theme.css` — the app's colours mapped onto Web Awesome tokens; `src/styles/legacy.css` — the original styles.
-- `src/legacy/app.js` — the original app script. Tabs move out of it into `src/` one at a time.
+- `src/map/` — the map: `map.js` (canvas, sidebar, players & villages, plan overlay, day & changes, shareable links), `regions.js` (region outlines on the tile grid), `colors.js`, `picker.js` (the village picker the tabs use).
+- `src/tabs/` — one module per tab; they reach the map through the `TA` bridge that `map.js` exports.
 - `public/data/regions.json` — official region outlines from the in-game region pages (they don't change).
 - `build/travatlas_data.py` — the data builder that runs in the travatlas-data repo.
 - `history/` — the old single-world snapshots (no longer used by the page).
