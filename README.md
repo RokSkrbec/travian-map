@@ -10,7 +10,7 @@ Not affiliated with Travian Games. Map data comes from each world's public `map.
 
 The map data lives in a separate repo, [travatlas-data](https://github.com/RokSkrbec/travatlas-data): every hour its workflow downloads the public `map.sql` of every running world (the list comes from the lobby's public game world list), keeps the last 30 days and publishes them to GitHub Pages (only when a world changed). GitHub starts scheduled runs late, often by hours, so the hourly schedule is what keeps the data fresh; no outside trigger is needed. The builder is [`build/travatlas_data.py`](build/travatlas_data.py); the data repo's own files are mirrored in [`build/data-repo/`](build/data-repo/).
 
-The page itself is static: [`.github/workflows/update-map.yml`](.github/workflows/update-map.yml) builds and deploys it on every push to `main`. It loads the chosen world's data in the browser and works out the 8-day history (farms, changes, renames) there.
+The page itself is static, built with [Vite](https://vite.dev) and [Web Awesome](https://webawesome.com) components: [`.github/workflows/update-map.yml`](.github/workflows/update-map.yml) builds and deploys it on every push to `main`. It loads the chosen world's data in the browser and works out the 8-day history (farms, changes, renames) there.
 
 Personal data (farms, plans, routes, settings) stays in the browser's localStorage, separately for each world.
 
@@ -86,14 +86,19 @@ The ☀ / ☾ button in the top bar switches the whole page, including the map, 
 
 ## Files
 
-- `build/template.html` — the page (HTML/CSS/JS), including the loader that fetches a world's data.
-- `build/build_app.py` — inlines the region outlines into the template and writes `travian-regions.html`.
-- `build/regions.json` — official region outlines from the in-game region pages (they don't change).
+- `index.html` — the page markup; `src/main.js` loads Web Awesome, the styles and the loader.
+- `src/loader.js` — picks the world, fetches its data from travatlas-data and works out the history, then starts the app.
+- `src/styles/theme.css` — the app's colours mapped onto Web Awesome tokens; `src/styles/legacy.css` — the original styles.
+- `public/legacy/app.js` — the original app script. Tabs move out of it into `src/` one at a time.
+- `public/data/regions.json` — official region outlines from the in-game region pages (they don't change).
 - `build/travatlas_data.py` — the data builder that runs in the travatlas-data repo.
-- `build/update_map.py`, `history/` — the old single-world build and its snapshots (no longer used by the page).
+- `history/` — the old single-world snapshots (no longer used by the page).
 
-Build locally:
+Run locally (Node 24):
 
 ```bash
-python3 build/build_app.py
+npm install
+npm run dev
 ```
+
+`npm run build` writes the site to `dist/`; the workflow does that on every push to `main`.

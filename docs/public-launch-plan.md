@@ -8,7 +8,7 @@ No accounts, no backend. Personal settings live in the browser (localStorage) or
 **Name: TravAtlas.** "Trav" is recognisable to players, "atlas" = a book of maps.
 Data repo: `travatlas-data`.
 
-**Logo:** green map tile with a grid and a yellow pin, in [assets/logo.svg](../assets/logo.svg).
+**Logo:** green map tile with a grid and a yellow pin, in [public/logo.svg](../public/logo.svg).
 
 Still to do: check the domain (travatlas.com / .app / .eu) or use the free github.io address.
 Add a footer line: "Not affiliated with Travian Games. Map data from the public map.sql."
@@ -77,21 +77,25 @@ with the slim format, costs little. Nothing in the app needs more than 30 days. 
 - Empty state for every tab: short explanation, link to the tutorial video.
 - Clean the public repo history of anything personal before announcing.
 
-## 6. UI overhaul (later, separate project)
+## 6. UI overhaul (in progress, branch `ui-overhaul`)
 
-Today the app is one large `build/template.html` with hand-written CSS and vanilla JS.
+Today the app is one large script with hand-written CSS and vanilla JS. The overhaul goes in phases so the site
+keeps working after each one.
 
-Recommended:
-- **Vite** for the build, with the code split into modules per tab (map, farms, attacks, oases, trade, builder).
-- **Web Awesome** (the successor of Shoelace) as the component library: web components, no framework
-  needed, so the existing vanilla JS keeps working; dark theme, tables, dialogs, tabs, tooltips,
-  inputs; design tokens for colour, spacing and type.
-- One design-token layer (colours per tribe/resource/status, spacing, radius, type scale) used by both the
-  components and the canvas map drawing.
-- Layout: map as the main view, tools as a side panel / bottom sheet on mobile, instead of separate pages.
-- Accessibility basics: keyboard navigation, contrast, focus states.
+**Phase 1 (done):** foundation.
+- Vite build, Web Awesome 3 (free, MIT) from npm: default theme, green brand, utilities.
+- The original app runs unchanged as `public/legacy/app.js`; the loader is an ES module in `src/`.
+- The app's colour variables come from Web Awesome tokens (`src/styles/theme.css`), light and dark.
+- New header: logo, world picker (`wa-select`, grouped by region), theme and copy-link buttons (`wa-button`).
 
-Alternative if a framework is wanted: Svelte + shadcn-svelte. More rewrite, nicer for a growing app.
+**Next phases:**
+2. Sidebar panels → `wa-details`, form fields → `wa-input` / `wa-checkbox` / `wa-select`, native styles from Web Awesome.
+3. Tabs one by one into ES modules under `src/tabs/` (trade routes and village builder first: least coupled),
+   using `wa-card`, tables, `wa-dialog`, `wa-tooltip`, `wa-badge`.
+4. Layout: map as the main view, tools in a side panel / bottom sheet on mobile.
+5. Icons: Font Awesome Free self-hosted (no outside CDN), replacing the emoji and text symbols.
+6. Shared colour tokens for tribes, resources and statuses, used by both the components and the canvas map.
+7. Accessibility pass: keyboard navigation, contrast, focus states.
 
 ## 7. Before launch
 

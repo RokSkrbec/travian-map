@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TravAtlas – map for Travian: Legends</title>
+<link rel="icon" href="logo.svg">
+<script>try{ const t=localStorage.getItem('travian-rog-x2-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'); document.documentElement.dataset.theme=t; document.documentElement.classList.add('wa-theme-default','wa-palette-default','wa-brand-green', t==='light'?'wa-light':'wa-dark'); }catch(e){}</script>
+<script type="module" src="/src/main.js"></script>
+</head>
+<body>
+<div id="top">
+  <a class="brand wa-cluster" href="./"><img src="logo.svg" alt="">TravAtlas</a>
+  <wa-select id="worldSel" size="s" placeholder="Game world" aria-label="Game world"></wa-select>
+  <nav class="tabs"><button data-tab="map" class="on">Map</button><button data-tab="plans">Alliance plans</button><button data-tab="farms">Farms &amp; changes</button><button data-tab="oases">Oasis farm</button><button data-tab="attacks">Attacks</button><button data-tab="trade">Trade routes</button><button data-tab="builder">Village builder</button></nav>
+  <div class="actions wa-cluster wa-gap-xs">
+    <wa-button id="themeBtn" size="s" appearance="plain" title="Switch between light and dark"></wa-button>
+    <wa-button id="copyLink" size="s" appearance="outlined" title="Copy a link to exactly this view: position, zoom, filters, highlighted regions, overlay and open panel">Copy link</wa-button>
+  </div>
+</div>
+<div id="app">
+<div id="side">
+  <div class="sub"><span id="worldSub"></span> · <span id="cnt"></span></div>
+  <div id="sideScroll">
+    <details class="panel" data-k="day" open>
+      <summary>Day &amp; changes <span class="badge" id="dayBadge"></span></summary>
+      <div class="body">
+        <label class="dayrow">Map at the end of <select id="daySel"></select></label>
+        <label class="dayrow">Compare with <select id="cmpSel"></select></label>
+        <div id="cmpLeg"></div>
+        <div class="note" id="dayNote"></div>
+      </div>
+    </details>
+    <details class="panel" data-k="regions" open>
+      <summary>Regions <span class="badge" id="regBadge"></span></summary>
+      <div class="body">
+        <input type="text" id="q" placeholder="Filter regions…">
+        <div class="bar" style="justify-content:flex-start;gap:6px"><span class="note">Go to</span><span id="goXY"></span><button id="goBtn">Go</button></div>
+        <div class="bar"><span id="selcount">No regions highlighted</span><button id="clearSel" disabled>Clear</button></div>
+        <div id="list"></div>
+      </div>
+    </details>
+    <details class="panel" data-k="overlay" open>
+      <summary>Alliance plans overlay <span class="badge" id="ovBadge"></span></summary>
+      <div class="body">
+        <div id="ovList"></div>
+        <div class="ovleg"><span><i class="ovs" style="background:#4f96d9"></i>Taken</span><span><i class="ovs" style="background:#2e5780"></i>Settling now</span><span><i class="ovs" style="background:#abcdec"></i>Planned next</span><span><i class="ovs" style="background:repeating-linear-gradient(135deg,#bf0000 0 3px,rgba(0,0,0,.65) 3px 4.5px)"></i>Enemy-held</span></div>
+        <div>Each alliance has its own colour (set in the Alliance plans tab): taken = its colour, settling now = darker, planned next = lighter. Enemy regions are in the enemy's colour, hatched with thin dark lines. Wide stripes = region in several shown plans. Other regions turn grey.</div>
+      </div>
+    </details>
+    <details class="panel" data-k="display">
+      <summary>Map display</summary>
+      <div class="body">
+        <label><input type="checkbox" id="optLabels" checked> Region names</label>
+        <label><input type="checkbox" id="optBorders" checked> Borders</label>
+        <label><input type="checkbox" id="optGrid" checked> Grid every 50</label>
+        <label><input type="checkbox" id="optTiles" checked> Tile grid when zoomed in</label>
+        <label><input type="checkbox" id="optVillages" checked> Show villages</label>
+        <label><input type="checkbox" id="optColors" checked> Region colours</label>
+        <label><input type="checkbox" id="optMute" checked> Mute region colours under villages</label>
+        <label title="Routes pasted in the Trade routes tab, with the merchants on the road now. Hover a merchant for its load and arrival"><input type="checkbox" id="optTrade"> Trade routes &amp; merchants</label>
+        <label>Colour villages by
+          <span class="seg"><label><input type="radio" name="colorBy" value="tribe" checked>Tribe</label><label><input type="radio" name="colorBy" value="ally">Alliance</label></span></label>
+      </div>
+    </details>
+    <details class="panel" data-k="type" open>
+      <summary>Village type &amp; tribe <span class="badge" id="typeBadge"></span></summary>
+      <div class="body">
+        <div class="row">
+          <label><input type="checkbox" class="vf" id="stNormal" checked> ● Village</label>
+          <label><input type="checkbox" class="vf" id="stCapital" checked> ◉ Capital</label>
+          <label><input type="checkbox" class="vf" id="stCity" checked> ■ City</label>
+        </div>
+        <div class="grid2" id="tribeF"></div>
+      </div>
+    </details>
+    <details class="panel" data-k="filters" open>
+      <summary>Player &amp; village filters <span class="badge" id="filtBadge"></span></summary>
+      <div class="body">
+        <label><input type="text" class="vf" id="who" placeholder="Player name…"></label>
+        <label>Min. population <input type="number" class="vf" id="minPop" value="0" min="0" step="50"></label>
+        <label><input type="checkbox" class="vf" id="optVP"> Only villages with victory points</label>
+        <label><input type="checkbox" class="vf" id="optInSel"> Only in highlighted regions</label>
+      </div>
+    </details>
+    <details class="panel" data-k="ally">
+      <summary>Alliances <span class="badge" id="allySel"></span></summary>
+      <div class="body">
+        <div class="bar"><input type="text" id="allyQ" placeholder="Find alliance…"><button id="allyClear" disabled>Clear</button></div>
+        <div id="allyList"></div>
+        <div>Tick alliances to show only their villages. Sorted by villages · population.</div>
+      </div>
+    </details>
+  </div>
+  <div id="foot"><span id="vcount"></span><button id="resetAll">Reset filters</button></div>
+</div>
+<div id="main">
+  <canvas id="cv"></canvas>
+  <div id="tip"></div>
+  <div id="rbtns"><button id="apBtn">☰ Alliance plans</button><button id="resBtn">☰ Players &amp; villages</button></div>
+  <div id="help">Scroll to zoom · drag to pan · click a region to highlight it · hover a village for details · gold ring = victory points (zoomed in)</div>
+</div>
+<div id="ap" hidden>
+  <div class="head">
+    <div class="bar"><span class="title">Alliance plans</span><button id="apClose" title="Close">✕</button></div>
+    <div class="note">Ticked alliances are coloured on the map. Click a region to go to it. Edit plans in the Alliance plans tab.</div>
+  </div>
+  <div id="apList"></div>
+</div>
+<div id="res" hidden>
+  <div class="head">
+    <div class="bar"><span class="title">Matching filters</span><button id="resClose" title="Close">✕</button></div>
+    <div class="bar">
+      <span class="seg"><label><input type="radio" name="resTab" value="players" checked>Players</label><label><input type="radio" name="resTab" value="villages">Villages</label></span>
+      <button id="resCopy" title="Copy this list as tab-separated text (pastes into spreadsheets)">Copy list</button>
+    </div>
+    <input type="text" id="resQ" placeholder="Search this list…">
+    <div class="note" id="resNote"></div>
+    <div id="copyBox" hidden><div class="bar"><span class="note">Your browser blocked copying. Press Ctrl/⌘+C to copy the selected text.</span><button onclick="this.closest('#copyBox').hidden=true">Done</button></div><textarea readonly></textarea></div>
+  </div>
+  <div id="resWrap"><table id="resTable"><thead></thead><tbody></tbody></table><button id="resMore" hidden></button></div>
+</div>
+</div>
+<div id="plans" hidden>
+  <div class="pwrap">
+    <div class="phead">
+      <h2>Alliance plans</h2>
+      <span class="note" id="pStatus"></span>
+      <div class="pbtns">
+        <span id="pEdit" style="display:contents">
+          <select id="pAddKind" title="Friendly: full plan with teams. Enemy: list of regions they hold, prefilled from map.sql."><option value="friend">Friendly</option><option value="enemy">Enemy</option></select>
+          <input type="text" id="pAddAlly" list="allyDL" placeholder="Add alliance (tag)…">
+          <button id="pAddBtn">Add</button>
+          <button id="pDiscard" disabled>Discard changes</button>
+          <button id="pSave" class="primary" disabled>Save for everyone</button>
+        </span>
+        <button id="pCopy" title="Copy the whole plan as text, e.g. to paste into Discord">Copy as text</button>
+        <button id="pReload" title="Load the latest saved plan">Reload</button>
+        <button id="pEditor">Editor access</button>
+      </div>
+    </div>
+    <div class="pmsg" id="pMsg"></div>
+    <div id="pToken" hidden>
+      <b>Editor access</b>
+      <div class="note">Anyone can view the plans. Saving writes <code>plans.json</code> into the GitHub repo, so editors need a GitHub token with write access to it. The token stays in this browser only.</div>
+      <ol>
+        <li>Repo owner: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">create a fine-grained token</a> → Repository access: only <b>RokSkrbec/travian-map</b> → Permissions: <b>Contents: Read and write</b>.</li>
+        <li>Other leaders: be added as a collaborator on the repo, then create a <a href="https://github.com/settings/tokens/new?scopes=public_repo&amp;description=Travian%20plans" target="_blank" rel="noopener">classic token</a> with the <b>public_repo</b> scope (fine-grained tokens can't write to someone else's personal repo).</li>
+      </ol>
+      <div class="bar" style="justify-content:flex-start"><input type="password" id="pTokIn" placeholder="Paste token (github_pat_… or ghp_…)" autocomplete="off"><button id="pTokSave" class="primary">Use token</button><button id="pTokDel">Remove token</button><button id="pTokClose">Close</button></div>
+      <div class="note" id="pTokNote"></div>
+    </div>
+    <div id="pConf"></div>
+    <div id="pList"></div>
+  </div>
+</div>
+<div id="farms" hidden>
+  <div class="pwrap">
+    <div class="phead"><h2>Farms &amp; changes</h2><span class="note" id="fHist"></span></div>
+    <div class="pcard fcard" data-card="farms">
+      <header><h3>Potential farms</h3><span class="note">players whose population hasn't grown</span>
+        <div class="sp"><button id="fCopy" title="Copy this list as tab-separated text (pastes into spreadsheets)">Copy list</button></div></header>
+      <div class="fctl">
+        <label title="Your village's coordinates, for distances">From <span id="fFromXY"></span><input type="hidden" id="fFrom"></label>
+        <label>No growth for <select id="fIdle"><option value="1">1+ day</option><option value="2">2+ days</option><option value="3">3+ days</option><option value="4">4+ days</option><option value="5">5+ days</option><option value="7">7+ days</option></select></label>
+        <label>Judged by <select id="fJudge" title="Player: the player counts as growing when any of their villages grew, or they founded or conquered a village (losses from catapults or conquest don't hide that). Village: just that village's population."><option value="player">player (any village grew)</option><option value="village">village pop</option></select></label>
+        <label>Max distance <input type="number" id="fDist" min="0" step="5" placeholder="any"></label>
+        <label>Village pop <input type="number" id="fMin" min="0" step="50" placeholder="min"> – <input type="number" id="fMax" min="0" step="50" placeholder="max"></label>
+        <label>Alliances <select id="fAlly"><option value="nofriend">all except friendly (plans)</option><option value="all">all</option><option value="none">players without alliance</option><option value="enemy">enemy alliances (plans)</option></select></label>
+        <label>Farm lists <select id="fIn" title="Compare with the farm lists you pasted under My farms"><option value="">all</option><option value="out">not in my farm lists</option><option value="in">already in my farm lists</option></select></label>
+        <label><input type="text" id="fQ" class="wide" placeholder="Search player, alliance, region…"></label>
+      </div>
+      <div class="note" id="fNote"></div>
+      <div class="tw"><table class="ptab ftab" id="fTab"><thead></thead><tbody></tbody></table></div>
+      <button class="more" id="fMore" hidden></button>
+    </div>
+    <div class="pcard fcard" data-card="mine">
+      <header><h3>My farms</h3><span class="note">from your Travian farm lists · kept in this browser only</span>
+        <div class="sp"><button id="mPasteBtn" class="primary">Paste farm lists</button><button id="mCopy" title="Copy this list as tab-separated text">Copy list</button><button id="mClear" title="Forget the pasted farm lists">Clear</button></div></header>
+      <div id="mPaste" hidden style="margin-top:10px">
+        <div class="note">In Travian open <b>Rally point → Farm List</b>, press <b>Ctrl/⌘+A</b> then <b>Ctrl/⌘+C</b>, and paste the whole page below. All lists on the page are read. Paste again whenever your lists change; the text itself isn't kept, and nothing is sent anywhere.</div>
+        <textarea id="mText" class="pnotes" style="min-height:90px;margin-top:6px" placeholder="Paste the farm list page here…"></textarea>
+        <div class="bar" style="justify-content:flex-start;margin-top:6px"><button id="mRead" class="primary">Read farm lists</button></div>
+      </div>
+      <div class="pmsg" id="mMsg"></div>
+      <div class="fctl">
+        <label>List <select id="mList"></select></label>
+        <label>Status <select id="mStatus"><option value="">all</option><option value="check">needs a look (growing, new owner, gone, not found)</option><option value="inactive">inactive</option><option value="growing">growing</option><option value="owner">new owner</option><option value="gone">gone</option><option value="notfound">not found</option></select></label>
+        <label>Advice <select id="mAdv"><option value="">all</option><option value="more">more troops</option><option value="fewer">fewer troops</option><option value="empty">empty</option><option value="remove">remove</option><option value="ok">OK</option></select></label>
+        <label title="How much one of your raiding units carries. Read from the paste (the best loot per unit); change it if no raid came back full">Carry/unit <input type="number" id="mCap" min="1" style="width:64px"></label>
+        <label><input type="text" id="mQ" class="wide" placeholder="Search…"></label>
+      </div>
+      <div class="note" id="mSum"></div>
+      <div class="tw"><table class="ptab ftab" id="mTab"><thead></thead><tbody></tbody></table></div>
+      <button class="more" id="mMore" hidden></button>
+    </div>
+    <div class="pcard fcard" data-card="changes">
+      <header><h3>Changes</h3>
+        <label class="note" style="display:inline-flex;gap:6px;align-items:center">since <select id="cSince"></select></label>
+        <div class="sp"><input type="text" id="cQ" placeholder="Search…" style="width:200px"></div></header>
+      <div class="csum" id="cSum"></div>
+      <div class="note" id="cNote" style="margin-top:8px"></div>
+      <div class="tw"><table class="ptab ftab" id="cTab"><thead></thead><tbody></tbody></table></div>
+      <button class="more" id="cMore" hidden></button>
+    </div>
+  </div>
+</div>
+<div id="oases" hidden>
+  <div class="pwrap">
+    <div class="phead"><h2>Oasis farm</h2><span class="note">free oases with animals, from map data you paste · kept in this browser only</span></div>
+    <div class="pcard">
+      <div class="fctl" style="margin-top:0">
+        <button id="oAddBtn" class="primary" title="Add a village you raid from, with its regions">+ Add village</button>
+        <label title="The village you raid from: distances are measured from here. Each village keeps its own regions">Village <select id="oPre"></select></label><button id="oPreDel" class="ghost" title="Remove this village from the list (its regions are forgotten)">Remove</button><input type="hidden" id="oFrom">
+        <label title="Total crop upkeep of the animals (rat, spider, snake, bat 1 · boar, wolf 2 · bear, crocodile, tiger 3 · elephant 5). Your hero gets 1 XP per crop of upkeep killed">Min crop upkeep <input type="number" id="oMin" min="0" step="5" placeholder="0"></label>
+        <label>Max distance <input type="number" id="oDist" min="0" step="5" placeholder="any"></label>
+        <span class="rpick"><label>Regions <button type="button" id="oRegBtn" class="sm" title="Only oases in the regions you pick">all ▾</button></label>
+          <div class="rpop" id="oRegPop" hidden><input type="text" id="oRegQ" placeholder="Filter regions…"><div class="rbar"><button type="button" data-f="all">All</button><button type="button" data-f="none">Clear</button><button type="button" data-f="map" title="Use the regions highlighted on the Map tab">Map highlights</button></div><div class="rlist" id="oRegList"></div></div></span>
+        <label title="Animal counts older than this are greyed out: other players may have cleared them, and animals respawn. Load fresh map data to update">Stale after <input type="number" id="oStale" min="0" step="1" placeholder="6" style="width:52px"> h</label>
+        <label><input type="checkbox" id="oHideStale"> hide stale</label>
+        <div class="pbtns"><button id="oHarBtn" class="primary" title="Load a HAR file saved from the browser's Network tab">Load HAR file</button><input type="file" id="oHar" multiple hidden><button id="oPasteBtn">Paste map data</button><button id="oCopy" title="Copy this list as tab-separated text">Copy list</button><button id="oClear" title="Forget all pasted map data">Clear</button></div>
+      </div>
+      <div class="note" id="oHow" style="margin-top:2px">How to get the data: open the map in Travian around your village, open the developer tools (<b>F12</b> or <b>⌥⌘I</b>) → <b>Network</b>, then pan around at <b>50% or 100%</b> zoom (at 10% the game sends no oasis details). Right-click any request → <b>Save all as HAR (sanitized)</b>, and load that file here (or drop it on this page). Only the map's <b>position</b> responses are read; the file stays on your computer and nothing is sent anywhere.</div>
+      <div id="oPaste" hidden style="margin-top:8px">
+        <div class="note">Or copy single responses: in <b>Network</b> find the <b>position</b> request(s), right-click → <b>Copy response</b>, and paste below. Several responses can be pasted at once. Tiles are merged by coordinates; a newer paste replaces older data for the same tile. Nothing is sent anywhere.</div>
+        <textarea id="oText" class="pnotes" style="min-height:90px;margin-top:6px" placeholder='{"tiles":[…]}'></textarea>
+        <div class="bar" style="justify-content:flex-start;margin-top:6px"><button id="oRead" class="primary">Read map data</button></div>
+      </div>
+      <div class="pmsg" id="oMsg"></div>
+      <div class="note" id="oNote" style="margin-top:8px"></div>
+      <div class="tw"><table class="ptab ftab" id="oTab"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+</div>
+<dialog id="oDlg" class="dlg">
+  <form method="dialog">
+    <h3>Add a village</h3>
+    <div class="dsec"><div class="dlab">1. Village you raid from</div><div class="apick" id="oPick"></div><div class="note" id="oDlgSel"></div></div>
+    <div class="dsec"><div class="dlab">2. Its regions <span class="note">only oases in these are listed · none = all · its own region is ticked for you</span></div>
+      <input type="text" id="oDlgQ" placeholder="Filter regions…"><div class="rlist" id="oDlgReg"></div></div>
+    <div class="pmsg" id="oDlgMsg" hidden></div>
+    <div class="bar" style="justify-content:flex-end;gap:8px;margin-top:10px"><button value="cancel" class="ghost" formnovalidate>Cancel</button><button id="oDlgOk" class="primary" value="ok">Add village</button></div>
+  </form>
+</dialog>
+<div id="trade" hidden>
+  <div class="pwrap">
+    <div class="phead"><h2>Trade routes</h2><span class="note">from the game's Trade routes pages you paste · kept in this browser only</span>
+      <div class="pbtns"><span class="seg" id="trPer" title="Show amounts per hour or per day"><button data-p="h">Per hour</button><button data-p="d">Per day</button></span><label class="tgl" title="Draw the routes and the merchants on the road on the Map tab"><input type="checkbox" id="trMap"> Show on map</label><button id="trShow" title="Open the Map tab zoomed to your routes">Go to map</button><button id="trClear" class="ghost" title="Forget all pasted trade routes">Clear all</button></div></div>
+    <div class="pcard">
+      <header><h3>Paste a village's trade routes</h3><span class="note">one village per paste · pasting a village again replaces its routes</span></header>
+      <div class="note">In the game open the <b>Marketplace → Trade routes</b> of a village, select the whole page (<b>⌘A</b> / <b>Ctrl+A</b>), copy it and paste it below. The village list on the right of the page is needed to know where each village is. Nothing is sent anywhere.</div>
+      <textarea id="trText" class="pnotes" style="min-height:70px;margin-top:6px" placeholder="To: …&#10;Travel time: 01:12:29h&#10;…"></textarea>
+      <div class="bar" style="justify-content:flex-start;margin-top:6px"><button id="trRead" class="primary">Read trade routes</button></div>
+      <div class="pmsg" id="trMsg"></div>
+    </div>
+    <div class="asum" id="trSum"></div>
+    <div class="pcard" id="trVilBox">
+      <header><h3 id="trVilH">Resources per hour, by village</h3><span class="note">click a village to show only its routes</span></header>
+      <div class="tw"><table class="ptab ftab" id="trVil"><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div id="trRoutes"></div>
+  </div>
+</div>
+<div id="builder" hidden>
+  <div class="pwrap">
+    <div class="phead"><h2>Village builder</h2><span class="note">a build order for your village · tick what is built · kept in this browser only</span></div>
+    <div class="pcard">
+      <div class="fctl" style="margin-top:0">
+        <label>Village <select id="bVil"></select></label>
+        <label>Name <input type="text" id="bName" style="width:150px"></label>
+        <button id="bAdd" title="Plan another village">+ Village</button><button id="bDel" class="ghost" title="Delete this village from the builder">Delete</button>
+      </div>
+      <div class="fctl">
+        <label>Tribe <select id="bTribe"></select></label>
+        <label title="Number of woodcutters - clay pits - iron mines - croplands">Fields <select id="bLayout"></select></label>
+        <span class="seg" id="bRole"><button data-r="off">Offence</button><button data-r="def">Defence</button><button data-r="sup" title="Economy village: marketplace, trade office, resource bonus buildings, settlers and celebrations">Support / economy</button></span>
+        <label title="Capital: main building 20 first, a palace instead of a residence, fields past level 10 (croplands highest), stonemason’s lodge; Teutons also get a brewery in an offence capital"><input type="checkbox" id="bCap"> capital</label>
+      </div>
+      <div class="bsum" id="bSum"></div>
+    </div>
+    <div class="pcard">
+      <header><h3>Paste from the game</h3><span class="note">select all (Ctrl+A / ⌘A) on a game page, copy, paste here · the text is read in this browser and not kept</span></header>
+      <div class="note" style="margin-top:4px"><b>Fields:</b> paste the <b>Resources</b> page (pick the right field layout first). <b>Buildings:</b> the village centre page has no levels in its text, so open a building and paste its page (it says e.g. "Main Building Level 15"); several building pages can be pasted one after another. Anything else: tick the steps or set it under Current levels.</div>
+      <textarea id="bText" class="pnotes" style="min-height:70px;margin-top:6px" placeholder="Paste the page text here…"></textarea>
+      <div class="bar" style="justify-content:flex-start;margin-top:6px"><button id="bRead" class="primary">Read levels</button></div>
+      <div class="pmsg" id="bMsg"></div>
+    </div>
+    <div class="pcard">
+      <header><h3>Build order</h3><span class="note">top to bottom · ticking a step sets the levels to it, unticking sets them back</span><label class="note" style="margin-left:auto"><input type="checkbox" id="bHide"> hide done and skipped</label></header>
+      <div class="tw"><table class="ptab ftab" id="bSteps"><thead><tr><th style="width:28px"></th><th class="num" style="width:36px">#</th><th>Step</th><th>Why</th><th style="width:64px"></th></tr></thead><tbody></tbody></table></div>
+    </div>
+    <details class="pcard" id="bLvBox"><summary><h3 style="display:inline">Current levels</h3> <span class="note">set by ticking steps, pasting, or by hand here</span></summary>
+      <div id="bLevels"></div><div class="bar" style="justify-content:flex-start;margin-top:8px"><button id="bReset" class="ghost">Reset to a new village</button></div>
+    </details>
+  </div>
+</div>
+<div id="attacks" hidden>
+  <div class="pwrap">
+    <div class="phead"><h2>Attacks</h2>
+      <div class="seg" id="aMode" title="Attack: hits and fakes landing at one time. Defence: support arriving before a time"><button data-m="attack">Attack</button><button data-m="defence">Defence</button></div>
+      <div class="pbtns"><label class="tgl" title="Draw this plan's sends as arrows on the Map tab"><input type="checkbox" id="aMap"> Lines on map</label><select id="aML" hidden title="Which landing's sends to draw on the map"></select><button id="aShow" title="Open the Map tab zoomed to this plan">Show on map</button><button id="aLink" class="primary" title="A link that contains the whole plan: targets, villages, settings, sends and landing time">Copy plan link</button><button id="aClear" class="ghost" title="Start over (plan links you shared keep working)">New plan</button></div></div>
+    <div class="pmsg" id="aMsg"></div>
+    <div class="asum" id="aSum"></div>
+    <div class="acols">
+      <div class="pcard">
+        <header><span class="stepn" id="aN1">1</span><h3 id="aTH">Targets</h3><span class="note" id="aTN"></span></header>
+        <div class="apick" id="tPick"></div>
+        <div class="tw"><table class="ptab ftab" id="tTab"><thead></thead><tbody></tbody></table></div>
+      </div>
+      <div class="pcard">
+        <header><span class="stepn" id="aN2">2</span><h3 id="aSH">Attacking villages</h3><span class="note" id="aSN"></span></header>
+        <div class="apick" id="sPick"></div>
+        <div class="tw"><table class="ptab ftab" id="sTab"><thead></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+    <div class="pcard">
+      <header><span class="stepn" id="aN3">3</span><h3>Timing &amp; sends</h3><span class="note">one or more landing times · click cells to plan sends</span></header>
+      <div class="atime">
+        <label title="The game server's time zone (the clock shown in the game). rog.x2 runs on UTC. Stored in the plan link">Server UTC+ <input type="number" id="aTz" step="1" min="-12" max="14" style="width:46px"></label>
+        <span class="tr">all times are server time</span>
+      </div>
+      <div class="alands" id="aLands"></div>
+      <div class="brush" id="aBrush"></div>
+      <div id="aGridNote"></div>
+      <div class="tw"><table class="ptab ftab" id="aGrid"><thead></thead><tbody></tbody></table></div>
+    </div>
+    <div class="pcard">
+      <header><span class="stepn" id="aN4">4</span><h3>Schedule &amp; messages</h3><span class="note">every send in order · copy each player's part for an in-game message</span></header>
+      <div class="remind" id="aRem"></div>
+      <div class="tw"><table class="ptab ftab" id="aSched"><thead></thead><tbody></tbody></table></div>
+      <div id="aMsgs" hidden><h4 class="ah">In-game messages</h4><div class="csum" id="aCopy"></div><pre id="aPrev" hidden></pre></div>
+    </div>
+  </div>
+</div>
+<datalist id="allyDL"></datalist>
+</body>
+</html>

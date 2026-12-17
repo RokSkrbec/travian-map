@@ -1,0 +1,71 @@
+/* TravAtlas theme: the app's own colour variables now come from Web Awesome's semantic tokens,
+   so every screen follows the Web Awesome theme in both light and dark.
+   Status colours (real/fake attacks, warnings…) keep their own values in legacy.css for now. */
+:root,
+:root[data-theme] {
+  --bg: var(--wa-color-surface-lowered);
+  --panel: var(--wa-color-surface-default);
+  --sunk: var(--wa-color-surface-lowered);
+  --line: var(--wa-color-surface-border);
+  --line2: var(--wa-color-neutral-border-quiet);
+  --text: var(--wa-color-text-normal);
+  --muted: var(--wa-color-text-quiet);
+  --accent: var(--wa-color-brand-fill-loud);
+  --btn: var(--wa-color-neutral-fill-quiet);
+  --hov: var(--wa-color-neutral-fill-quiet);
+  --bd2: var(--wa-color-neutral-border-normal);
+  --inp: var(--wa-form-control-background-color);
+  --bd1: var(--wa-form-control-border-color);
+  --sel: var(--wa-color-brand-fill-quiet);
+}
+
+body {
+  font-family: var(--wa-font-family-body);
+}
+
+/* header */
+#top {
+  height: auto;
+  min-height: var(--wa-space-3xl);
+  gap: var(--wa-space-m);
+  padding: 0 var(--wa-space-m);
+  background: var(--wa-color-surface-default);
+  border-bottom: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+}
+#top .brand {
+  align-self: center;
+  gap: var(--wa-space-xs);
+  font-size: var(--wa-font-size-m);
+  font-weight: var(--wa-font-weight-semibold);
+  color: var(--wa-color-text-normal);
+  text-decoration: none;
+  white-space: nowrap;
+  flex-wrap: nowrap;
+}
+#top .brand img {
+  inline-size: var(--wa-font-size-xl);
+  block-size: var(--wa-font-size-xl);
+}
+#worldSel {
+  align-self: center;
+  inline-size: 15rem;
+}
+#top .actions {
+  margin-inline-start: auto;
+  align-self: center;
+}
+
+/* tabs */
+.tabs button {
+  padding: 0 var(--wa-space-s);
+  font-size: var(--wa-font-size-s);
+  color: var(--wa-color-text-quiet);
+}
+.tabs button:hover {
+  color: var(--wa-color-text-normal);
+  background: var(--wa-color-neutral-fill-quiet);
+}
+.tabs button.on {
+  color: var(--wa-color-text-normal);
+  border-bottom-color: var(--wa-color-brand-fill-loud);
+}
