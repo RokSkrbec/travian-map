@@ -1,12 +1,18 @@
-# Travian rog.x2 – Ancient Europe region map
+# TravAtlas – map for Travian: Legends
 
-Interactive map of the [rog.x2.europe.travian.com](https://rog.x2.europe.travian.com/) server: all 87 named regions (official outlines), every village coloured by tribe or alliance, filters, and a sortable players & villages list.
+Interactive map of any running Travian: Legends game world: every village coloured by tribe or alliance, filters, a sortable players & villages list, farms, oases, attacks, trade routes and a village builder. Worlds with regions (the "· regions" worlds) also get the 87 official region outlines.
 
-**Live page:** published to GitHub Pages by the workflow below.
+**Live page:** published to GitHub Pages by the workflow below. Pick the game world at the top; `?w=<world>` in the link (e.g. `?w=rog.x2.europe`) opens a world directly.
+
+Not affiliated with Travian Games. Map data comes from each world's public `map.sql`.
 
 ## How it updates
 
-Travian regenerates the public `map.sql` every day at midnight server time (UTC). The GitHub Actions workflow [`.github/workflows/update-map.yml`](.github/workflows/update-map.yml) downloads it, rebuilds the page and deploys it on every push to `main`. GitHub's own `schedule:` trigger never fired for this repo, so a Claude cloud routine ("Travian map nightly refresh", https://claude.ai/code/routines/trig_01VVGSmT2iiq3LzjkG5fzhqp) pushes an empty "Nightly map refresh" commit at 00:20 UTC every night. The `schedule:` entries stay as a harmless fallback. It can also be started by hand from the **Actions** tab (**Run workflow**).
+The map data lives in a separate repo, [travatlas-data](https://github.com/RokSkrbec/travatlas-data): every 3 hours its workflow downloads the public `map.sql` of every running world (the list comes from the lobby's public game world list), keeps the last 30 days and publishes them to GitHub Pages. The builder is [`build/travatlas_data.py`](build/travatlas_data.py); the data repo's own files are mirrored in [`build/data-repo/`](build/data-repo/).
+
+The page itself is static: [`.github/workflows/update-map.yml`](.github/workflows/update-map.yml) builds and deploys it on every push to `main`. It loads the chosen world's data in the browser and works out the 8-day history (farms, changes, renames) there.
+
+Personal data (farms, plans, routes, settings) stays in the browser's localStorage, separately for each world.
 
 ## Day & changes (map)
 
@@ -80,13 +86,14 @@ The ☀ / ☾ button in the top bar switches the whole page, including the map, 
 
 ## Files
 
-- `build/update_map.py` — downloads `map.sql`, parses every village and writes `travian-regions.html`.
-- `build/template.html` — the page (HTML/CSS/JS).
+- `build/template.html` — the page (HTML/CSS/JS), including the loader that fetches a world's data.
+- `build/build_app.py` — inlines the region outlines into the template and writes `travian-regions.html`.
 - `build/regions.json` — official region outlines from the in-game region pages (they don't change).
-- `history/` — one snapshot per day, written by the build.
+- `build/travatlas_data.py` — the data builder that runs in the travatlas-data repo.
+- `build/update_map.py`, `history/` — the old single-world build and its snapshots (no longer used by the page).
 
 Build locally:
 
 ```bash
-python3 build/update_map.py
+python3 build/build_app.py
 ```

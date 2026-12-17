@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Travian rog.x2 – Ancient Europe region map</title>
+<title>TravAtlas – map for Travian: Legends</title>
+<link rel="icon" href="assets/logo.svg">
 <script>try{ const t=localStorage.getItem('travian-rog-x2-theme')||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'); document.documentElement.dataset.theme=t; }catch(e){}</script>
 <style>
   :root { color-scheme:dark; --bg:#14171c; --panel:#1d2128; --line:#2b3039; --text:#e6e6e6; --muted:#9aa3ad; --accent:#f0c36a; --bd2:#3a414d; --btn:#2a303a; --hov:#232831; --inp:#111419; --bd1:#333a45; --line2:#22262e; --sunk:#171a20; --sel:#3a3424; --real-bg:#5a2a2a; --real-fg:#ffb3ad; --fake-bg:#2a3a5c; --fake-fg:#a9c4ff; --sup-bg:#1f4a2c; --sup-fg:#9be3b0; --good-bd:#2f6b40; --bad:#ff8a80; --good:#7fd99a; --warnc:#ffb454; --pri:#6b5521; --pri-bd:#9a7c34; --bad-bd:#7a3434; --err-bg:#4a2626; --ok-bg:#21402b; --warn-bg:#4a3b1c; --next-bg:#2b2717; --hl-bg:#2a3a52; --tip:rgba(0,0,0,.85); --tipc:#fff; --helpbg:rgba(0,0,0,.5); }
@@ -309,14 +310,15 @@
 </head>
 <body>
 <div id="top">
-  <h1>Ancient Europe regions</h1>
+  <h1><img src="assets/logo.svg" alt="" style="width:22px;height:22px;vertical-align:-4px;margin-right:6px">TravAtlas</h1>
+  <select id="worldSel" title="Game world" style="margin:0 10px"></select>
   <nav class="tabs"><button data-tab="map" class="on">Map</button><button data-tab="plans">Alliance plans</button><button data-tab="farms">Farms &amp; changes</button><button data-tab="oases">Oasis farm</button><button data-tab="attacks">Attacks</button><button data-tab="trade">Trade routes</button><button data-tab="builder">Village builder</button></nav>
   <button id="themeBtn" title="Switch between light and dark"></button>
   <button id="copyLink" style="margin-left:6px" title="Copy a link to exactly this view: position, zoom, filters, highlighted regions, overlay and open panel">🔗 Copy link</button>
 </div>
 <div id="app">
 <div id="side">
-  <div class="sub">rog.x2.europe.travian.com · official region outlines · villages from map.sql downloaded __DATE__ · <span id="cnt"></span></div>
+  <div class="sub"><span id="worldSub"></span> · <span id="cnt"></span></div>
   <div id="sideScroll">
     <details class="panel" data-k="day" open>
       <summary>Day &amp; changes <span class="badge" id="dayBadge"></span></summary>
@@ -629,8 +631,8 @@
   </div>
 </div>
 <datalist id="allyDL"></datalist>
-<script>
-const DATA = __DATA__;
+<script id="appCode" type="text/plain">
+const DATA = window.__TA;
 const N = 401, MIN = -200, S = N / 185;
 const REG = DATA.regions, names = REG.map(r => r.n), NR = names.length;
 const nameIdx = Object.fromEntries(names.map((n, i) => [n, i]));
@@ -790,7 +792,7 @@ const OV_MIX={taken:null, enemy:null, settling:[[0,0,0],.42], planned:[[255,255,
 function ovRgbOf(ai,st){ const a=plan.alliances[ai], c=hexRgb(a&&a.color||'#888888'), m=OV_MIX[st]; return m?mixRgb(c,m[0],m[1]):c; }
 const ovCss=(ai,st)=>toHex(ovRgbOf(ai,st));
 const ovSw=(ai,st)=>st==='enemy' ? `repeating-linear-gradient(135deg,${ovCss(ai,st)} 0 3px,rgba(0,0,0,.65) 3px 4.5px)` : ovCss(ai,st);
-const OV_KEY='travian-rog-x2-overlay';
+const OV_KEY=SK('overlay');
 let ovOff=new Set(); try{ ovOff=new Set(JSON.parse(localStorage.getItem(OV_KEY)||'[]')); }catch(e){}   // alliances the viewer unticked
 // region index -> [{ai, tag, st, team, n}] for the alliances shown on the map (best status per alliance)
 function overlayRegions(){
@@ -808,7 +810,7 @@ function overlayRegions(){
 }
 let ovRegions=new Map();
 const ovText=e=>e.tag+': '+(e.st==='enemy'?'enemy-held':e.st==='taken'?'taken':e.st==='settling'?'settling'+(e.team?' ('+e.team+')':''):'planned #'+e.n+(e.team?' ('+e.team+')':''));
-const STORE='travian-rog-x2-highlighted';
+const STORE=SK('highlighted');
 const checked=new Set((()=>{ try{ return JSON.parse(localStorage.getItem(STORE)||'[]').map(n=>nameIdx[n]).filter(r=>r!=null); }catch(e){ return []; } })());
 
 // ---------- view ----------
@@ -1015,7 +1017,7 @@ function setSidePanel(which){
   document.getElementById('res').hidden=which!=='res'; document.getElementById('resBtn').hidden=which==='res';
   document.getElementById('ap').hidden=which!=='ap'; document.getElementById('apBtn').hidden=which==='ap';
   ox=main.clientWidth/2-cx*scale;
-  try{ localStorage.setItem('travian-rog-x2-list', which==='res'?'1':''); localStorage.setItem('travian-rog-x2-ap', which==='ap'?'1':''); }catch(e){}
+  try{ localStorage.setItem(SK('list'), which==='res'?'1':''); localStorage.setItem(SK('ap'), which==='ap'?'1':''); }catch(e){}
   if (which==='ap') renderApPanel();
   resSig=null; draw();
 }
@@ -1036,7 +1038,7 @@ document.getElementById('resCopy').onclick=async e=>{
 
 // expansion panels remember whether they're open
 {
-  const KEY='travian-rog-x2-panels'; let st={}; try{ st=JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){}
+  const KEY=SK('panels'); let st={}; try{ st=JSON.parse(localStorage.getItem(KEY)||'{}'); }catch(e){}
   document.querySelectorAll('details.panel').forEach(d=>{
     if (d.dataset.k in st) d.open=st[d.dataset.k];
     d.addEventListener('toggle',()=>{ st[d.dataset.k]=d.open; try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} });
@@ -1060,7 +1062,7 @@ document.getElementById('resetAll').onclick=()=>{
   document.querySelectorAll('.vf').forEach(el=>el.addEventListener('input',draw));
 }
 // ---------- alliances ----------
-const ALLY_STORE='travian-rog-x2-alliances';
+const ALLY_STORE=SK('alliances');
 const PAL=['#ff4d4d','#4dd2ff','#ffd24d','#7dff4d','#ff4dd2','#b54dff','#ff9a4d','#4dffb8','#ffffff','#4d7dff','#c8ff4d','#ff8fb3','#8fe3ff','#e0b0ff','#ffe08f','#9aff9a'];
 const allies = (()=>{ const m=new Map(); for (const v of V){ const k=v[6]; const a=m.get(k)||{tag:k,n:0,pop:0,players:new Set()}; a.n++; a.pop+=v[7]; a.players.add(v[5]); m.set(k,a); }
   return [...m.values()].sort((a,b)=>b.n-a.n||b.pop-a.pop); })();
@@ -1142,7 +1144,7 @@ for (const id of ['optVillages','optMute','optColors']) document.getElementById(
 
 // sidebar
 const list=document.getElementById('list');
-document.getElementById('cnt').textContent=`${NR} regions · ${ACCURACY.agree}/${ACCURACY.checked} villages match the outlines (${(100*ACCURACY.agree/ACCURACY.checked).toFixed(1)}%)`;
+document.getElementById('cnt').textContent=NR ? `${NR} regions · ${ACCURACY.agree}/${ACCURACY.checked} villages match the outlines (${(100*ACCURACY.agree/ACCURACY.checked).toFixed(1)}%)` : `${V.length.toLocaleString('en')} villages`;
 function renderList(f=''){
   list.innerHTML=''; f=f.toLowerCase();
   [...names.keys()].sort((a,b)=>names[a].localeCompare(names[b])).filter(r=>names[r].toLowerCase().includes(f)).forEach(r=>{
@@ -1164,8 +1166,8 @@ function toggle(r){ checked.has(r)?checked.delete(r):checked.add(r); refresh(); 
 document.getElementById('clearSel').onclick=()=>{ checked.clear(); refresh(); };
 document.getElementById('q').addEventListener('input',e=>{ const v=e.target.value, m=v.match(/^\s*\(?(-?\d+)\s*[|,\s]\s*(-?\d+)\)?\s*$/);
   if(m){ const x=+m[1], y=+m[2]; if(Math.abs(x)<=200&&Math.abs(y)<=200) centerOn(x-MIN,200-y); } else renderList(v); });
-try{ if (localStorage.getItem('travian-rog-x2-list')){ document.getElementById('res').hidden=false; document.getElementById('resBtn').hidden=true; }
-     else if (localStorage.getItem('travian-rog-x2-ap')){ document.getElementById('ap').hidden=false; document.getElementById('apBtn').hidden=true; } }catch(e){}
+try{ if (localStorage.getItem(SK('list'))){ document.getElementById('res').hidden=false; document.getElementById('resBtn').hidden=true; }
+     else if (localStorage.getItem(SK('ap'))){ document.getElementById('ap').hidden=false; document.getElementById('apBtn').hidden=true; } }catch(e){}
 
 // ---------- tabs ----------
 let needFit=false;
@@ -1182,7 +1184,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.data
 
 // ---------- alliance plans (shared through plans.json in the GitHub repo) ----------
 const REPO='RokSkrbec/travian-map', API=`https://api.github.com/repos/${REPO}/contents/plans.json`;
-const TOKEN_KEY='travian-rog-x2-gh-token', DRAFT_KEY='travian-rog-x2-plan-draft';
+const TOKEN_KEY=SK('gh-token'), DRAFT_KEY=SK('plan-draft');
 let token=''; try{ token=localStorage.getItem(TOKEN_KEY)||''; }catch(e){}
 const fmt=n=>Number(n).toLocaleString('en-US');
 const regSorted=[...names].sort((a,b)=>a.localeCompare(b));
@@ -1564,11 +1566,11 @@ function dayCols(from){ const out=[];
       const ch = d==null ? (k>0?' <span class="tr ch">(new)</span>':'') : ` <span class="ch ${d<0?'down':d>0?'up':'tr'}">(${d>0?'+':d<0?'−':''}${fmt(Math.abs(d))})</span>`;
       return fmt(r.s[k])+ch; }});
   return out; }
-const TRAVIAN='https://rog.x2.europe.travian.com';
+const TRAVIAN=DATA.url;
 const xyCol={k:'xy', t:'x|y', sv:r=>r.x*1000+r.y, title:'Opens the village on travian.com in a new tab',
   f:r=>`<a class="tv" href="${TRAVIAN}/position_details.php?x=${r.x}&amp;y=${r.y}" target="_blank" rel="noopener">${r.x}|${r.y} ↗</a>`};
 
-const FARM_KEY='travian-rog-x2-farms';
+const FARM_KEY=SK('farms');
 const fEl=id=>document.getElementById(id);
 const FDEF={fFrom:'', fIdle:'2', fJudge:'player', fDist:'', fMin:'', fMax:'', fAlly:'nofriend', fIn:'', fQ:'', cSince:'1', cQ:''};
 const FURL={fFrom:'from', fIdle:'idle', fJudge:'judge', fDist:'dist', fMin:'fmin', fMax:'fmax', fAlly:'fally', cSince:'since'};
@@ -1610,7 +1612,7 @@ function sortTable(rows, cols){
   return rows.sort((a,b)=>{ const x=key(a), y=key(b); return (typeof x==='string' ? x.localeCompare(y) : x-y)*fSort.d; });
 }
 let FCOLS=[];
-const LAST_KEY='travian-rog-x2-lastrow'; let lastRow=''; try{ lastRow=localStorage.getItem(LAST_KEY)||''; }catch(e){}
+const LAST_KEY=SK('lastrow'); let lastRow=''; try{ lastRow=localStorage.getItem(LAST_KEY)||''; }catch(e){}
 const flCol={k:'fl',t:'Farm list',title:'Which of your pasted farm lists has this village',f:r=>r.fl?`<span class="tag new">${esc(r.fl)}</span>`:''};
 const flOf=(x,y)=>(flAt.get(x+'|'+y)||[]).join(', ');
 const farmCols=()=>[
@@ -1724,7 +1726,7 @@ function renderChanges(){
 // Each row is matched to the village with that name at that distance from the list's own village
 // (the village list at the bottom of the page gives its coordinates); renamed villages fall back to
 // distance + population.
-const FL_KEY='travian-rog-x2-farmlists';
+const FL_KEY=SK('farmlists');
 let myLists=null; try{ myLists=JSON.parse(localStorage.getItem(FL_KEY)||'null'); }catch(e){}
 const byName=new Map(); for (const v of V){ const a=byName.get(v[4]); if (a) a.push(v); else byName.set(v[4],[v]); }
 function matchEntry(e, src){
@@ -1873,7 +1875,7 @@ fEl('mCopy').onclick=async e=>{
 };
 
 // farms tab cards fold open/closed by clicking their header (remembered per browser)
-const CARD_KEY='travian-rog-x2-farmcards';
+const CARD_KEY=SK('farmcards');
 let closedCards=new Set(); try{ closedCards=new Set(JSON.parse(localStorage.getItem(CARD_KEY)||'[]')); }catch(e){}
 document.querySelectorAll('.fcard').forEach(card=>{
   card.classList.toggle('closed', closedCards.has(card.dataset.card));
@@ -1884,7 +1886,7 @@ document.querySelectorAll('.fcard').forEach(card=>{
   });
 });
 function renderFarms(){
-  fEl('fHist').textContent = H.dates.length ? `Data as of the end of ${dayOf(H.dates[HL])} (map.sql is made at midnight UTC; downloaded __DATE__) · ${H.dates.length} daily snapshot${H.dates.length>1?'s':''}, end of ${dayOf(H.dates[0])} – ${dayOf(H.dates[HL])}` : '';
+  fEl('fHist').textContent = H.dates.length ? `Data as of the end of ${dayOf(H.dates[HL])} (map.sql is made at midnight UTC; downloaded ${DATA.updated}) · ${H.dates.length} daily snapshot${H.dates.length>1?'s':''}, end of ${dayOf(H.dates[0])} – ${dayOf(H.dates[HL])}` : '';
   renderFarmTable(); renderMyFarms(); renderChanges();
 }
 function farmChanged(){ fLimit=200; cLimit=200; farmSave(); renderFarms(); syncUrlSoon(); }
@@ -1915,7 +1917,7 @@ fEl('fCopy').onclick=async e=>{
 
 // ---------- oasis farm: free oases with animals, from map "position" responses the user pastes ----------
 // Each tile is stored by its coordinates; a newer paste replaces older data for that tile. Kept in localStorage only.
-const OA_KEY='travian-rog-x2-oases', OSET_KEY='travian-rog-x2-oasisset';
+const OA_KEY=SK('oases'), OSET_KEY=SK('oasisset');
 const ANIMALS={31:['Rat',1],32:['Spider',1],33:['Snake',1],34:['Bat',1],35:['Wild boar',2],36:['Wolf',2],37:['Bear',3],38:['Crocodile',3],39:['Tiger',3],40:['Elephant',5]};
 const RES_NAME={1:'wood',2:'clay',3:'iron',4:'crop'};
 let oases={}; try{ oases=JSON.parse(localStorage.getItem(OA_KEY)||'{}')||{}; }catch(e){}
@@ -2076,7 +2078,7 @@ fEl('oCopy').onclick=async e=>{
 // Plan = targets, sending villages with their speed settings, the sends (attacker → target, wave, troops, hero),
 // a landing time and the gap between waves. Saved in localStorage and shared as a link (#attacks=<base64 JSON>).
 // Villages are kept by coordinates; names come from today's map.sql. All times are server time (time zone set in the plan).
-const ATK_KEY='travian-rog-x2-attack', SRV_SPEED=2;   // x2 server: troops move twice as fast (checked: Gaul swordsman, √2 fields = 7:04)
+const ATK_KEY=SK('attack'), SRV_SPEED=DATA.troopSpeed;   // troop speed: x1 normal, x2/x3/x5 twice as fast, x10 four times (checked on x2: Gaul swordsman, √2 fields = 7:04)
 const UNITS={
   1:[['Legionnaire',6],['Praetorian',5],['Imperian',7],['Equites Legati',16],['Equites Imperatoris',14],['Equites Caesaris',10],['Battering ram',4],['Fire catapult',3],['Senator',4],['Settler',5]],
   2:[['Clubswinger',7],['Spearman',7],['Axeman',6],['Scout',9],['Paladin',10],['Teutonic Knight',9],['Ram',4],['Catapult',3],['Chief',4],['Settler',5]],
@@ -2373,7 +2375,7 @@ fEl('aSched').tBodies[0].addEventListener('click', e=>{ const el=e.target.closes
   atk.s.splice(+el.dataset.si,1); atkSave(); renderAttacks(); });
 // ---------- reminders: a browser notification some minutes before each send you tick ----------
 // Personal, kept in this browser only (not in the plan link). Works while this page is open in a tab.
-const REM_KEY='travian-rog-x2-remind';
+const REM_KEY=SK('remind');
 let rem={on:[], lead:10, done:[]}; try{ rem=Object.assign(rem, JSON.parse(localStorage.getItem(REM_KEY)||'{}')); }catch(e){}
 const remOn=new Set(rem.on), remDone=new Set();   // reminded in this page only: after a reload a send that is still due reminds again
 const remId=r=>r.s.k+'@'+r.lid, remLead=()=>Math.max(1, Math.min(120, +rem.lead||10));
@@ -2472,7 +2474,7 @@ setInterval(()=>{ if (curTab!=='attacks') return; const now=Date.now();
 // ---------- trade routes: pasted from the game's Marketplace → Trade routes page; kept in this browser only ----------
 // trd.v: source village "x|y" → {name, at, routes:[{to:"x|y"|null, name, travel:sec, rows:[[wood,clay,iron,crop,startMinute,merchants]]}]}
 // Each row runs once a day at its start time (server time); merchants travel there and back in 2 × travel time.
-const TR_KEY='travian-rog-x2-trade', RES=[['Wood','#a8743f'],['Clay','#d9773b'],['Iron','#9aa4ad'],['Crop','#e2c044']];
+const TR_KEY=SK('trade'), RES=[['Wood','#a8743f'],['Clay','#d9773b'],['Iron','#9aa4ad'],['Crop','#e2c044']];
 let trd={v:{}, tz:0, map:1}; try{ trd=Object.assign(trd, JSON.parse(localStorage.getItem(TR_KEY)||'{}')); }catch(e){}
 let trSel='', trOpen=new Set();   // village key the routes list is narrowed to
 function trSave(){ try{ localStorage.setItem(TR_KEY, JSON.stringify(trd)); }catch(e){ fEl('trMsg').className='pmsg err'; fEl('trMsg').textContent='Could not save in this browser (storage full?)'; } }
@@ -2652,7 +2654,7 @@ function trHitHtml(mx,my){
 // ---------- village builder: a build order per tribe, field layout and village role ----------
 // Levels are tracked per village in this browser (localStorage); a step is done when the levels reach it.
 // Building data follows Travian: Legends (prerequisites and max levels). The order is a planning guide, not a simulation.
-const BLD_KEY='travian-rog-x2-builder';
+const BLD_KEY=SK('builder');
 const FT=[['wood','Woodcutters','woodcutter'],['clay','Clay Pits','clay pit'],['iron','Iron Mines','iron mine'],['crop','Croplands','cropland']];
 const LAYOUTS=['4-4-4-6','3-4-5-6','3-5-4-6','4-3-5-6','4-5-3-6','5-3-4-6','5-4-3-6','4-4-3-7','4-3-4-7','3-4-4-7','3-3-3-9','1-1-1-15'];
 const WALLS={1:'City Wall',2:'Earth Wall',3:'Palisade',6:'Stone Wall',7:'Makeshift Wall',8:'Defensive Wall'};
@@ -2851,7 +2853,7 @@ const URL_OPTS={labels:'optLabels',borders:'optBorders',grid:'optGrid',tiles:'op
 const URL_KEYS=['v','o','by','r','t','p','pop','a','hide','panel','list','day','cmp'];
 let pendingView=null, lastView=null, urlTimer=0;
 function urlState(){
-  const q=new URLSearchParams();
+  const q=new URLSearchParams(); q.set('w', WORLD);
   if (lastView) q.set('v',lastView);
   const tog=Object.entries(URL_OPTS).filter(([,id])=>document.getElementById(id).checked!==document.getElementById(id).defaultChecked).map(([k])=>k);
   if (tog.length) q.set('o',tog.join(','));
@@ -2891,7 +2893,7 @@ function applyUrl(){
   urlDay={day:q.get('day')||'', cmp:q.get('cmp')||''};
   const panel=q.get('panel'), set=(id,on)=>{ document.getElementById(id).hidden=!on; document.getElementById(id==='res'?'resBtn':'apBtn').hidden=on; };
   set('res',panel==='res'); set('ap',panel==='ap');
-  try{ localStorage.setItem('travian-rog-x2-list', panel==='res'?'1':''); localStorage.setItem('travian-rog-x2-ap', panel==='ap'?'1':''); }catch(e){}
+  try{ localStorage.setItem(SK('list'), panel==='res'?'1':''); localStorage.setItem(SK('ap'), panel==='ap'?'1':''); }catch(e){}
   return true;
 }
 function applyView(){ if (!pendingView || !main.clientWidth) return; const {x,y,z}=pendingView; pendingView=null;
@@ -2919,8 +2921,7 @@ const snapCache = new Map(), todayById = new Map(V.map(v=>[v[10], v]));
 const dayKey = () => dayDate+'>'+cmpDate+':'+[...cmpOn].sort().join(',');
 async function loadSnap(d){
   if (!d || d===LATEST) return V;
-  if (!snapCache.has(d)) snapCache.set(d, fetch(`history/${d}.json`).then(r=>{ if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(j=>j.v.map(r=>{ const t=todayById.get(r[0]), reg=t&&t[0]===r[1]&&t[1]===r[2] ? t[2] : grid[(200-r[2])*N+(r[1]-MIN)];
+  if (!snapCache.has(d)) snapCache.set(d, taDay(d).then(j=>taRows(j).map(r=>{ const t=todayById.get(r[0]), reg=t&&t[0]===r[1]&&t[1]===r[2] ? t[2] : grid[(200-r[2])*N+(r[1]-MIN)];
       return [r[1], r[2], reg, r[4], r[6], r[7], r[8], r[5], t?t[8]:0, t?t[9]:0, r[0], r[3]]; }))
     .catch(e=>{ snapCache.delete(d); throw e; }));
   return snapCache.get(d);
@@ -2975,9 +2976,88 @@ renderDayPanel();
 applyUrl(); applyFarmUrl();
 if (urlDay && (urlDay.day || urlDay.cmp)) setDay(DAYS.includes(urlDay.day)?urlDay.day:'', DAYS.includes(urlDay.cmp)?urlDay.cmp:'');
 fit(); applyView(); allyChanged(); refresh();
-loadPlan();
+if (DATA.plans) loadPlan();
 if (location.hash.startsWith('#attacks=')) atkFromLink(location.hash.slice(9));
-if (['#plans','#farms','#oases','#attacks','#builder','#trade'].includes(location.hash)) setTab(location.hash.slice(1));   // the map was already sized above, so no re-fit is needed later
+if ((DATA.plans?['#plans']:[]).concat(['#farms','#oases','#attacks','#builder','#trade']).includes(location.hash)) setTab(location.hash.slice(1));   // the map was already sized above, so no re-fit is needed later
+</script>
+<script>
+// ---------- TravAtlas loader: pick the world, fetch its data from the data repo, then start the app ----------
+// Builds the same DATA the page used to get inlined: villages, region outlines, 8 days of history, renames.
+const DATA_URL='https://rokskrbec.github.io/travatlas-data/', HOME_WORLD='rog.x2.europe', HIST_DAYS=8;
+const REGIONS_ALL=__REGIONS__;
+const WORLD=(new URLSearchParams(location.search).get('w') || (()=>{ try{ return localStorage.getItem('travatlas-world'); }catch(e){} })() || HOME_WORLD).toLowerCase();
+// storage key per world; the first world keeps the keys it had before TravAtlas
+const SK=k=>WORLD===HOME_WORLD ? 'travian-rog-x2-'+k : 'travatlas:'+WORLD+':'+k;
+const taGet=u=>fetch(DATA_URL+u).then(r=>{ if (!r.ok) throw new Error(u+': '+r.status); return r.json(); });
+const taDayCache=new Map(), taDay=d=>{ if (!taDayCache.has(d)) taDayCache.set(d, taGet(WORLD+'/days/'+d+'.json').catch(e=>{ taDayCache.delete(d); throw e; })); return taDayCache.get(d); };
+let TA_SIZE=200, TA_LATEST=null;
+const taXY=f=>{ const W=2*TA_SIZE+1; return [(f-1)%W-TA_SIZE, TA_SIZE-Math.floor((f-1)/W)]; };
+// latest.json villages by tile, for names and tribes that the slim days leave out
+let taByField=new Map(), taTribeOf=new Map();
+// a slim day as old-style rows: [villageId, x, y, playerId, tribe, pop, village, player, alliance]
+function taRows(j){
+  const out=[], v=j.v;
+  for (let i=0;i<v.length;i+=3){ const f=v[i], pid=v[i+1], pop=v[i+2], t=taByField.get(f), pl=j.p[pid]||['',0], [x,y]=taXY(f);
+    const same=t&&t[3]===pid;
+    out.push([t?t[1]:-f, x, y, pid, t?t[2]:(taTribeOf.get(pid)||0), pop, t?t[5]:'', pl[0], j.a[pl[1]]||'']); }
+  return out;
+}
+function taHistory(days){   // days: [[date, rows]] oldest first; port of the old build's history()
+  const byF=days.map(([,rows])=>new Map(rows.map(r=>[r[1]+'|'+r[2], r])));
+  const players=byF.map(d=>{ const p=new Map(); for (const r of d.values()){ let e=p.get(r[3]); if(!e) p.set(r[3], e=[0,r[8],r[7]]); e[0]+=r[5]; } return p; });
+  const last=byF.length-1, ev=[], grew=new Map();
+  for (let i=1;i<=last;i++){ const a=byF[i-1], b=byF[i], pa=players[i-1], pb=players[i];
+    for (const [k,r] of b){ const o=a.get(k);
+      if ((o && (o[3]!==r[3] || r[5]>o[5])) || (!o && pa.has(r[3]))){ let g=grew.get(r[3]); if(!g) grew.set(r[3], g=new Set()); g.add(i); }
+      if (!o) ev.push(['new', i, r[1], r[2], r[6], r[7], r[8], r[5], r[4], pa.has(r[3])?0:1]);
+      else if (o[3]!==r[3]) ev.push(['conq', i, r[1], r[2], r[6], r[7], r[8], r[5], r[4], o[7]+(o[8]?' ['+o[8]+']':'')]); }
+    for (const [k,r] of a) if (!b.has(k)) ev.push(['gone', i, r[1], r[2], r[6], r[7], r[8], r[5], r[4], pb.has(r[3])?0:1]);
+    for (const [uid,e] of pb){ const o=pa.get(uid); if (o && o[1]!==e[1]) ev.push(['ally', i, 0, 0, '', e[2], e[1], e[0], 0, o[1]]); } }
+  const pp={}, pg={};
+  for (const uid of players[last].keys()){ pp[uid]=players.map(p=>p.has(uid)?p.get(uid)[0]:-1);
+    pg[uid]=players.map((_,i)=>grew.get(uid)?.has(i)?'1':'0').join(''); }
+  return {dates:days.map(d=>d[0]), byF, pp, pg, ev};
+}
+async function taBoot(){
+  const sub=document.getElementById('worldSub'), sel=document.getElementById('worldSel');
+  sub.textContent='Loading '+WORLD+' …';
+  // GitHub Pages caches for 10 min, so servers.json gets a new key every 5 min
+  const servers=await taGet('servers.json?t='+Math.floor(Date.now()/3e5)), worlds=servers.worlds.filter(w=>w.days&&w.days.length);
+  const world=worlds.find(w=>w.id===WORLD);
+  const nat=new Intl.Collator('en',{numeric:true}), taLabel=w=>{ const b=w.name.replace(/ - x\d+$/,''); return b+(/ x\d+$/.test(b)?'':' x'+w.speed)+(w.id.startsWith('rog.')?' · regions':'')+(w.ended?' (ended)':''); };
+  worlds.sort((a,b)=>(!!a.ended-!!b.ended)||nat.compare(taLabel(a),taLabel(b)));
+  sel.innerHTML=worlds.map(w=>`<option value="${w.id}"${w.id===WORLD?' selected':''}>${taLabel(w)}</option>`).join('');
+  sel.onchange=()=>{ try{ localStorage.setItem('travatlas-world', sel.value); }catch(e){} location.href=location.pathname+'?w='+encodeURIComponent(sel.value); };
+  if (!world){ sub.textContent='No data for "'+WORLD+'". Pick a game world above.'; return; }
+  try{ localStorage.setItem('travatlas-world', WORLD); }catch(e){}
+  const L=await taGet(WORLD+'/latest.json?v='+(world.hash||world.date)); TA_LATEST=L; TA_SIZE=L.size||200;
+  for (const r of L.v){ taByField.set(r[0], r); if (!taTribeOf.has(r[3])) taTribeOf.set(r[3], r[2]); }
+  // [x, y, region, tribe, villageName, player, alliance, population, flags, victoryPoints, villageId, playerId]
+  const v=L.v.map(r=>{ const [x,y]=taXY(r[0]), pl=L.p[r[3]]||['',0]; return [x, y, r[8]||'', r[2], r[5], pl[0], L.a[pl[1]]||'', r[4], r[6], r[7], r[1], r[3]]; });
+  // region outlines are the official ones of the Reign of Gods map; only worlds whose villages carry those regions get them
+  const regNames=new Set(v.map(r=>r[2]).filter(Boolean)), regions=REGIONS_ALL.filter(r=>regNames.has(r.n));
+  // history: the last HIST_DAYS days (older ones load on demand under "Day & changes")
+  const dates=world.days.slice(-HIST_DAYS), today=dates[dates.length-1];
+  const old=await Promise.all(dates.slice(0,-1).map(d=>taDay(d).then(taRows).catch(()=>null)));
+  const todayRows=L.v.map(r=>{ const [x,y]=taXY(r[0]), pl=L.p[r[3]]||['',0]; return [r[1], x, y, r[3], r[2], r[4], r[5], pl[0], L.a[pl[1]]||'']; });
+  const days=dates.slice(0,-1).map((d,i)=>[d, old[i]]).filter(d=>d[1]).concat([[L.date||today, todayRows]]);
+  const h=taHistory(days);
+  h.vp=v.map(r=>{ const k=r[0]+'|'+r[1]; return h.byF.map(d=>d.has(k)?d.get(k)[5]:-1); }); delete h.byF;
+  // alliance renames: same alliance id, new tag (exact, thanks to the ids in the data)
+  const ren=[]; let prevA=null;
+  for (const d of world.days.slice(-HIST_DAYS)){ const j=d===L.date?L:await taDay(d).catch(()=>null); if (!j) continue;
+    if (prevA) for (const [id,tag] of Object.entries(j.a)) if (prevA[id] && prevA[id]!==tag) ren.push([prevA[id], tag, d]);
+    prevA=j.a; }
+  const speed=world.speed||1;
+  window.__TA={regions, v, h, ren, days:world.days, updated:(world.date||L.date), url:world.url,
+    troopSpeed: speed>=10?4:speed>=2?2:1, plans: WORLD===HOME_WORLD, world};
+  document.title=`${world.name} – TravAtlas`;
+  sub.textContent=`${world.url.replace('https://','')} · ${regions.length?'official region outlines · ':''}map.sql of ${L.date}`;
+  if (!window.__TA.plans){ document.querySelector('[data-tab=plans]')?.remove(); document.getElementById('apBtn').style.display='none';
+    document.getElementById('ovBadge').closest('details').hidden=true; }
+  const s=document.createElement('script'); s.textContent=document.getElementById('appCode').textContent; document.body.append(s);
+}
+taBoot().catch(e=>{ document.getElementById('worldSub').textContent='Could not load the map data: '+e.message; console.error(e); });
 </script>
 </body>
 </html>
