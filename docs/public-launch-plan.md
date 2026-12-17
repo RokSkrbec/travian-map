@@ -44,7 +44,7 @@ no login): every world with url, name, speed, start and end. Worlds that started
 
 ### Workflow (in the data repo: `build/data-repo/` holds its files)
 
-- Every 3 hours: check out the builder from the app repo, clone the `data` branch, run the builder,
+- Every hour (GitHub starts scheduled runs late, so hourly keeps the gaps short): check out the builder from the app repo, clone the `data` branch, run the builder,
   commit as one orphan commit, force-push, deploy to Pages.
 - map.sql is renewed at each world's own midnight; unchanged files (same hash) are skipped.
 - Days older than 30 are dropped. An ended world is kept 30 days after its last snapshot, then removed.

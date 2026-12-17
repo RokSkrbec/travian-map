@@ -8,7 +8,7 @@ Not affiliated with Travian Games. Map data comes from each world's public `map.
 
 ## How it updates
 
-The map data lives in a separate repo, [travatlas-data](https://github.com/RokSkrbec/travatlas-data): every 3 hours its workflow downloads the public `map.sql` of every running world (the list comes from the lobby's public game world list), keeps the last 30 days and publishes them to GitHub Pages. The builder is [`build/travatlas_data.py`](build/travatlas_data.py); the data repo's own files are mirrored in [`build/data-repo/`](build/data-repo/).
+The map data lives in a separate repo, [travatlas-data](https://github.com/RokSkrbec/travatlas-data): every hour its workflow downloads the public `map.sql` of every running world (the list comes from the lobby's public game world list), keeps the last 30 days and publishes them to GitHub Pages (only when a world changed). GitHub starts scheduled runs late, often by hours, so the hourly schedule is what keeps the data fresh; no outside trigger is needed. The builder is [`build/travatlas_data.py`](build/travatlas_data.py); the data repo's own files are mirrored in [`build/data-repo/`](build/data-repo/).
 
 The page itself is static: [`.github/workflows/update-map.yml`](.github/workflows/update-map.yml) builds and deploys it on every push to `main`. It loads the chosen world's data in the browser and works out the 8-day history (farms, changes, renames) there.
 
