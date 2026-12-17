@@ -12,6 +12,9 @@ const TA = window.TA = {
   get V(){ return V; },
   get curTab(){ return curTab; }, setTab: t=>setTab(t), draw: ()=>draw(),
   get dragging(){ return !!drag; },
+  names, url: DATA.url, parseXY: t=>parseXY(t), regionAt: (x,y)=>regionAt(x,y), villageAt: (x,y)=>vAt.get((200-y)*N+(x-MIN)),
+  get lastRow(){ return lastRow; }, get highlighted(){ return [...checked].map(r=>names[r]); },   // the last clicked table row; regions highlighted on the map
+  buildPicker: (id, onAdd, mode)=>buildPicker(id, onAdd, mode), xyOf: box=>xyOf(box), xySet: (box, xy)=>xySet(box, xy),   // village picker (alliance → player → village, or x|y)
   get ctx(){ return ctx; }, get scale(){ return scale; },
   toScreen: (x,y)=>[ox+(x-MIN+.5)*scale, oy+(200-y+.5)*scale],
   fitTiles(keys){   // zoom the map to a list of "x|y" tiles, with a small margin
@@ -560,7 +563,7 @@ function setTab(t){
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on', b.dataset.tab===t));
   const hash=t==='map'?'':'#'+t;
   if (location.hash !== hash) history.replaceState(null,'', location.pathname+location.search+hash);
-  if (t==='plans') renderPlans(); else if (t==='farms') renderFarms(); else if (t==='oases') renderOases(); else if (t==='attacks') renderAttacks(); else if (t==='builder' || t==='trade') TA.tabs[t]?.render(); else { if (needFit||!(scale>0.5)) { fit(); needFit=false; } applyView(); renderOverlayPanel(); paintBase(); draw(); }
+  if (t==='plans') renderPlans(); else if (t==='farms') renderFarms(); else if (t==='attacks') renderAttacks(); else if (t==='builder' || t==='trade' || t==='oases') TA.tabs[t]?.render(); else { if (needFit||!(scale>0.5)) { fit(); needFit=false; } applyView(); renderOverlayPanel(); paintBase(); draw(); }
 }
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 
@@ -1297,165 +1300,6 @@ fEl('fCopy').onclick=async e=>{
   setTimeout(()=>btn.textContent=old,1600);
 };
 
-// ---------- oasis farm: free oases with animals, from map "position" responses the user pastes ----------
-// Each tile is stored by its coordinates; a newer paste replaces older data for that tile. Kept in localStorage only.
-const OA_KEY=SK('oases'), OSET_KEY=SK('oasisset');
-const ANIMALS={31:['Rat',1],32:['Spider',1],33:['Snake',1],34:['Bat',1],35:['Wild boar',2],36:['Wolf',2],37:['Bear',3],38:['Crocodile',3],39:['Tiger',3],40:['Elephant',5]};
-const RES_NAME={1:'wood',2:'clay',3:'iron',4:'crop'};
-let oases={}; try{ oases=JSON.parse(localStorage.getItem(OA_KEY)||'{}')||{}; }catch(e){}
-let oSort={k:'dist', d:1}, oRowsCache=[];
-// "07.12.26, 17:02" / "today, 09:31" / "yesterday, 22:10" → ms timestamp (relative days count from the paste time)
-function oReportTime(t, now){
-  let m=t.match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4}),?\s*(\d{1,2}):(\d{2})/);
-  if (m){ const y=+m[3]<100?2000+ +m[3]:+m[3]; return new Date(y, m[2]-1, +m[1], +m[4], +m[5]).getTime(); }
-  m=t.match(/(today|yesterday)\D*(\d{1,2}):(\d{2})/i);
-  if (m){ const d=new Date(now); d.setHours(+m[2], +m[3], 0, 0); if (m[1].toLowerCase()==='yesterday') d.setDate(d.getDate()-1); return d.getTime(); }
-  return null;
-}
-function oParseTile(t, now){
-  const raw=String(t.text||''), txt=raw.replace(/&#x[0-9a-f]+;/gi,'').replace(/&minus;/g,'-');
-  const o={x:t.position.x, y:t.position.y, oasis:false, free:false, bonus:[], animals:{}, seen:now};
-  if (t.did===-1 || /\{k\.(fo|bt)\}/.test(t.title||'')){ o.oasis=true; o.free=!t.uid && /\{k\.fo\}/.test(t.title||''); }
-  if (!o.oasis) return o;
-  for (const m of txt.matchAll(/\{a\.r(\d)\}\s*(\d+)%/g)) o.bonus.push([+m[1], +m[2]]);
-  for (const m of txt.matchAll(/unit u(\d+)"><\/i><span class="value\s*">\s*(\d+)/g)) if (ANIMALS[m[1]]) o.animals[m[1]]=(o.animals[m[1]]||0)+ +m[2];
-  const r=txt.match(/\{b:ri1\}\s*(.*?)\s*\{b\.ri1\}/); if (r){ o.repTxt=r[1]; o.rep=oReportTime(r[1], now); }
-  const b=txt.match(/\{b:bi1\}\s*(\d+)\s*\/\s*(\d+)/); if (b){ o.loot=+b[1]; o.loot2=+b[2]; }
-  return o;
-}
-// accepts one or many pasted responses, also with other text between them
-function oParse(text){
-  const now=Date.now(), out=[];
-  if (/^\s*\{\s*"log"/.test(text)){   // a HAR file: read every response body that is map tile data
-    let har=null; try{ har=JSON.parse(text); }catch(e){ return {tiles:[], blocks:0, bad:1, har:true}; }
-    let blocks=0, bad=0;
-    for (const en of har?.log?.entries||[]){
-      const c=en?.response?.content; if (!c || !c.text) continue;
-      let body=c.text; if (c.encoding==='base64'){ try{ body=new TextDecoder().decode(Uint8Array.from(atob(body), ch=>ch.charCodeAt(0))); }catch(e){ continue; } }
-      if (!/^\s*\{\s*"tiles"/.test(body)) continue;
-      try{ const j=JSON.parse(body); blocks++; for (const t of j.tiles||[]) if (t && t.position) out.push(oParseTile(t, now)); }catch(e){ bad++; }
-    }
-    return {tiles:out, blocks, bad, har:true};
-  } let i=text.indexOf('{"tiles"'), blocks=0, bad=0;
-  while (i>=0){
-    const next=text.indexOf('{"tiles"', i+1); let chunk=text.slice(i, next<0?undefined:next).trim(), j=null;
-    for (let end=chunk.length, k=0; end>1 && !j && k<40; end=chunk.lastIndexOf('}', end-2)+1, k++){ try{ j=JSON.parse(chunk.slice(0,end)); }catch(e){} }
-    if (j && Array.isArray(j.tiles)){ blocks++; for (const t of j.tiles) if (t && t.position) out.push(oParseTile(t, now)); } else bad++;
-    i=next;
-  }
-  return {tiles:out, blocks, bad};
-}
-const oUpkeep=o=>Object.entries(o.animals).reduce((s,[u,n])=>s+ANIMALS[u][1]*n,0);
-const oCount=o=>Object.values(o.animals).reduce((s,n)=>s+n,0);
-// raiding villages ("presets"): each has its own regions; the current one sets the distances and the region filter
-let oPre=[], oCur=0;
-const oReg=new Set();   // the current village's regions (names); empty = all
-function oSave(){ if (oPre[oCur]) oPre[oCur].reg=[...oReg];
-  try{ localStorage.setItem(OSET_KEY, JSON.stringify({pre:oPre, cur:oCur, min:fEl('oMin').value, dist:fEl('oDist').value, stale:fEl('oStale').value, hideStale:fEl('oHideStale').checked})); }catch(e){} }
-function oUse(i){ oCur=Math.max(0,Math.min(i,oPre.length-1)); const p=oPre[oCur]; fEl('oFrom').value=p?p.x+'|'+p.y:''; oReg.clear(); if (p) for (const r of p.reg||[]) if (names.includes(r)) oReg.add(r); }
-function oAddVillage(list){ const {x,y}=list[0]; let i=oPre.findIndex(p=>p.x===x&&p.y===y); if (i<0){ oPre.push({x,y,reg:[]}); i=oPre.length-1; } if (oPre[oCur]) oPre[oCur].reg=[...oReg]; oUse(i); oSave(); renderOases(); }
-function renderOPre(){
-  fEl('oPre').innerHTML=oPre.length ? oPre.map((p,i)=>{ const v=vAt.get((200-p.y)*N+(p.x-MIN)); return `<option value="${i}"${i===oCur?' selected':''}>${esc(v?v[4]:'?')} (${p.x}|${p.y})${p.reg&&p.reg.length?' · '+p.reg.length+' region'+(p.reg.length>1?'s':''):''}</option>`; }).join('')
-    : '<option value="">— add a village first —</option>';
-  fEl('oPreDel').hidden=!oPre.length;
-}
-(()=>{ let o={}; try{ o=JSON.parse(localStorage.getItem(OSET_KEY)||'{}')||{}; }catch(e){}
-  oPre=Array.isArray(o.pre)?o.pre.filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)):[];
-  if (!o.pre && o.from){ const xy=parseXY(o.from); if (xy) oPre=[{x:xy.x, y:xy.y, reg:o.reg||[]}]; }   // older settings: one village
-  oUse(+o.cur||0); fEl('oMin').value=o.min||''; fEl('oDist').value=o.dist||''; fEl('oStale').value=o.stale??''; fEl('oHideStale').checked=!!o.hideStale; })();
-const oStaleMs=()=>(fEl('oStale').value===''?6:+fEl('oStale').value)*36e5;
-const ago=ms=>{ const h=(Date.now()-ms)/36e5; return h<1?Math.max(0,Math.round(h*60))+' min ago':h<48?Math.round(h)+' h ago':Math.round(h/24)+' days ago'; };
-const oCols=[
-  {k:'dist',t:'Dist.',num:1,sv:r=>r.dist??1e9,f:r=>r.dist==null?'':r.dist.toFixed(1)},
-  {k:'xy',t:'x|y',sv:r=>r.x*1000+r.y,title:'Opens the oasis on travian.com in a new tab',f:r=>`<a class="tv" href="${TRAVIAN}/position_details.php?x=${r.x}&amp;y=${r.y}" target="_blank" rel="noopener">${r.x}|${r.y} ↗</a>`,txt:r=>r.x+'|'+r.y},
-  {k:'region',t:'Region'},
-  {k:'bonus',t:'Bonus',sv:r=>r.bonusTxt,f:r=>esc(r.bonusTxt)},
-  {k:'up',t:'Crop upkeep',num:1,title:'Total crop upkeep of the animals = hero XP for killing them all'},
-  {k:'n',t:'Animals',num:1,title:'Number of animals'},
-  {k:'an',t:'Which',sv:r=>r.anTxt,f:r=>`<span class="an">${esc(r.anTxt)}</span>`,txt:r=>r.anTxt},
-  {k:'rep',t:'Last report',sv:r=>r.rep??-1,title:'Your last report on this oasis, as the map showed it',f:r=>r.repTxt?esc(r.repTxt):'<span class="note">none</span>',txt:r=>r.repTxt||''},
-  {k:'loot',t:'Loot',num:1,sv:r=>r.loot??-1,title:'The numbers the map shows with your last report on this oasis',f:r=>r.loot==null?'':fmt(r.loot)+(r.loot2?` / ${fmt(r.loot2)}`:''),txt:r=>r.loot==null?'':r.loot+'/'+r.loot2},
-  {k:'seen',t:'Data from',sv:r=>r.seen,title:'When this tile was loaded; animals change, so load fresh data before raiding',f:r=>`<span class="tr">${ago(r.seen)}</span>`+(r.stale?'<span class="tag warn">stale</span>':''),txt:r=>new Date(r.seen).toISOString()},
-];
-function oRows(){
-  const from=parseXY(fEl('oFrom').value), min=+fEl('oMin').value||0, maxD=+fEl('oDist').value||0, rows=[];
-  for (const o of Object.values(oases)){
-    if (!o.oasis || !o.free) continue;
-    const up=oUpkeep(o); if (!up || up<min) continue;
-    const region=regionAt(o.x,o.y); if (oReg.size && !oReg.has(region)) continue;
-    const dist=from?Math.hypot(o.x-from.x, o.y-from.y):null; if (maxD && dist!=null && dist>maxD) continue;
-    const stale=oStaleMs()>0 && Date.now()-o.seen>oStaleMs(); if (stale && fEl('oHideStale').checked) continue;
-    rows.push({...o, xy:1, region, dist, up, n:oCount(o), stale,
-      bonusTxt:o.bonus.map(([r,p])=>`${RES_NAME[r]||'r'+r} ${p}%`).join(' + '),
-      anTxt:Object.entries(o.animals).sort((a,b)=>a[0]-b[0]).map(([u,n])=>`${n} ${ANIMALS[u][0].toLowerCase()}`).join(', ')});
-  }
-  const c=oCols.find(c=>c.k===oSort.k)||oCols[0], key=c.sv||(r=>r[c.k]);
-  return rows.sort((a,b)=>{ const x=key(a), y=key(b); return (typeof x==='string'?x.localeCompare(y):x-y)*oSort.d || (a.dist??0)-(b.dist??0); });
-}
-// region picker: regions that have free oases with animals in the pasted data come first, with counts
-// region checklist: ticked first, then regions with pasted oases (with their count), then the rest
-function regChecklist(set, q){
-  const cnt=new Map(); for (const o of Object.values(oases)) if (o.oasis && o.free && oUpkeep(o)>0){ const r=regionAt(o.x,o.y); cnt.set(r,(cnt.get(r)||0)+1); }
-  q=q.trim().toLowerCase(); const list=[...new Set([...cnt.keys(), ...names])].filter(r=>r && (!q || r.toLowerCase().includes(q)))
-    .sort((a,b)=>(set.has(b)-set.has(a)) || ((cnt.get(b)||0)-(cnt.get(a)||0)) || a.localeCompare(b));
-  if (cnt.has('') && (!q || 'outside any region'.includes(q))) list.push('');
-  return list.map(r=>`<label class="${cnt.get(r)?'':'zero'}"><input type="checkbox" data-r="${esc(r)}"${set.has(r)?' checked':''}>${r?esc(r):'<i>outside any region</i>'}<span class="n">${cnt.get(r)||''}</span></label>`).join('');
-}
-function renderORegs(){
-  fEl('oRegList').innerHTML=regChecklist(oReg, fEl('oRegQ').value);
-  const b=fEl('oRegBtn'); b.classList.toggle('on', oReg.size>0);
-  b.textContent=(oReg.size===0?'all':oReg.size===1?([...oReg][0]||'outside'):oReg.size+' regions')+' ▾';
-  b.title=oReg.size?'Only oases in: '+[...oReg].map(r=>r||'outside any region').join(', '):'Only oases in the regions you pick';
-}
-function renderOases(){
-  renderOPre(); renderORegs();
-  const all=Object.values(oases), oa=all.filter(o=>o.oasis), free=oa.filter(o=>o.free), wild=free.filter(o=>oUpkeep(o)>0);
-  const rows=oRows(); oRowsCache=rows;
-  const from=parseXY(fEl('oFrom').value);
-  fEl('oNote').innerHTML = all.length
-    ? `${fmt(rows.length)} oas${rows.length===1?'is':'es'} listed`+(rows.some(r=>r.stale)?` (<span class="warn">${fmt(rows.filter(r=>r.stale).length)} stale</span>)`:'')+` · pasted data covers ${fmt(all.length)} tiles: ${fmt(oa.length)} oases, ${fmt(free.length)} free, ${fmt(wild.length)} free with animals (empty and occupied oases are left out)`+(from?'':' · <span class="warn">enter your village\'s coordinates to see distances</span>')
-    : 'No map data yet. Load a HAR file or paste map data.';
-  const th=oCols.map(c=>`<th data-k="${c.k}"${c.title?` title="${esc(c.title)}"`:''} class="${[c.num?'num':'',oSort.k===c.k?'sorted':''].join(' ').trim()}">${c.t}${oSort.k===c.k?(oSort.d>0?' ▲':' ▼'):''}</th>`).join('');
-  fEl('oTab').tHead.innerHTML=`<tr>${th}</tr>`;
-  fEl('oTab').tBodies[0].innerHTML=rows.map(r=>`<tr class="fr${r.x+'|'+r.y===lastRow?' last':''}${r.stale?' stale':''}" data-x="${r.x}" data-y="${r.y}">`+oCols.map(c=>`<td class="${c.num?'num':''}">${c.f?c.f(r):esc(r[c.k]??'')}</td>`).join('')+'</tr>').join('');
-}
-fEl('oTab').tHead.onclick=e=>{ const k=e.target.closest('th')?.dataset.k; if(!k) return; oSort = oSort.k===k ? {k, d:-oSort.d} : {k, d:['up','n','loot','rep','seen'].includes(k)?-1:1}; renderOases(); };
-fEl('oRegBtn').onclick=e=>{ e.stopPropagation(); const p=fEl('oRegPop'); p.hidden=!p.hidden; if (!p.hidden){ renderORegs(); fEl('oRegQ').focus(); } };
-document.addEventListener('click', e=>{ if (!fEl('oRegPop').hidden && !e.target.closest('.rpick')) fEl('oRegPop').hidden=true; });
-document.addEventListener('keydown', e=>{ if (e.key==='Escape') fEl('oRegPop').hidden=true; });
-fEl('oRegQ').addEventListener('input', renderORegs);
-fEl('oRegList').addEventListener('change', e=>{ const r=e.target.dataset.r; if (r==null) return; e.target.checked?oReg.add(r):oReg.delete(r); oSave(); renderOases(); });
-fEl('oRegPop').querySelector('.rbar').onclick=e=>{ const f=e.target.dataset.f; if (!f) return;
-  if (f==='all'||f==='none') oReg.clear(); else if (f==='map'){ oReg.clear(); for (const r of checked) oReg.add(names[r]); }
-  oSave(); renderOases(); };
-fEl('oPre').onchange=e=>{ if (e.target.value==='') return; oSave(); oUse(+e.target.value); oSave(); renderOases(); };
-fEl('oPreDel').onclick=()=>{ const p=oPre[oCur]; if (!p || !confirm(`Remove ${p.x}|${p.y} and its regions from the list?`)) return; oPre.splice(oCur,1); oUse(0); oSave(); renderOases(); };
-for (const id of ['oMin','oDist','oStale','oHideStale']) fEl(id).addEventListener(id==='oHideStale'?'change':'input', ()=>{ oSave(); renderOases(); });
-setInterval(()=>{ if (curTab==='oases') renderOases(); }, 60000);   // keep "x min ago" and stale marks current
-fEl('oPasteBtn').onclick=()=>{ const p=fEl('oPaste'); p.hidden=!p.hidden; if (!p.hidden) fEl('oText').focus(); };
-function oLoad(text, src){
-  const {tiles, blocks, bad, har}=oParse(text);
-  if (!blocks){ fEl('oMsg').textContent = har ? `No map data in ${src||'the HAR file'}. Record it with the Network tab open while you move around the map, then save all as HAR.` : 'No map data found. Paste the response of the "position" request: it starts with {"tiles":'; return false; }
-  for (const t of tiles) oases[t.x+'|'+t.y]=t;
-  try{ localStorage.setItem(OA_KEY, JSON.stringify(oases)); }catch(e){ fEl('oMsg').textContent='Could not save in this browser (storage full?)'; }
-  const n=tiles.filter(t=>t.oasis).length, uniq=new Set(tiles.map(t=>t.x+'|'+t.y)).size;
-  fEl('oMsg').textContent=(src?src+': ':'')+`read ${blocks} map response${blocks>1?'s':''}, ${fmt(uniq)} tiles, ${fmt(n)} oases.`+(bad?` ${bad} response${bad>1?'s':''} couldn't be read.`:'');
-  renderOases(); return true;
-}
-fEl('oRead').onclick=()=>{ if (oLoad(fEl('oText').value)){ fEl('oText').value=''; fEl('oPaste').hidden=true; } };
-async function oFiles(files){ for (const f of files) oLoad(await f.text(), f.name); }
-fEl('oHarBtn').onclick=()=>fEl('oHar').click();
-fEl('oHar').onchange=e=>{ oFiles([...e.target.files]); e.target.value=''; };
-fEl('oases').addEventListener('dragover', e=>{ e.preventDefault(); });
-fEl('oases').addEventListener('drop', e=>{ e.preventDefault(); if (e.dataTransfer.files.length) oFiles([...e.dataTransfer.files]); });
-fEl('oClear').onclick=()=>{ if (!confirm('Forget all pasted oasis data in this browser?')) return; oases={}; try{ localStorage.removeItem(OA_KEY); }catch(e){} fEl('oMsg').textContent=''; renderOases(); };
-fEl('oCopy').onclick=async e=>{
-  const L=[oCols.map(c=>c.t).join('\t'), ...oRowsCache.map(r=>oCols.map(c=>c.txt?c.txt(r):c.k==='dist'?(r.dist==null?'':r.dist.toFixed(1)):r[c.k]).join('\t'))].join('\n');
-  const btn=e.currentTarget, old=btn.textContent;
-  try{ await navigator.clipboard.writeText(L); btn.textContent='✓ Copied'; }catch(_){ window.prompt('Copy:', L); }
-  setTimeout(()=>btn.textContent=old,1600);
-};
-
 // ---------- attacks: group attack, fake & defence coordinator ----------
 // Plan = targets, sending villages with their speed settings, the sends (attacker → target, wave, troops, hero),
 // a landing time and the gap between waves. Saved in localStorage and shared as a link (#attacks=<base64 JSON>).
@@ -1533,22 +1377,7 @@ function buildPicker(id, onAdd, one){
 function addTargets(list){ for (const {x,y} of list) if (!atk.t.some(t=>t[0]===x&&t[1]===y)) atk.t.push([x,y,isDef()?'support':'real']); atkSave(); renderAttacks(); }
 function addSources(list){ for (const {x,y} of list) if (!atk.a.some(a=>a[0]===x&&a[1]===y)){ const us=unitsOf(vLabel(x,y).tribe); const slow=us.findIndex(u=>u[1]===3);
   atk.a.push([x,y,isDef()?0:Math.max(0,slow),0,0,0,1,7]); } atkSave(); renderAttacks(); }
-buildPicker('tPick', addTargets); buildPicker('sPick', addSources); buildPicker('oPick', ()=>oDlgSync(), 'bare');
-// add-village popup: the chosen village (typed x|y wins over the dropdowns) and its regions; its own region starts ticked
-const oDlgReg=new Set(); let oDlgAuto='';
-const oDlgXY=()=>{ const pk=fEl('oPick'); return xyOf(pk.querySelector('[data-r=xy]')) || parseXY(pk.querySelector('[data-r=vil]').value); };
-function oDlgSync(){ const xy=oDlgXY(), v=xy&&vAt.get((200-xy.y)*N+(xy.x-MIN)), own=xy?regionAt(xy.x,xy.y):'';
-  if (own!==oDlgAuto){ if (oDlgAuto) oDlgReg.delete(oDlgAuto); if (own) oDlgReg.add(own); oDlgAuto=own; }
-  const known=xy && oPre.some(p=>p.x===xy.x&&p.y===xy.y);
-  fEl('oDlgSel').innerHTML=xy?`Chosen: <b>${esc(v?v[4]:'?')}</b> (${xy.x}|${xy.y})${own?' in '+esc(own):''}${known?' · <span class="warn">already in your list: its regions will be replaced</span>':''}`:'<span class="warn">Pick a village or type x|y</span>';
-  fEl('oDlgOk').textContent=known?'Save village':'Add village'; fEl('oDlgReg').innerHTML=regChecklist(oDlgReg, fEl('oDlgQ').value); }
-fEl('oAddBtn').onclick=()=>{ oDlgReg.clear(); oDlgAuto=''; xySet(fEl('oPick').querySelector('[data-r=xy]'), null); fEl('oDlgQ').value=''; oDlgSync(); fEl('oDlg').showModal(); };
-fEl('oDlgQ').addEventListener('input', ()=>{ fEl('oDlgReg').innerHTML=regChecklist(oDlgReg, fEl('oDlgQ').value); });
-fEl('oDlgReg').addEventListener('change', e=>{ const r=e.target.dataset.r; if (r==null) return; e.target.checked?oDlgReg.add(r):oDlgReg.delete(r); });
-fEl('oDlg').addEventListener('close', ()=>{ if (fEl('oDlg').returnValue!=='ok') return; const xy=oDlgXY(); if (!xy) return;
-  oAddVillage([xy]); oReg.clear(); for (const r of oDlgReg) oReg.add(r); oSave(); renderOases(); });
-fEl('oDlg').addEventListener('keydown', e=>{ if (e.key==='Enter' && e.target.tagName==='INPUT' && e.target.type==='text'){ e.preventDefault(); if (e.target.id!=='oDlgQ') fEl('oDlgOk').click(); } });   // Enter adds, never cancels
-fEl('oDlgOk').onclick=e=>{ if (!oDlgXY()){ e.preventDefault(); oDlgSync(); } };
+buildPicker('tPick', addTargets); buildPicker('sPick', addSources);
 const findA=k=>atk.a.find(a=>xyKey(a[0],a[1])===k.split('>')[0]);
 const findT=k=>atk.t.find(t=>xyKey(t[0],t[1])===k.split('>')[1]);
 // speed in fields/hour of what is sent: the slowest unit with a count (or the village's default unit), and the hero if he goes

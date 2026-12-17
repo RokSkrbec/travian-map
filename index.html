@@ -210,21 +210,21 @@
     <div class="phead"><h2>Oasis farm</h2><span class="note">free oases with animals, from map data you paste · kept in this browser only</span></div>
     <div class="pcard">
       <div class="fctl" style="margin-top:0">
-        <button id="oAddBtn" class="primary" title="Add a village you raid from, with its regions">+ Add village</button>
-        <label title="The village you raid from: distances are measured from here. Each village keeps its own regions">Village <select id="oPre"></select></label><button id="oPreDel" class="ghost" title="Remove this village from the list (its regions are forgotten)">Remove</button><input type="hidden" id="oFrom">
-        <label title="Total crop upkeep of the animals (rat, spider, snake, bat 1 · boar, wolf 2 · bear, crocodile, tiger 3 · elephant 5). Your hero gets 1 XP per crop of upkeep killed">Min crop upkeep <input type="number" id="oMin" min="0" step="5" placeholder="0"></label>
-        <label>Max distance <input type="number" id="oDist" min="0" step="5" placeholder="any"></label>
+        <wa-button id="oAddBtn" size="s" variant="brand" title="Add a village you raid from, with its regions">+ Add village</wa-button>
+        <span class="fl" title="The village you raid from: distances are measured from here. Each village keeps its own regions">Village <wa-select id="oPre" size="s" placeholder="add a village first" style="width:16rem"></wa-select></span><wa-button id="oPreDel" size="s" appearance="plain" variant="danger" title="Remove this village from the list (its regions are forgotten)">Remove</wa-button>
+        <span class="fl" title="Total crop upkeep of the animals (rat, spider, snake, bat 1 · boar, wolf 2 · bear, crocodile, tiger 3 · elephant 5). Your hero gets 1 XP per crop of upkeep killed">Min crop upkeep <wa-input type="number" id="oMin" size="s" min="0" step="5" placeholder="0" style="width:5.5rem"></wa-input></span>
+        <span class="fl">Max distance <wa-input type="number" id="oDist" size="s" min="0" step="5" placeholder="any" style="width:5.5rem"></wa-input></span>
         <span class="rpick"><label>Regions <button type="button" id="oRegBtn" class="sm" title="Only oases in the regions you pick">all ▾</button></label>
           <div class="rpop" id="oRegPop" hidden><input type="text" id="oRegQ" placeholder="Filter regions…"><div class="rbar"><button type="button" data-f="all">All</button><button type="button" data-f="none">Clear</button><button type="button" data-f="map" title="Use the regions highlighted on the Map tab">Map highlights</button></div><div class="rlist" id="oRegList"></div></div></span>
-        <label title="Animal counts older than this are greyed out: other players may have cleared them, and animals respawn. Load fresh map data to update">Stale after <input type="number" id="oStale" min="0" step="1" placeholder="6" style="width:52px"> h</label>
-        <label><input type="checkbox" id="oHideStale"> hide stale</label>
-        <div class="pbtns"><button id="oHarBtn" class="primary" title="Load a HAR file saved from the browser's Network tab">Load HAR file</button><input type="file" id="oHar" multiple hidden><button id="oPasteBtn">Paste map data</button><button id="oCopy" title="Copy this list as tab-separated text">Copy list</button><button id="oClear" title="Forget all pasted map data">Clear</button></div>
+        <span class="fl" title="Animal counts older than this are greyed out: other players may have cleared them, and animals respawn. Load fresh map data to update">Stale after <wa-input type="number" id="oStale" size="s" min="0" step="1" placeholder="6" style="width:4.5rem"></wa-input> h</span>
+        <wa-checkbox id="oHideStale" size="s">hide stale</wa-checkbox>
+        <div class="pbtns"><wa-button id="oHarBtn" size="s" variant="brand" title="Load a HAR file saved from the browser's Network tab">Load HAR file</wa-button><input type="file" id="oHar" multiple hidden><wa-button id="oPasteBtn" size="s" appearance="outlined">Paste map data</wa-button><wa-button id="oCopy" size="s" appearance="outlined" title="Copy this list as tab-separated text">Copy list</wa-button><wa-button id="oClear" size="s" appearance="plain" variant="danger" title="Forget all loaded map data">Clear</wa-button></div>
       </div>
       <div class="note" id="oHow" style="margin-top:2px">How to get the data: open the map in Travian around your village, open the developer tools (<b>F12</b> or <b>⌥⌘I</b>) → <b>Network</b>, then pan around at <b>50% or 100%</b> zoom (at 10% the game sends no oasis details). Right-click any request → <b>Save all as HAR (sanitized)</b>, and load that file here (or drop it on this page). Only the map's <b>position</b> responses are read; the file stays on your computer and nothing is sent anywhere.</div>
       <div id="oPaste" hidden style="margin-top:8px">
         <div class="note">Or copy single responses: in <b>Network</b> find the <b>position</b> request(s), right-click → <b>Copy response</b>, and paste below. Several responses can be pasted at once. Tiles are merged by coordinates; a newer paste replaces older data for the same tile. Nothing is sent anywhere.</div>
-        <textarea id="oText" class="pnotes" style="min-height:90px;margin-top:6px" placeholder='{"tiles":[…]}'></textarea>
-        <div class="bar" style="justify-content:flex-start;margin-top:6px"><button id="oRead" class="primary">Read map data</button></div>
+        <wa-textarea id="oText" class="paste" rows="4" size="s" placeholder='{"tiles":[…]}'></wa-textarea>
+        <div class="bar" style="justify-content:flex-start;margin-top:6px"><wa-button id="oRead" size="s" variant="brand">Read map data</wa-button></div>
       </div>
       <div class="pmsg" id="oMsg"></div>
       <div class="note" id="oNote" style="margin-top:8px"></div>
@@ -232,16 +232,13 @@
     </div>
   </div>
 </div>
-<dialog id="oDlg" class="dlg">
-  <form method="dialog">
-    <h3>Add a village</h3>
-    <div class="dsec"><div class="dlab">1. Village you raid from</div><div class="apick" id="oPick"></div><div class="note" id="oDlgSel"></div></div>
-    <div class="dsec"><div class="dlab">2. Its regions <span class="note">only oases in these are listed · none = all · its own region is ticked for you</span></div>
-      <input type="text" id="oDlgQ" placeholder="Filter regions…"><div class="rlist" id="oDlgReg"></div></div>
-    <div class="pmsg" id="oDlgMsg" hidden></div>
-    <div class="bar" style="justify-content:flex-end;gap:8px;margin-top:10px"><button value="cancel" class="ghost" formnovalidate>Cancel</button><button id="oDlgOk" class="primary" value="ok">Add village</button></div>
-  </form>
-</dialog>
+<wa-dialog id="oDlg" class="dlg" label="Add a village">
+  <div class="dsec"><div class="dlab">1. Village you raid from</div><div class="apick" id="oPick"></div><div class="note" id="oDlgSel"></div></div>
+  <div class="dsec"><div class="dlab">2. Its regions <span class="note">only oases in these are listed · none = all · its own region is ticked for you</span></div>
+    <input type="text" id="oDlgQ" placeholder="Filter regions…"><div class="rlist" id="oDlgReg"></div></div>
+  <wa-button slot="footer" id="oDlgCancel" appearance="plain">Cancel</wa-button>
+  <wa-button slot="footer" id="oDlgOk" variant="brand">Add village</wa-button>
+</wa-dialog>
 <div id="trade" hidden>
   <div class="pwrap">
     <div class="phead"><h2>Trade routes</h2><span class="note">from the game's Trade routes pages you paste · kept in this browser only</span>

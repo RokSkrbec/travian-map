@@ -140,3 +140,8 @@ select {
   opacity: 0.5;
   cursor: default;
 }
+
+/* `hidden` always hides, even where Web Awesome's native styles give an element a display (e.g. file inputs) */
+[hidden] {
+  display: none !important;
+}

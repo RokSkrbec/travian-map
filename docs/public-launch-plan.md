@@ -103,9 +103,11 @@ keeps working after each one.
   plan logic, no DOM, in `builder-plan.js`). Their controls are Web Awesome components (`wa-select`, `wa-input`,
   `wa-textarea`, `wa-radio-group`, `wa-switch`, `wa-checkbox`, `wa-button`), and confirmations use `wa-dialog`
   (`src/lib/confirm.js`) instead of the browser's `confirm()`. Shared helpers in `src/lib/util.js`.
-- Note: a `<label>` must not wrap a `wa-select` / `wa-input` (the click reaches it twice and the menu closes again);
-  use `<span class="fl">`.
-- Next, in order: oasis farm, farms & changes, attacks, alliance plans, then the map itself.
+- Done: **oasis farm** (`src/tabs/oases.js`), with its "Add village" popup as a `wa-dialog`. The bridge also gives the
+  tabs the village picker (`buildPicker`), region lookup, the last clicked row and the map's highlighted regions.
+- Notes: a `<label>` must not wrap a `wa-select` / `wa-input` (the click reaches it twice and the menu closes again);
+  use `<span class="fl">`. `[hidden]` is forced to `display:none`, as Web Awesome's native styles can override it.
+- Next, in order: farms & changes, attacks, alliance plans, then the map itself.
 
 **Next phases:**
 3. (continued) the remaining tabs, then the map; drop the bridge when `public/legacy/app.js` is empty.
