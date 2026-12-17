@@ -1,5 +1,6 @@
 import { initTrade } from './tabs/trade.js';
 import { initBuilder } from './tabs/builder.js';
+import { initOases } from './tabs/oases.js';
 // TravAtlas loader: pick the world, fetch its data from the data repo, then start the app.
 // The app (public/legacy/app.js) is still one global script, so what it uses from here goes on window.
 // Builds the same DATA the page used to get inlined: villages, region outlines, 8 days of history, renames.
@@ -85,8 +86,8 @@ async function taBoot(){
 Object.assign(window, {WORLD, SK, taDay, taRows});
 // Tabs that live in src/tabs/: they register in TA.tabs once the app script has made TA.
 function initTabs(TA){
-  initTrade(TA); initBuilder(TA);
-  if (TA.tabs[TA.curTab]) TA.tabs[TA.curTab].render();   // opened straight on one of these tabs (#trade, #builder)
+  initTrade(TA); initBuilder(TA); initOases(TA);
+  if (TA.tabs[TA.curTab]) TA.tabs[TA.curTab].render();   // opened straight on one of these tabs (#trade, #builder, #oases)
   else if (TA.curTab==='map') TA.draw();                  // the routes on the map
 }
 export const boot=()=>taBoot().catch(e=>{ document.getElementById('worldSub').textContent='Could not load the map data: '+e.message; console.error(e); });
