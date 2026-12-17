@@ -114,7 +114,11 @@ keeps working after each one.
   selects and inputs. Drop-downs use `all` instead of an empty value for "no filter" (older saved `''` falls back to the
   default); farm lists are picked by index. The x|y fields, row highlight and row → map stay in the legacy script for now,
   because Attacks and the map's Go to use them too.
-- Next, in order: attacks, alliance plans, then the map itself.
+- Done: **attacks** (`src/tabs/attacks.js`), with reminders and the map arrows (`drawMap`). The header (mode, lines
+  on map, landing filter, buttons) and the time zone are Web Awesome; the tables keep small native inputs for now.
+  Opening a plan link and the other questions use the `wa-dialog`. The village picker stays in the legacy script,
+  because it reads the alliance list there.
+- Next, in order: alliance plans, then the map itself.
 
 **Next phases:**
 3. (continued) the remaining tabs, then the map; drop the bridge when `src/legacy/app.js` is empty.
