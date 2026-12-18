@@ -1,0 +1,3 @@
+html, body, #root { height: 100%; }
+body { overflow: hidden; }
+.hover-row:hover { background: var(--mantine-color-default-hover); }

@@ -10,7 +10,7 @@ Not affiliated with Travian Games. Map data comes from each world's public `map.
 
 The map data lives in a separate repo, [travatlas-data](https://github.com/RokSkrbec/travatlas-data): every hour its workflow downloads the public `map.sql` of every running world (the list comes from the lobby's public game world list), keeps the last 30 days and publishes them to GitHub Pages (only when a world changed). GitHub starts scheduled runs late, often by hours, so the hourly schedule is what keeps the data fresh; no outside trigger is needed. The builder is [`build/travatlas_data.py`](build/travatlas_data.py); the data repo's own files are mirrored in [`build/data-repo/`](build/data-repo/).
 
-The page itself is static, built with [Vite](https://vite.dev) and [Web Awesome](https://webawesome.com) components: [`.github/workflows/update-map.yml`](.github/workflows/update-map.yml) builds and deploys it on every push to `main`. It loads the chosen world's data in the browser and works out the 8-day history (farms, changes, renames) there.
+The page itself is static, a [React](https://react.dev) app built with [Vite](https://vite.dev) and [Mantine](https://mantine.dev) components, written in TypeScript: [`.github/workflows/update-map.yml`](.github/workflows/update-map.yml) builds and deploys it on every push to `main`. It loads the chosen world's data in the browser and works out the 8-day history (farms, changes, renames) there.
 
 Personal data (farms, plans, routes, settings) stays in the browser's localStorage, separately for each world.
 
@@ -86,11 +86,12 @@ The ☀ / ☾ button in the top bar switches the whole page, including the map, 
 
 ## Files
 
-- `index.html` — the page markup; `src/main.js` loads Web Awesome, the styles and the loader.
-- `src/loader.js` — picks the world, fetches its data from travatlas-data and works out the history, then starts the app.
-- `src/styles/theme.css` — the app's colours mapped onto Web Awesome tokens; `src/styles/legacy.css` — the original styles.
-- `src/map/` — the map: `map.js` (canvas, sidebar, players & villages, plan overlay, day & changes, shareable links), `regions.js` (region outlines on the tile grid), `colors.js`, `picker.js` (the village picker the tabs use).
-- `src/tabs/` — one module per tab; they reach the map through the `TA` bridge that `map.js` exports.
+- `index.html` — the page shell; `src/main.tsx` starts the React app.
+- `src/app/` — the app shell (`App.tsx`: header, world picker, tabs, shareable links), the map state (`store.ts`, zustand) and the Mantine theme.
+- `src/data/` — loading a world from travatlas-data and working out its history (`world.ts`), the lookups every tab uses (`worldIndex.ts`) and per-world browser storage (`storage.ts`).
+- `src/map/` — the map: canvas drawing (`render.ts`, `MapCanvas.tsx`), region outlines on the tile grid (`geometry.ts`), colours, the sidebar and the side panels.
+- `src/features/` — one folder per tab (plans, farms, oases, attacks, trade, builder): its logic in plain TypeScript (`model.ts`) and its React UI.
+- `src/components/` — shared pieces: the sortable data table, the x|y input, the village picker, the region checklist.
 - `public/data/regions.json` — official region outlines from the in-game region pages (they don't change).
 - `build/travatlas_data.py` — the data builder that runs in the travatlas-data repo.
 - `history/` — the old single-world snapshots (no longer used by the page).
@@ -102,4 +103,4 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes the site to `dist/`; the workflow does that on every push to `main`.
+`npm run build` typechecks and writes the site to `dist/`; the workflow does that on every push to `main`.
