@@ -77,63 +77,12 @@ with the slim format, costs little. Nothing in the app needs more than 30 days. 
 - Empty state for every tab: short explanation, link to the tutorial video.
 - Clean the public repo history of anything personal before announcing.
 
-## 6. UI overhaul (in progress, branch `ui-overhaul`)
+## 6. UI (done)
 
-Today the app is one large script with hand-written CSS and vanilla JS. The overhaul goes in phases so the site
-keeps working after each one.
-
-**Phase 1 (done):** foundation.
-- Vite build, Web Awesome 3 (free, MIT) from npm: default theme, green brand, utilities.
-- The original app runs unchanged as `src/legacy/app.js`; the loader is an ES module in `src/`.
-- The app's colour variables come from Web Awesome tokens (`src/styles/theme.css`), light and dark.
-- New header: logo, world picker (`wa-select`, grouped by region), theme and copy-link buttons (`wa-button`).
-
-**Phase 2 (done):** native styles and sidebar.
-- Web Awesome's native styles (`native.css`) for every plain button, input, select, table and checkbox, so the
-  app's ~100 inline handlers keep working on the same elements. Tuned in `theme.css`: compact controls (dense
-  tool UI), labels inline beside their fields, quiet neutral buttons by default, brand green for `.primary`.
-- Sidebar panels are `wa-details` (chevron first); open/closed state is still saved per panel.
-- Swapping each field for `wa-input` / `wa-checkbox` / `wa-select` is left to phase 3, tab by tab, when that
-  tab's code moves to a module and its handlers can be rewritten for the components' events.
-
-**Phase 3 (started):** tabs into ES modules.
-- The app script exposes a small bridge, `window.TA` (villages, map view, `setTab`, `draw`, `fitTiles`), and tab modules
-  register in `TA.tabs` as `{render, drawMap?, hitHtml?}`; the loader starts them once the app script has run.
-- Done: **trade routes** (`src/tabs/trade.js`) and **village builder** (`src/tabs/builder.js`, with its data and
-  plan logic, no DOM, in `builder-plan.js`). Their controls are Web Awesome components (`wa-select`, `wa-input`,
-  `wa-textarea`, `wa-radio-group`, `wa-switch`, `wa-checkbox`, `wa-button`), and confirmations use `wa-dialog`
-  (`src/lib/confirm.js`) instead of the browser's `confirm()`. Shared helpers in `src/lib/util.js`.
-- Done: **oasis farm** (`src/tabs/oases.js`), with its "Add village" popup as a `wa-dialog`. The bridge also gives the
-  tabs the village picker (`buildPicker`), region lookup, the last clicked row and the map's highlighted regions.
-- Notes: a `<label>` must not wrap a `wa-select` / `wa-input` (the click reaches it twice and the menu closes again);
-  use `<span class="fl">`. `[hidden]` is forced to `display:none`, as Web Awesome's native styles can override it.
-- The app script is built with a hashed file name (`assets/app-<hash>.js`, imported with `?url`): with a fixed name,
-  browsers kept the old copy for up to 10 minutes after a deploy (GitHub Pages: `max-age=600`) and ran it with
-  the new modules.
-- Done: **farms & changes** (`src/tabs/farms.js`): potential farms, my farm lists and changes, with Web Awesome
-  selects and inputs. Drop-downs use `all` instead of an empty value for "no filter" (older saved `''` falls back to the
-  default); farm lists are picked by index. The x|y fields, row highlight and row → map stay in the legacy script for now,
-  because Attacks and the map's Go to use them too.
-- Done: **attacks** (`src/tabs/attacks.js`), with reminders and the map arrows (`drawMap`). The header (mode, lines
-  on map, landing filter, buttons) and the time zone are Web Awesome; the tables keep small native inputs for now.
-  Opening a plan link and the other questions use the `wa-dialog`. The village picker stays in the legacy script,
-  because it reads the alliance list there.
-- Done: **alliance plans** (`src/tabs/plans.js`): loading and saving plans.json, the cards and editing, and editor
-  access. The header buttons, the add-alliance kind and the token field are Web Awesome; the cards keep their native
-  inputs for now. The token is read from storage on every use, so removing it takes effect at once. The plan's map
-  overlay, the overlay list and the side panel stay in the legacy script (they are part of the map) and read the plan
-  through `TA.plan`.
-- Done: **the map** (`src/map/`): the last of the legacy script, now ES modules. Region rasterising is its own module,
-  the village picker and the x|y fields are shared modules, and the loader imports the map once the data is in (its
-  own hashed chunk). The sidebar's toggles, inputs, selects and the two segmented choices are Web Awesome; the long
-  lists (regions, alliances, overlay, change legend) keep native checkboxes for density. `src/legacy/` is gone; the
-  `TA` bridge stays as the map's API for the tab modules.
-
-**Next phases:**
-4. Layout: map as the main view, tools in a side panel / bottom sheet on mobile.
-5. Icons: Font Awesome Free self-hosted (no outside CDN), replacing the emoji and text symbols.
-6. Shared colour tokens for tribes, resources and statuses, used by both the components and the canvas map.
-7. Accessibility pass: keyboard navigation, contrast, focus states.
+The app is a React 19 + TypeScript app built with Vite, with Mantine 9 components and @tabler/icons, light and dark.
+Map state lives in a small zustand store; each tab is its own lazily loaded module under `src/features/`, with its
+logic in plain TypeScript and its UI in React. Storage keys and link parameters are unchanged from the earlier
+versions, so saved settings, farm lists, plans and attack links keep working.
 
 ## 7. Before launch
 
