@@ -16,7 +16,7 @@ Personal data (farms, plans, routes, settings) stays in the browser's localStora
 
 ## Day & changes (map)
 
-The **Day & changes** panel on the Map tab shows the map at the end of any saved day (the snapshots in `history/`, deployed next to the page and loaded when picked). **Compare with** an earlier day colours every village by what changed in between: new, conquered, grew, dropped, no change, and villages that are gone drawn as ×; each kind can be hidden (Grew and No change start hidden). Hovering a village shows the change, and the Players & villages list gets a Change column. Village type and victory points aren't in the snapshots, so older days use today's. Both choices go into the link (`day`, `cmp`).
+The **Day & changes** panel on the Map tab shows the map at the end of any saved day (the daily snapshots in travatlas-data, loaded when picked). **Compare with** an earlier day colours every village by what changed in between: new, conquered, grew, dropped, no change, and villages that are gone drawn as ×; each kind can be hidden (Grew and No change start hidden). Hovering a village shows the change, and the Players & villages list gets a Change column. Village type and victory points aren't in the snapshots, so older days use today's. Both choices go into the link (`day`, `cmp`).
 
 **Renamed alliances.** On an older day the alliance list shows that day's alliances. Renamed ones are listed under today's name with "was …" (for example BPhxU was B.U.), so picking today's name also selects its villages from before the rename; the search finds old names too. Alliances whose name no longer exists are listed as "old". The snapshots have no alliance id, so the build recognises a rename by its players: a tag that is gone the next day, where at least 3 players and 75% of them now carry one tag that didn't exist the day before (when several gone tags moved into one new tag, the biggest counts as the rename and the others as having joined it).
 
@@ -30,13 +30,13 @@ The **Alliance plans** tab lists friendly and enemy alliances. Enemy alliances a
 
 ## Farms & changes tab
 
-Every build saves a compact copy of that day's `map.sql` (village, owner, population) to `history/YYYY-MM-DD.json` and the workflow commits it (`[skip ci]`). The page gets the last 8 days:
+The data repo keeps a slim daily copy of each world's `map.sql` (village, owner, population) for 30 days, in `<world>/days/YYYY-MM-DD.json`. The tab uses the last 8 days:
 
 - **Potential farms**: villages of players none of whose villages has grown for N days and who haven't founded or conquered a village (or, optionally, judged by just the village's population; total population isn't used because catapult and conquest losses would hide growth), with distance from your coordinates, filters for distance, population and alliance (friendly plan alliances are left out by default), and a copyable list. Active players almost always grow every day, so no growth usually means inactive. It can't see troops or hidden resources.
 - **My farms**: paste the rally point's Farm List page (select all, copy) and the page reads every list. The page text has no coordinates, so each target is matched to the village with that name at that distance from the list's own village (taken from the village list on the same page). Each target gets a status: inactive, growing, new owner, gone, or not found (oases, renamed villages). The page also reads each target's last raid (troops, time, loot) and shows how full the raid came back (loot ÷ troops × carry per unit, with carry read from the best raid in the paste), a fill rate per list, and advice: more troops (came back full), fewer (under 30%), empty (check or remove), remove (gone or new owner), with a suggested number of troops. Paste again after a raid round to refresh it. Potential farms and Changes get a Farm list column, and Potential farms an "in / not in my farm lists" filter. The lists stay in that browser only (localStorage) and the pasted text isn't kept.
 - **Changes**: new villages (and new players), conquered villages, villages that disappeared, deleted accounts (players whose villages all disappeared and who are gone from the map, one row per player with village count, last population and their biggest village; players conquered out are not counted), population drops (catapults, conquest; summed per village, with % of its peak), and alliance joins/leaves/switches since a chosen day.
 
-Travian makes `map.sql` at about midnight UTC, so the file downloaded on a day shows the world at the end of the day before; the tab labels every date that way (the snapshot `history/2026-11-12.json` is the end of 11 Nov). Tracking started with that first snapshot, so the history only goes back to then. The last village clicked in any of the tables (its row or its Travian link) stays highlighted, remembered per browser.
+Travian makes `map.sql` at about midnight UTC, so the file downloaded on a day shows the world at the end of the day before; the tab labels every date that way (the snapshot `days/2026-12-17.json` is the end of 16 Dec). The history only goes back as far as the data repo has kept that world. The last village clicked in any of the tables (its row or its Travian link) stays highlighted, remembered per browser.
 
 ## Oasis farm tab
 
@@ -94,7 +94,6 @@ The ☀ / ☾ button in the top bar switches the whole page, including the map, 
 - `src/components/` — shared pieces: the sortable data table, the x|y input, the village picker, the region checklist.
 - `public/data/regions.json` — official region outlines from the in-game region pages (they don't change).
 - `build/travatlas_data.py` — the data builder that runs in the travatlas-data repo.
-- `history/` — the old single-world snapshots (no longer used by the page).
 
 Run locally (Node 24):
 
