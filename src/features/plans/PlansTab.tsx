@@ -15,6 +15,8 @@ import {
   discardChanges, editPlan, isDirty, loadPlan, reloadDropping, removeToken, savePlan, saveToken, token, usePlanSync,
 } from './github';
 import type { Plan, PlanAlliance } from './model';
+import { useNowTag } from './renames';
+import { dayOf } from '../../lib/days';
 
 type Idx = Map<string, { tag: string; st: string }[]>;
 const swap = <T,>(arr: T[], i: number, j: number) => { [arr[i], arr[j]] = [arr[j], arr[i]]; };
@@ -181,13 +183,14 @@ function RLink({ rn, arrow }: { rn: string; arrow?: boolean }) {
   return <Anchor component="button" type="button" fz="inherit" title="Show on the map" onClick={() => gotoRegion(w, rn)}>{arrow ? '↗' : rn}</Anchor>;
 }
 
-function StatCells({ tag, rn, idx }: { tag: string; rn: string; idx: Idx }) {
+/** tag: today's tag (for the numbers); self: the tag in the plan (for the clash list) */
+function StatCells({ tag, self, rn, idx }: { tag: string; self: string; rn: string; idx: Idx }) {
   const w = useWorld(), r = w.nameIdx.get(rn);
   if (r == null) return <Table.Td colSpan={6} />;
   const s = w.regStats[r], me = s.by.get(tag) ?? { n: 0, pop: 0, vp: 0 }, sh = s.pop ? me.pop / s.pop : 0;
   let rv: { tag: string; n: number; pop: number } | null = null;
   for (const [t, x] of s.by) if (t && t !== tag && (!rv || x.pop > rv.pop)) rv = { tag: t, ...x };
-  const others = (idx.get(rn) ?? []).filter(o => o.tag !== tag);
+  const others = (idx.get(rn) ?? []).filter(o => o.tag !== self);
   return <>
     <Table.Td ta="right">{me.n} / {s.n}</Table.Td>
     <Table.Td ta="right">{fmt(me.pop)}</Table.Td>
@@ -220,7 +223,7 @@ function RegionAdd({ regions, placeholder, onPick }: { regions: string[]; placeh
 }
 
 function AllianceCard({ a, ai, ed, idx, regions }: { a: PlanAlliance; ai: number; ed: boolean; idx: Idx; regions: string[] }) {
-  const w = useWorld(), plan = useApp(s => s.plan), info = w.allyByTag.get(a.tag), en = a.kind === 'enemy';
+  const w = useWorld(), plan = useApp(s => s.plan), { now, fate } = useNowTag(w, a.tag), info = w.allyByTag.get(now), en = a.kind === 'enemy';
   const [confirmDel, setConfirmDel] = useState(false), [newTeam, setNewTeam] = useState('');
   const same = plan.alliances.map((x, j) => [x, j] as const).filter(([x]) => x.kind === a.kind).map(([, j]) => j), k = same.indexOf(ai);
   const edit = (f: (x: PlanAlliance, p: Plan) => void) => editPlan(p => f(p.alliances[ai], p));
@@ -229,13 +232,13 @@ function AllianceCard({ a, ai, ed, idx, regions }: { a: PlanAlliance; ai: number
     if (!n || a.teams.some(x => x.name.toLowerCase() === n.toLowerCase())) return;
     edit(x => x.teams.push({ name: n, region: '' })); setNewTeam('');
   };
-  const miss = en && ed ? suggestHeld(w, a.tag).filter(r => !a.taken.includes(r)) : [];
+  const miss = en && ed ? suggestHeld(w, now).filter(r => !a.taken.includes(r)) : [];
   const Del = ({ onClick, title = 'Remove' }: { onClick: () => void; title?: string }) => <ActionIcon size="sm" variant="subtle" color="red" title={title} onClick={onClick}><IconX size={14} /></ActionIcon>;
 
   const takenTable = (
     <PTable head={<><Table.Th>Region</Table.Th><StatTh who={en ? 'Their' : 'Our'} />{ed && <Table.Th />}</>}>
       {a.taken.map((rn, i) => (
-        <Table.Tr key={rn}><Table.Td><RLink rn={rn} /></Table.Td><StatCells tag={a.tag} rn={rn} idx={idx} />
+        <Table.Tr key={rn}><Table.Td><RLink rn={rn} /></Table.Td><StatCells tag={now} self={a.tag} rn={rn} idx={idx} />
           {ed && <Table.Td><Del onClick={() => edit(x => { x.taken.splice(i, 1); })} /></Table.Td>}</Table.Tr>
       ))}
     </PTable>
@@ -248,13 +251,15 @@ function AllianceCard({ a, ai, ed, idx, regions }: { a: PlanAlliance; ai: number
           onChangeEnd={v => /^#[0-9a-f]{6}$/i.test(v) && edit(x => { x.color = v.toLowerCase(); })} />
           : <Box w={16} h={16} style={{ background: swatchCss(a.color, en ? 'enemy' : 'taken'), borderRadius: 3 }} title={a.color} />}
         <Title order={3}>{a.tag}</Title>
+        {now !== a.tag && <Badge variant="light" color="blue" tt="none" title={`The alliance's players moved to ${now} on ${fate ? dayOf(fate.day) : 'a later day'}: the numbers below are for ${now}`}>now {now}</Badge>}
+        {ed && now !== a.tag && <Button size="compact-xs" variant="light" title={`Change this plan's tag to ${now} (then save)`} onClick={() => edit(x => { x.tag = now; })}>Use {now}</Button>}
         {en && <Badge color="red" variant="light">enemy</Badge>}
-        <Text fz="sm" c="dimmed">{info ? `${info.players.size} players · ${info.n} villages · ${fmt(info.pop)} pop · ${fmt(w.allyVP.get(a.tag) || 0)} VP` : "not in today's map.sql (renamed or disbanded?)"}</Text>
+        <Text fz="sm" c="dimmed">{info ? `${info.players.size} players · ${info.n} villages · ${fmt(info.pop)} pop · ${fmt(w.allyVP.get(now) || 0)} VP` : fate?.kind === 'merge' ? `merged into ${w.allyCanon(fate.to)} on ${dayOf(fate.day)}` : "not in today's map.sql (renamed or disbanded?)"}</Text>
         {ed && <Group gap={4} ml="auto">
           {k > 0 && <ActionIcon variant="default" title="Move up" onClick={() => editPlan(p => swap(p.alliances, ai, same[k - 1]))}><IconArrowUp size={14} /></ActionIcon>}
           {k < same.length - 1 && <ActionIcon variant="default" title="Move down" onClick={() => editPlan(p => swap(p.alliances, ai, same[k + 1]))}><IconArrowDown size={14} /></ActionIcon>}
           <Button size="xs" variant="default" title="Switch between friendly and enemy"
-            onClick={() => edit(x => { x.kind = en ? 'friend' : 'enemy'; if (x.kind === 'enemy' && !x.taken.length) x.taken = suggestHeld(w, x.tag); })}>{en ? 'Make friendly' : 'Make enemy'}</Button>
+            onClick={() => edit(x => { x.kind = en ? 'friend' : 'enemy'; if (x.kind === 'enemy' && !x.taken.length) x.taken = suggestHeld(w, now); })}>{en ? 'Make friendly' : 'Make enemy'}</Button>
           <Button size="xs" variant={confirmDel ? 'filled' : 'subtle'} color="red" onBlur={() => setConfirmDel(false)}
             onClick={() => (confirmDel ? editPlan(p => { p.alliances.splice(ai, 1); }) : setConfirmDel(true))}>{confirmDel ? 'Click again to remove' : 'Remove alliance'}</Button>
         </Group>}
@@ -290,7 +295,7 @@ function AllianceCard({ a, ai, ed, idx, regions }: { a: PlanAlliance; ai: number
                   ? <Group gap={4} wrap="nowrap"><Select size="xs" w={200} searchable clearable placeholder="— choose region —" data={regions} value={t.region || null}
                     onChange={v => edit(x => { x.teams[ti].region = v ?? ''; })} comboboxProps={{ withinPortal: true }} />{t.region && <RLink rn={t.region} arrow />}</Group>
                   : <RLink rn={t.region} />}</Table.Td>
-                {t.region ? <StatCells tag={a.tag} rn={t.region} idx={idx} /> : <Table.Td colSpan={6} />}
+                {t.region ? <StatCells tag={now} self={a.tag} rn={t.region} idx={idx} /> : <Table.Td colSpan={6} />}
               </Table.Tr>
             ))}
           </PTable>
@@ -310,7 +315,7 @@ function AllianceCard({ a, ai, ed, idx, regions }: { a: PlanAlliance; ai: number
                 <Table.Td>{ed
                   ? <Select size="xs" w={140} clearable placeholder="— any team —" data={a.teams.map(t => t.name)} value={p.team || null} onChange={v => edit(x => { x.planned[i].team = v ?? ''; })} comboboxProps={{ withinPortal: true }} />
                   : p.team || <Text span c="dimmed">any</Text>}</Table.Td>
-                <StatCells tag={a.tag} rn={p.region} idx={idx} />
+                <StatCells tag={now} self={a.tag} rn={p.region} idx={idx} />
                 {ed && <Table.Td><Group gap={2} wrap="nowrap">
                   {i > 0 && <ActionIcon size="sm" variant="subtle" title="Move up" onClick={() => edit(x => swap(x.planned, i, i - 1))}><IconArrowUp size={14} /></ActionIcon>}
                   {i < a.planned.length - 1 && <ActionIcon size="sm" variant="subtle" title="Move down" onClick={() => edit(x => swap(x.planned, i, i + 1))}><IconArrowDown size={14} /></ActionIcon>}

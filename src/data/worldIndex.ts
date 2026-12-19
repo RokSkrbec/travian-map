@@ -1,7 +1,7 @@
 // Everything worked out once from a loaded world: region geometry, alliances, per-region stats and lookups.
 import { createContext, useContext } from 'react';
 import { buildRegions, MIN, N, type Geometry } from '../map/geometry';
-import type { Village, World } from './world';
+import type { TagFate, Village, World } from './world';
 
 export interface AllyInfo { tag: string; n: number; pop: number; players: Set<string> }
 export interface RegionStats { n: number; pop: number; by: Map<string, { n: number; pop: number; vp: number }> }
@@ -18,8 +18,11 @@ export interface WorldIndex extends World {
   tile: (x: number, y: number) => number;
   villageAt: (x: number, y: number) => Village | undefined;
   regionAt: (x: number, y: number) => string;
-  /** an alliance's newest name (renames found by the build) */
+  /** an alliance's newest name (renames found by the build, and those added from traceTags) */
   allyCanon: (tag: string) => string;
+  /** renames and merges found by traceTags, by old tag */
+  fates: Map<string, TagFate>;
+  addFates: (f: TagFate[]) => void;
 }
 
 export const tileOf = (x: number, y: number) => (200 - y) * N + (x - MIN);
@@ -49,13 +52,15 @@ export function indexWorld(w: World): WorldIndex {
 
   const ren = new Map(w.ren.map(([o, n]) => [o, n]));
   const allyCanon = (t: string) => { let x = t, k = 0; while (ren.has(x) && k++ < 20) x = ren.get(x)!; return x; };
+  const fates = new Map<string, TagFate>();
+  const addFates = (fs: TagFate[]) => { for (const f of fs) { fates.set(f.from, f); if (f.kind === 'rename' && !ren.has(f.from)) ren.set(f.from, f.to); } };
 
   return {
     ...w, names, nameIdx, geo, allies, allyByTag: new Map(allies.map(a => [a.tag, a])), regStats, allyVP,
     tile: tileOf,
     villageAt: (x, y) => at.get(tileOf(x, y)),
     regionAt: (x, y) => { const r = geo.grid[tileOf(x, y)]; return r >= 0 ? names[r] : ''; },
-    allyCanon,
+    allyCanon, fates, addFates,
   };
 }
 
