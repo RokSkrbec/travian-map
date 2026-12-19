@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19T10:28:59.053Z",
+  "updated": "2026-12-19T10:29:22.932Z",
   "alliances": [
     {
       "tag": "BPhxU",
@@ -30,28 +30,7 @@
       "notes": ""
     },
     {
-      "tag": "BUPhx",
-      "kind": "friend",
-      "color": "#a12c93",
-      "teams": [
-        {
-          "name": "Delphi",
-          "region": "Ulpiana"
-        },
-        {
-          "name": "Cheruschi",
-          "region": "Teutones"
-        }
-      ],
-      "taken": [
-        "Pisae",
-        "Paraitonion"
-      ],
-      "planned": [],
-      "notes": ""
-    },
-    {
-      "tag": "BU-UN",
+      "tag": "UN",
       "kind": "friend",
       "color": "#4fa72e",
       "teams": [],
