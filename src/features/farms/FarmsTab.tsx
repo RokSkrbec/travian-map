@@ -22,7 +22,8 @@ import { setFarm, useFarmSettings } from './settings';
 
 // rows with coordinates open the village on the map when clicked
 interface XYRow { x?: number; y?: number; s?: number[] | null }
-const openRow = (w: WorldIndex) => (r: XYRow) => { if (r.x == null || r.y == null) return; markRow(r.x, r.y); gotoXY(w, r.x, r.y); };
+const openRow = (w: WorldIndex) => (r: XYRow) => { if (r.x != null && r.y != null) gotoXY(w, r.x, r.y); };
+const markXY = (r: XYRow) => { if (r.x != null && r.y != null) markRow(r.x, r.y); };
 const dDelta = (s: number[] | null | undefined, k: number) => (s && k > 0 && s[k] >= 0 && s[k - 1] >= 0 ? s[k] - s[k - 1] : null);
 /** one column per snapshot day: that day's village population, with the change from the day before in () */
 function dayCols<R extends XYRow>(H: History, from: number): Column<R>[] {
@@ -150,7 +151,7 @@ function PotentialFarms({ w, H, HL, s, from, pl, flAt }: Ctx) {
         <Text fz="xs" c="dimmed" mb={6}>{fmt(rows.length)} villages of {fmt(new Set(rows.map(r => r.player)).size)} players
           {HL + 1 <= minIdle && <Text span c="orange" inherit> · only {HL + 1} days of history so far, so nobody can show {minIdle}+ days yet</Text>}
           {!from && <> · enter your coordinates in <b>From</b> to sort by distance</>} · click a row to see it on the map</Text>
-        <DataTable rows={rows} cols={cols} sort={sort} onSort={setSort} rowKey={r => String(r.id)} onRowClick={openRow(w)} active={r => lastRow === xyKey(r.x, r.y)} />
+        <DataTable rows={rows} cols={cols} sort={sort} onSort={setSort} rowKey={r => String(r.id)} onRowClick={openRow(w)} onRowMark={markXY} active={r => lastRow === xyKey(r.x, r.y)} />
       </>}
     </Accordion.Panel>
   </>;
@@ -249,7 +250,7 @@ function MyFarms({ w, H, HL, s, from, pl, lists, setLists }: Ctx & { lists: Farm
         </Group>
         <Text component="div" fz="xs" c="dimmed" mb={6}>{ls.length} lists · {fmt(ls.reduce((n, L) => n + L.e.length, 0))} targets · pasted {new Date(lists!.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} ·{' '}
           {(Object.keys(ST) as Status[]).filter(k => cnt[k]).map(k => <span key={k}><Tag c={ST[k][1]} tip={ST[k][2]}>{ST[k][0]}</Tag> {cnt[k]} &nbsp;</span>)}{raidSum()}</Text>
-        <DataTable rows={rows} cols={cols} sort={sort} onSort={setSort} rowKey={r => r.key} onRowClick={openRow(w)} active={r => r.x != null && lastRow === xyKey(r.x, r.y!)} />
+        <DataTable rows={rows} cols={cols} sort={sort} onSort={setSort} rowKey={r => r.key} onRowClick={openRow(w)} onRowMark={markXY} active={r => r.x != null && lastRow === xyKey(r.x, r.y!)} />
       </>}
     </Accordion.Panel>
   </>;
@@ -346,7 +347,7 @@ function Changes({ w, H, HL, s, from, flAt }: Ctx) {
           ))}
         </Group>
         {note && <Text fz="xs" c="dimmed" mb={6}>{note}</Text>}
-        <DataTable key={type} rows={rows} cols={cols} sort={sort} onSort={setSort} rowKey={r => r.key} onRowClick={openRow(w)}
+        <DataTable key={type} rows={rows} cols={cols} sort={sort} onSort={setSort} rowKey={r => r.key} onRowClick={openRow(w)} onRowMark={markXY}
           active={r => r.x != null && lastRow === xyKey(r.x, r.y!)} />
       </>}
     </Accordion.Panel>

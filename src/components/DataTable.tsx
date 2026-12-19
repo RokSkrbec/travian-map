@@ -29,6 +29,8 @@ interface Props<R> {
   onRowClick?: (r: R) => void;
   rowStyle?: (r: R) => React.CSSProperties | undefined;
   active?: (r: R) => boolean;            // e.g. the last clicked village
+  /** any click in a row, links included (e.g. to remember the last clicked village) */
+  onRowMark?: (r: R) => void;
   limit?: number;
   empty?: ReactNode;
   maxHeight?: number | string;     // the table scrolls inside this height, with its header kept on top
@@ -49,7 +51,7 @@ export const nextSort = <R,>(cols: Column<R>[], s: Sort, key: string): Sort => {
   return s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: c?.num || c?.descFirst ? -1 : 1 };
 };
 
-export function DataTable<R>({ rows, cols, sort, onSort, rowKey, onRowClick, rowStyle, active, limit = 200, empty, maxHeight = '70vh' }: Props<R>) {
+export function DataTable<R>({ rows, cols, sort, onSort, rowKey, onRowClick, rowStyle, active, onRowMark, limit = 200, empty, maxHeight = '70vh' }: Props<R>) {
   const [all, setAll] = useState(false);
   const sorted = useMemo(() => sortRows(rows, cols, sort), [rows, cols, sort]);
   const shown = all ? sorted : sorted.slice(0, limit);
@@ -74,8 +76,9 @@ export function DataTable<R>({ rows, cols, sort, onSort, rowKey, onRowClick, row
       <Table.Tbody>
         {shown.map((r, i) => (
           <Table.Tr key={rowKey(r, i)} onClick={onRowClick ? () => onRowClick(r) : undefined}
+            onClickCapture={onRowMark ? () => onRowMark(r) : undefined}
             style={{ cursor: onRowClick ? 'pointer' : undefined, ...rowStyle?.(r) }}
-            bg={active?.(r) ? 'var(--mantine-primary-color-light)' : undefined}>
+            className={active?.(r) ? 'last-row' : undefined}>
             {cols.map(c => {
               const v = valueOf(c, r);
               return (

@@ -4,7 +4,7 @@ import {
 } from '@mantine/core';
 import { IconChevronDown, IconCopy, IconPlus } from '@tabler/icons-react';
 import { useEffect, useMemo, useState } from 'react';
-import { useApp } from '../../app/store';
+import { markRow, useApp } from '../../app/store';
 import { DataTable, tableTsv, type Column, type Sort } from '../../components/DataTable';
 import { RegionChecklist } from '../../components/RegionChecklist';
 import { VillagePicker } from '../../components/VillagePicker';
@@ -151,7 +151,7 @@ export function OasesTab() {
             {!from && <Text span c="orange" inherit> · add the village you raid from to see distances</Text>}</> : 'No map data yet. Load a HAR file or paste map data.'}
         </Text>
         <DataTable rows={rows} cols={cols} sort={sort} onSort={setSort} rowKey={r => xyKey(r.x, r.y)} limit={300}
-          active={r => lastRow === xyKey(r.x, r.y)} rowStyle={r => (r.stale ? { opacity: 0.55 } : undefined)} />
+          active={r => lastRow === xyKey(r.x, r.y)} onRowMark={r => markRow(r.x, r.y)} rowStyle={r => (r.stale ? { opacity: 0.55 } : undefined)} />
       </Card>
 
       <AddVillageDialog opened={dlg} onClose={() => setDlg(false)} counts={counts} known={os.pre}
