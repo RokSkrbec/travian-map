@@ -25,9 +25,10 @@ const OasesTab = lazy(() => import('../features/oases/OasesTab').then(m => ({ de
 const AttacksTab = lazy(() => import('../features/attacks/AttacksTab').then(m => ({ default: m.AttacksTab })));
 const TradeTab = lazy(() => import('../features/trade/TradeTab').then(m => ({ default: m.TradeTab })));
 const BuilderTab = lazy(() => import('../features/builder/BuilderTab').then(m => ({ default: m.BuilderTab })));
+const RecruitTab = lazy(() => import('../features/recruit/RecruitTab').then(m => ({ default: m.RecruitTab })));
 
 const TAB_LABEL: Record<Tab, string> = {
-  map: 'Map', plans: 'Alliance plans', farms: 'Farms & changes', oases: 'Oasis farm', attacks: 'Attacks', trade: 'Trade routes', builder: 'Village builder',
+  map: 'Map', plans: 'Alliance plans', farms: 'Farms & changes', oases: 'Oasis farm', attacks: 'Attacks', trade: 'Trade routes', builder: 'Village builder', recruit: 'Recruitment',
 };
 const schemeManager = localStorageColorSchemeManager({ key: 'travian-rog-x2-theme' });
 
@@ -119,6 +120,7 @@ function Shell() {
               {tab === 'attacks' && <AttacksTab />}
               {tab === 'trade' && <TradeTab />}
               {tab === 'builder' && <BuilderTab />}
+              {tab === 'recruit' && <RecruitTab />}
             </Suspense>
           </ScrollArea>
         )}

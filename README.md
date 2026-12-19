@@ -1,6 +1,6 @@
 # TravAtlas – map for Travian: Legends
 
-Interactive map of any running Travian: Legends game world: every village coloured by tribe or alliance, filters, a sortable players & villages list, farms, oases, attacks, trade routes and a village builder. Worlds with regions (the "· regions" worlds) also get the 87 official region outlines.
+Interactive map of any running Travian: Legends game world: every village coloured by tribe or alliance, filters, a sortable players & villages list, farms, oases, attacks, trade routes, a village builder and a troop recruitment planner. ROG (Rise of Governors) worlds, marked "· ROG" in the world picker, also get the 87 official region outlines.
 
 **Live page:** published to GitHub Pages by the workflow below. Pick the game world at the top; `?w=<world>` in the link (e.g. `?w=rog.x2.europe`) opens a world directly.
 
@@ -79,6 +79,10 @@ Ticking a step sets the village's levels to it, unticking sets them back to wher
 ## Coordinates
 
 Everywhere coordinates are typed (Go to on the Map tab, From under Potential farms, adding targets and villages to an attack plan, adding a raiding village for oases) there are two fields, x and y. Pasting `12|-39` or the game's `(12|−39)` into either field fills both; Enter adds or goes.
+
+## Recruitment tab
+
+Plans troop training: pick the tribe, the barracks, stable and workshop levels (and the great barracks or great stable if you use them), the hero helmets, the Trainer's Talent artifact and the alliance recruitment bonus, then add units. For 1 hour, 24 hours, 3 days or a week it shows how many of each unit the buildings train and the wood, clay, iron and crop needed, per unit and in total, plus the crop upkeep of the new troops. Units in the same building share its time (equal shares by default, editable). Training time = base time ÷ server speed (of the world picked at the top) × 0.9^(level − 1) × helmet × artifact × alliance bonus; the great buildings have their own queue and cost 3×. The settings stay in the browser.
 
 ## Light and dark theme
 
