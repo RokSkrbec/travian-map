@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19T10:48:24.549Z",
+  "updated": "2026-12-19T10:49:54.858Z",
   "alliances": [
     {
       "tag": "BPhxU",
@@ -18,7 +18,12 @@
         "Teutones",
         "Burgundi"
       ],
-      "planned": [],
+      "planned": [
+        {
+          "region": "Pisae",
+          "team": ""
+        }
+      ],
       "notes": ""
     },
     {
