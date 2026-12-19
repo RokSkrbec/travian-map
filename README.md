@@ -14,6 +14,8 @@ The page itself is static, a [React](https://react.dev) app built with [Vite](ht
 
 Personal data (farms, plans, routes, settings) stays in the browser's localStorage, separately for each world.
 
+**Backup.** The ⚙ button in the header exports everything TravAtlas keeps in the browser, for all worlds, to one JSON file (`travatlas-settings-YYYY-MM-DD.json`), and imports such a file again, for example in another browser or after clearing site data. An import replaces the settings that are in the file and leaves the rest alone, then reloads the page. The Alliance plans GitHub token is never exported.
+
 ## Day & changes (map)
 
 The **Day & changes** panel on the Map tab shows the map at the end of any saved day (the daily snapshots in travatlas-data, loaded when picked). **Compare with** an earlier day colours every village by what changed in between: new, conquered, grew, dropped, no change, and villages that are gone drawn as ×; each kind can be hidden (Grew and No change start hidden). Hovering a village shows the change, and the Players & villages list gets a Change column. Village type and victory points aren't in the snapshots, so older days use today's. Both choices go into the link (`day`, `cmp`).
