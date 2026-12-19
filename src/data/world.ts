@@ -45,7 +45,11 @@ export interface World {
   size: number;
   /** a saved day as village rows (cached) */
   loadDay: (d: string) => Promise<DayRow[]>;
+  /** what became of alliance tags that are gone today, worked out from their players (loads only the days it needs) */
+  traceTags: (tags: string[]) => Promise<TagFate[]>;
 }
+/** rename: most of its players carry one tag that is new that day; merge: they joined an alliance that already existed */
+export interface TagFate { from: string; to: string; day: string; kind: 'rename' | 'merge' }
 
 /** The world in the link, else the last one used, else the home world. */
 export const WORLD = (new URLSearchParams(location.search).get('w')
@@ -137,6 +141,7 @@ export async function loadWorld(id: string): Promise<World> {
     info, worlds, regions, villages, h, ren, days: info.days, updated: info.date || L.date || '', size,
     troopSpeed: speed >= 10 ? 4 : speed >= 2 ? 2 : 1, plans: id === HOME_WORLD,
     loadDay: d => getDay(d).then(rowsOf),
+    traceTags: tags => traceTags(info.days, getDay, new Set(Object.values(L.a)), tags),
   };
 }
 
@@ -173,3 +178,41 @@ export const historyNote = (w: World) => {
   const D = w.h.dates, last = D.length - 1;
   return D.length ? `Data as of the end of ${dayOf(D[last])} · ${D.length} daily snapshot${D.length > 1 ? 's' : ''}, end of ${dayOf(D[0])} – ${dayOf(D[last])}` : '';
 };
+
+/**
+ * Follows each tag that is gone today through the saved days: finds the last day it existed, then where its players
+ * were the next day. At least 75% of them (and 3+, or all of a smaller alliance) under one tag counts; a tag that didn't
+ * exist the day before is a rename, otherwise a merge. A renamed alliance can be renamed again, so the new tag is
+ * followed too. Alliance ids aren't enough: the data changed its ids on 7 Dec 2026.
+ */
+async function traceTags(days: string[], getDay: (d: string) => Promise<SlimDay>, today: Set<string>, tags: string[]): Promise<TagFate[]> {
+  const has = async (i: number, tag: string) => { const j = await getDay(days[i]).catch(() => null); return !!j && Object.values(j.a).includes(tag); };
+  const members = (j: SlimDay, tag: string) => {
+    const ids = new Set(Object.entries(j.a).filter(([, t]) => t === tag).map(([id]) => +id));
+    return Object.entries(j.p).filter(([, p]) => ids.has(p[1])).map(([pid]) => pid);
+  };
+  /** the last day index on which the tag exists, searching backwards from `before` */
+  async function lastDay(tag: string, before: number) {
+    let lo = 0, hi = before;                       // binary search, assuming a tag exists for one stretch of days
+    if (!(await has(lo, tag))) { for (let i = before; i >= 0; i--) if (await has(i, tag)) return i; return -1; }
+    while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (await has(mid, tag)) lo = mid; else hi = mid - 1; }
+    return lo;
+  }
+  const out: TagFate[] = [];
+  for (const start of tags) {
+    let tag = start, before = days.length - 1;
+    for (let hop = 0; hop < 5 && !today.has(tag); hop++) {
+      const i = await lastDay(tag, before); if (i < 0 || i + 1 >= days.length) break;
+      const a = await getDay(days[i]), b = await getDay(days[i + 1]), ps = members(a, tag);
+      const count = new Map<string, number>();
+      for (const pid of ps) { const p = b.p[pid]; const t = p ? b.a[p[1]] ?? '' : ''; if (t) count.set(t, (count.get(t) ?? 0) + 1); }
+      const [to, n] = [...count].sort((x, y) => y[1] - x[1])[0] ?? ['', 0];
+      if (!to || n < 0.75 * ps.length || (n < 3 && n < ps.length)) break;
+      const kind = Object.values(a.a).includes(to) ? 'merge' : 'rename';
+      out.push({ from: tag, to, day: days[i + 1], kind });
+      if (kind === 'merge') break;
+      tag = to; before = days.length - 1;
+    }
+  }
+  return out;
+}

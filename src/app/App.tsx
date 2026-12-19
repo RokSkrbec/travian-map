@@ -12,6 +12,7 @@ import { indexWorld, WorldContext, type WorldIndex } from '../data/worldIndex';
 import { useReminders } from '../features/attacks/reminders';
 import { attackLink } from '../features/attacks/state';
 import { farmsUrlParams, useFarmSettings } from '../features/farms/settings';
+import { usePlanRenames } from '../features/plans/renames';
 import { loadPlan } from '../features/plans/github';
 import { copyText } from '../lib/clipboard';
 import { lastView } from '../map/MapCanvas';
@@ -83,6 +84,7 @@ function Shell() {
   const w = useWorldStrict(), tab = useApp(s => s.tab);
   const syncTimer = useRef(0);
   useReminders();   // attack reminders run whichever tab is open
+  usePlanRenames(w);   // plan alliances that were renamed since the plan was written
 
   // the address bar follows the view (debounced), so a reload or a copied link keeps it
   const syncUrl = () => {

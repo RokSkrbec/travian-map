@@ -101,15 +101,16 @@ export function ResultsPanel() {
 export function PlansPanel() {
   const w = useWorld();
   const { plan, ovOff } = useApp(useShallow(s => ({ plan: s.plan, ovOff: s.ovOff })));
+  useApp(s => s.renVer);   // re-render when renamed plan alliances are found
   const center = (rn: string) => { const r = w.nameIdx.get(rn), a = r != null ? w.geo.anchor[r] : null; if (a) requestView({ kind: 'center', x: a.col - 200, y: 200 - a.row, zoom: 4 }); };
   const order = [...plan.alliances].sort((a, b) => +(a.kind === 'enemy') - +(b.kind === 'enemy'));
 
   const Row = ({ a, st, rn, label }: { a: PlanAlliance; st: OvStatus; rn: string; label: ReactNode }) => {
     const r = w.nameIdx.get(rn); if (r == null) return null;
-    const s = w.regStats[r], me = s.by.get(a.tag) ?? { n: 0, pop: 0, vp: 0 }, sh = s.pop ? Math.round((100 * me.pop) / s.pop) : 0;
+    const now = w.allyCanon(a.tag), s = w.regStats[r], me = s.by.get(now) ?? { n: 0, pop: 0, vp: 0 }, sh = s.pop ? Math.round((100 * me.pop) / s.pop) : 0;
     let rv: { tag: string; n: number; pop: number } | null = null;
-    for (const [t, x] of s.by) if (t && t !== a.tag && (!rv || x.pop > rv.pop)) rv = { tag: t, ...x };
-    const tip = `${rn}: ${a.tag} has ${me.n} of ${s.n} villages, ${fmt(me.pop)} of ${fmt(s.pop)} pop (${sh}%)${me.vp ? `, ${fmt(me.vp)} VP` : ''}` + (rv ? `\nStrongest other alliance: ${rv.tag} (${rv.n} villages, ${fmt(rv.pop)} pop)` : '');
+    for (const [t, x] of s.by) if (t && t !== now && (!rv || x.pop > rv.pop)) rv = { tag: t, ...x };
+    const tip = `${rn}: ${now} has ${me.n} of ${s.n} villages, ${fmt(me.pop)} of ${fmt(s.pop)} pop (${sh}%)${me.vp ? `, ${fmt(me.vp)} VP` : ''}` + (rv ? `\nStrongest other alliance: ${rv.tag} (${rv.n} villages, ${fmt(rv.pop)} pop)` : '');
     return (
       <UnstyledButton onClick={() => center(rn)} title={tip} w="100%" py={3} px={4} style={{ borderRadius: 4 }} className="hover-row">
         <Group gap={6} wrap="nowrap">
@@ -129,7 +130,7 @@ export function PlansPanel() {
       {!plan.alliances.length && <Text fz="sm" c="dimmed" mt="sm">No alliance plans yet. Add them in the Alliance plans tab.</Text>}
       <Stack gap="sm">
         {order.map(a => {
-          const info = w.allyByTag.get(a.tag), en = a.kind === 'enemy', head = a.kind !== lastKind; lastKind = a.kind;
+          const now = w.allyCanon(a.tag), fate = w.fates.get(a.tag), info = w.allyByTag.get(now), en = a.kind === 'enemy', head = a.kind !== lastKind; lastKind = a.kind;
           const settling = a.teams.filter(t => t.region);
           return (
             <Box key={a.tag}>
@@ -138,9 +139,9 @@ export function PlansPanel() {
                 label={<Group gap={6} wrap="nowrap">
                   <Group gap={1}>{en ? <Box w={30} h={10} style={{ background: swatchCss(a.color, 'enemy'), borderRadius: 2 }} />
                     : OV_ST.map(st => <Box key={st} w={10} h={10} style={{ background: shadeCss(a.color, st), borderRadius: 2 }} />)}</Group>
-                  <Text fw={700} fz="sm">{a.tag}</Text>{en && <Badge size="xs" color="red" variant="light">enemy</Badge>}
+                  <Text fw={700} fz="sm">{a.tag}</Text>{now !== a.tag && <Badge size="xs" variant="light" color="blue" tt="none">now {now}</Badge>}{en && <Badge size="xs" color="red" variant="light">enemy</Badge>}
                 </Group>} />
-              <Text fz="xs" c="dimmed" ml={28}>{info ? `${info.players.size} players · ${info.n} villages · ${fmt(info.pop)} pop · ${fmt(w.allyVP.get(a.tag) || 0)} VP` : "not in today's map.sql"}</Text>
+              <Text fz="xs" c="dimmed" ml={28}>{info ? `${info.players.size} players · ${info.n} villages · ${fmt(info.pop)} pop · ${fmt(w.allyVP.get(now) || 0)} VP` : fate?.kind === 'merge' ? `merged into ${w.allyCanon(fate.to)}` : "not in today's map.sql"}</Text>
               {en ? <>
                 <Sec>Holds ({a.taken.length})</Sec>
                 {a.taken.length ? a.taken.map(rn => <Row key={rn} a={a} st="enemy" rn={rn} label={rn} />) : <Text fz="xs" c="dimmed">None listed.</Text>}

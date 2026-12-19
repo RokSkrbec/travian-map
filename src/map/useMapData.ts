@@ -46,7 +46,7 @@ function compare(A: Village[], B: Village[]): Comparison {
 }
 
 export function useMapData(w: WorldIndex): MapData {
-  const s = useApp(useShallow(x => ({ day: x.day, cmp: x.cmp, allyOn: x.allyOn, colorBy: x.colorBy, tribes: x.tribes, highlighted: x.highlighted,
+  const s = useApp(useShallow(x => ({ renVer: x.renVer, day: x.day, cmp: x.cmp, allyOn: x.allyOn, colorBy: x.colorBy, tribes: x.tribes, highlighted: x.highlighted,
     who: x.who, cmpOn: x.cmpOn, types: x.types, onlyVP: x.onlyVP, onlyHighlighted: x.onlyHighlighted, minPop: x.minPop, plan: x.plan, ovOff: x.ovOff })));
   const [snaps, setSnaps] = useState<{ key: string; mv: Village[]; cmp: Comparison | null; error: string }>({ key: '>', mv: w.villages, cmp: null, error: '' });
   const latest = w.days[w.days.length - 1];
@@ -82,7 +82,7 @@ export function useMapData(w: WorldIndex): MapData {
   const colorOf = useMemo(() => (v: Village) => {
     if (cmp) return CMP[cmp.by.get(v.id)?.t ?? 'same'][1];
     return s.colorBy === 'ally' ? allyColor(w.allyCanon(v.ally)) : (TRIBES[v.tribe]?.[1] ?? '#fff');
-  }, [cmp, s.colorBy, allyColor, w]);
+  }, [cmp, s.colorBy, allyColor, w, s.renVer]);
 
   const visible = useMemo(() => {
     const tribes = new Set(s.tribes), hl = new Set(s.highlighted), allyOn = new Set(s.allyOn), who = s.who.trim().toLowerCase(), cmpOn = new Set(s.cmpOn);
@@ -90,7 +90,7 @@ export function useMapData(w: WorldIndex): MapData {
       && (!s.onlyHighlighted || !hl.size || hl.has(v.r)) && v.pop >= s.minPop
       && (!who || v.player.toLowerCase().includes(who)) && (!allyOn.size || allyOn.has(w.allyCanon(v.ally)))
       && (!cmp || cmpOn.has(cmp.by.get(v.id)?.t ?? 'same')));
-  }, [mv, cmp, w, s.types, s.tribes, s.onlyVP, s.onlyHighlighted, s.highlighted, s.minPop, s.who, s.allyOn, s.cmpOn]);
+  }, [mv, cmp, w, s.types, s.tribes, s.onlyVP, s.onlyHighlighted, s.highlighted, s.minPop, s.who, s.allyOn, s.cmpOn, s.renVer]);
 
   const overlay = useMemo(() => overlayRegions(s.plan, new Set(s.ovOff), w.nameIdx), [s.plan, s.ovOff, w]);
 
@@ -102,7 +102,7 @@ export function useMapData(w: WorldIndex): MapData {
       a.n++; a.pop += v.pop; a.players.add(v.player); if (v.ally !== k) a.was.add(v.ally); m.set(k, a);
     }
     return [...m.values()].sort((a, b) => b.n - a.n || b.pop - a.pop);
-  }, [mv, w]);
+  }, [mv, w, s.renVer]);
 
   return { mv, mvAt, cmp, loading: snaps.key !== key, error: snaps.error, visible, colorOf, allyColor, overlay, dayAllies };
 }

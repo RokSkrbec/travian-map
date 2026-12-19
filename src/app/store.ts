@@ -48,6 +48,7 @@ export interface MapState {
   focus: Village[];          // villages with a ring on the map
   lastRow: string;           // the last village clicked in a table, "x|y"
   plan: Plan;
+  renVer: number;            // bumped when alliance renames are found later (traceTags)
   viewReq: ViewRequest | null;
 }
 
@@ -63,7 +64,7 @@ export const useApp = create<MapState>()(() => ({
   tab: 'map', display: { ...DEFAULT_DISPLAY }, types: { ...DEFAULTS.types }, tribes: ALL_TRIBES,
   onlyVP: false, onlyHighlighted: false, minPop: 0, who: '', colorBy: 'tribe',
   highlighted: [], allyOn: [], ovOff: [], panel: '', resTab: 'players', day: '', cmp: '', cmpOn: DEFAULTS.cmpOn,
-  focus: [], lastRow: '', plan: EMPTY_PLAN, viewReq: null,
+  focus: [], lastRow: '', plan: EMPTY_PLAN, renVer: 0, viewReq: null,
 }));
 export const set = useApp.setState;
 export const get = useApp.getState;
