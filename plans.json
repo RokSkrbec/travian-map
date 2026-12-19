@@ -1,20 +1,11 @@
 {
-  "updated": "2026-12-19T10:29:22.932Z",
+  "updated": "2026-12-19T10:48:24.549Z",
   "alliances": [
     {
       "tag": "BPhxU",
       "kind": "friend",
       "color": "#4f96d9",
-      "teams": [
-        {
-          "name": "Delphi",
-          "region": "Syracusae"
-        },
-        {
-          "name": "Bagacum",
-          "region": "Syracusae"
-        }
-      ],
+      "teams": [],
       "taken": [
         "Cherusci",
         "Castra Regina",
@@ -24,7 +15,8 @@
         "Lepcis Magna",
         "Alexandria",
         "Paraitonion",
-        "Teutones"
+        "Teutones",
+        "Burgundi"
       ],
       "planned": [],
       "notes": ""
