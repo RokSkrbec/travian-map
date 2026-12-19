@@ -95,9 +95,9 @@ export function RecruitTab() {
         </Group>
         <Group gap="sm" align="flex-end" wrap="wrap" mt="sm">
           <Select label="Helmet (barracks)" w={170} allowDeselect={false} value={String(s.helmInf)} onChange={v => set({ helmInf: +(v ?? 0) })}
-            data={HELMETS.map(h => ({ value: String(h), label: h ? `${h}% faster` : 'None' }))} title="Hero helmet of the Mercenary / Warrior / Archon: infantry trains 10 / 15 / 20% faster" />
+            data={HELMETS.map(h => ({ value: String(h), label: h ? `${h}% faster` : 'None' }))} title="Hero helmet for the barracks: infantry trains 10–30% faster, depending on the helmet" />
           <Select label="Helmet (stable)" w={170} allowDeselect={false} value={String(s.helmCav)} onChange={v => set({ helmCav: +(v ?? 0) })}
-            data={HELMETS.map(h => ({ value: String(h), label: h ? `${h}% faster` : 'None' }))} title="Hero helmet of the Rider / Knight / Cavalry: cavalry trains 10 / 15 / 20% faster" />
+            data={HELMETS.map(h => ({ value: String(h), label: h ? `${h}% faster` : 'None' }))} title="Hero helmet for the stable: cavalry trains 10–30% faster, depending on the helmet" />
           <Select label="Trainer's Talent artifact" w={260} allowDeselect={false} value={String(s.art)} onChange={v => set({ art: +(v ?? 1) })}
             data={ARTIFACTS.map(a => ({ value: String(a.v), label: a.label }))} title="Faster troop training: the small artifact halves training time in its village, the large one cuts it to ¾ in all villages, the unique one halves it in all villages" />
           <Select label="Alliance recruitment" w={170} allowDeselect={false} value={String(s.ally)} onChange={v => set({ ally: +(v ?? 0) })}
