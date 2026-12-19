@@ -1,3 +1,7 @@
 html, body, #root { height: 100%; }
 body { overflow: hidden; }
 .hover-row:hover { background: var(--mantine-color-default-hover); }
+
+/* the last village clicked in a table (row or game link) */
+tr.last-row > td { background: var(--mantine-primary-color-light) !important; }
+tr.last-row > td:first-child { box-shadow: inset 3px 0 0 var(--mantine-primary-color-filled); }
