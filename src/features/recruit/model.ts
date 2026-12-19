@@ -52,7 +52,7 @@ export const PLACE_NAME: Record<Place, string> = { b: 'Barracks', s: 'Stable', w
 export const placesFor = (b: Bld, great: { gb: boolean; gs: boolean }): Place[] =>
   b === 'b' ? (great.gb ? ['b', 'gb'] : ['b']) : b === 's' ? (great.gs ? ['s', 'gs'] : ['s']) : ['w'];
 
-export const HELMETS = [0, 10, 15, 20];
+export const HELMETS = [0, 10, 15, 17, 20, 22, 25, 30];   // % faster training; stronger helmets go up to 30%
 export const ARTIFACTS = [{ v: 1, label: 'None' }, { v: 0.75, label: 'Large (account) −25%' }, { v: 0.5, label: 'Small (village) or unique −50%' }];
 
 export interface RecruitSettings {
