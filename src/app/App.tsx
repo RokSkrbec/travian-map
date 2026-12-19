@@ -1,11 +1,12 @@
 // TravAtlas: the shell (header, world picker, tabs, theme, link) around the map and the tools.
 import {
-  ActionIcon, Alert, AppShell, Box, Button, Center, Group, Image, Loader, MantineProvider, ScrollArea, Select, Stack, Tabs, Text,
+  ActionIcon, Alert, AppShell, Box, Button, Center, Group, Image, Loader, MantineProvider, Menu, ScrollArea, Select, Stack, Tabs, Text,
   Tooltip, localStorageColorSchemeManager, useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
-import { IconLink, IconMoon, IconSun } from '@tabler/icons-react';
+import { IconDownload, IconLink, IconMoon, IconSettings, IconSun, IconUpload } from '@tabler/icons-react';
+import { notifications } from '@mantine/notifications';
 import { lazy, Suspense, use, useEffect, useMemo, useRef, useState } from 'react';
 import { loadWorld, loadWorlds, WORLD, WORLD_GROUPS, worldGroup, worldLabel, type WorldInfo } from '../data/world';
 import { indexWorld, WorldContext, type WorldIndex } from '../data/worldIndex';
@@ -18,6 +19,8 @@ import { copyText } from '../lib/clipboard';
 import { lastView } from '../map/MapCanvas';
 import { MapView } from '../map/MapView';
 import { theme } from '../theme';
+import { applyBackup, downloadBackup, readBackup } from './backup';
+import { askConfirm } from '../lib/confirm';
 import { initState, persistState, set, TABS, urlQuery, useApp, type Tab } from './store';
 
 const PlansTab = lazy(() => import('../features/plans/PlansTab').then(m => ({ default: m.PlansTab })));
@@ -168,6 +171,7 @@ function Header({ worlds, onCopy }: { worlds?: WorldInfo[]; onCopy?: () => void 
         </Tabs>
       )}
       <Group gap={6} ml="auto" wrap="nowrap">
+        <BackupMenu />
         <ThemeToggle />
         {onCopy && (
           <Tooltip label={tab === 'attacks' ? 'Copy a link to this attack plan' : 'Copy a link to exactly this view: position, zoom, filters, highlighted regions, overlay and open panel'} multiline maw={300}>
@@ -179,6 +183,39 @@ function Header({ worlds, onCopy }: { worlds?: WorldInfo[]; onCopy?: () => void 
   );
 }
 
+/** export / import of everything kept in this browser, as a JSON file */
+function BackupMenu() {
+  const file = useRef<HTMLInputElement>(null);
+  const exp = () => { const n = downloadBackup(); notifications.show({ message: `Exported ${n} items`, color: 'green', autoClose: 2500 }); };
+  const imp = async (f: File | undefined) => {
+    if (!f) return;
+    const r = readBackup(await f.text());
+    if ('error' in r) { notifications.show({ title: 'Import failed', message: r.error, color: 'red' }); return; }
+    const when = new Date(r.b.exported).toLocaleString();
+    const ok = await askConfirm(`Import ${r.n} items exported on ${when} (worlds: ${r.worlds.join(', ') || 'none'})? Settings in the file replace the ones in this browser; anything not in the file stays. The page reloads afterwards.`,
+      { title: 'Import settings', ok: 'Import', danger: false });
+    if (!ok) return;
+    if (!applyBackup(r.b)) { notifications.show({ title: 'Import failed', message: 'The browser refused to store the settings (storage full or blocked).', color: 'red' }); return; }
+    location.reload();
+  };
+  return (
+    <>
+      <Menu position="bottom-end" withinPortal>
+        <Menu.Target>
+          <Tooltip label="Back up or restore your settings"><ActionIcon variant="default" size="md" aria-label="Settings backup"><IconSettings size={16} /></ActionIcon></Tooltip>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Menu.Label>Settings kept in this browser</Menu.Label>
+          <Menu.Item leftSection={<IconDownload size={14} />} onClick={exp}>Export to a file</Menu.Item>
+          <Menu.Item leftSection={<IconUpload size={14} />} onClick={() => file.current?.click()}>Import from a file…</Menu.Item>
+          <Menu.Divider />
+          <Text fz="xs" c="dimmed" px="sm" pb={6} maw={260}>All worlds: filters, farm lists, oasis data, attack plans, recruitment and more. The Alliance plans GitHub token is left out.</Text>
+        </Menu.Dropdown>
+      </Menu>
+      <input ref={file} type="file" accept=".json,application/json" hidden onChange={e => { void imp(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
+    </>
+  );
+}
 function ThemeToggle() {
   const { setColorScheme } = useMantineColorScheme(), cs = useComputedColorScheme('dark');
   return (
