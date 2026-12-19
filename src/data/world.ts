@@ -59,7 +59,7 @@ interface Latest extends Omit<SlimDay, 'v'> { v: (number | string)[][] }
 
 export const worldLabel = (w: WorldInfo) => {
   const b = w.name.replace(/ - x\d+$/, '');
-  return b + (/ x\d+$/.test(b) ? '' : ` x${w.speed}`) + (w.id.startsWith('rog.') ? ' · regions' : '') + (w.ended ? ' (ended)' : '');
+  return b + (/ x\d+$/.test(b) ? '' : ` x${w.speed}`) + (w.id.startsWith('rog.') ? ' · ROG' : '') + (w.ended ? ' (ended)' : '');
 };
 export const WORLD_GROUPS = ['International', 'Europe', 'America', 'Asia', 'Arabics', 'Other'];
 export const worldGroup = (w: WorldInfo) => WORLD_GROUPS.find(g => w.name.startsWith(g)) ?? 'Other';
@@ -104,7 +104,7 @@ export async function loadWorld(id: string): Promise<World> {
     return dayCache.get(d)!;
   };
 
-  // region outlines are the official ones of the Reign of Gods map; only worlds whose villages carry those regions get them
+  // region outlines are the official ones of the ROG (Rise of Governors) map; only worlds whose villages carry those regions get them
   const regNames = new Set(L.v.map(r => String(r[8] || '')).filter(Boolean));
   const regions = regionsAll.filter(r => regNames.has(r.n));
   const regIdx = new Map(regions.map((r, i) => [r.n, i]));
