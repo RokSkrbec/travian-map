@@ -1,20 +1,22 @@
 // Dashboard: the villages planned in the Village builder at a glance. Next builds, the queues to keep full and the
 // celebration timers. Everything here edits the same saved villages as the builder.
 import {
-  Accordion, ActionIcon, Alert, Badge, Button, Card, Checkbox, Group, NumberInput, Popover, SimpleGrid, Stack, Switch, Table, Text, TextInput, Title, Tooltip,
+  Accordion, ActionIcon, Alert, Badge, Button, Card, Checkbox, Group, NumberInput, Popover, Select, SimpleGrid, Stack, Switch, Table, Text, TextInput, Title, Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconConfetti, IconPencil, IconStar, IconStarFilled } from '@tabler/icons-react';
 import { useEffect, useMemo, useState } from 'react';
 import { set } from '../../app/store';
+import { useWorld } from '../../data/worldIndex';
 import { readStored, useStored } from '../../data/storage';
 import { ago, fmt, hms, pad } from '../../lib/format';
 import { canNotify } from '../attacks/reminders';
 import { applyStep, cpDay, type BVillage, type Queue, type Role, type Step } from '../builder/plan';
 import { editBuilder, loadBuilder } from '../builder/state';
 import { StepText } from '../builder/StepText';
-import { extraOf, fieldsLeft, nextSteps, parseSpan, queuesOf, setFest, shownQueues, QUEUE_NAME } from './model';
-import { CpForecast } from './CpForecast';
+import { extraOf, fieldsLeft, nextSteps, festEnd, parseSpan, queuesOf, setFest, shownQueues, QUEUE_NAME } from './model';
+import { GREAT_FROM, festOf, loadCp, type FestKind } from './cp';
+import { NextVillage } from './NextVillage';
 import { loadDash } from './reminders';
 
 const ROLE: Record<Role, [string, string]> = { off: ['Offence', 'red'], def: ['Defence', 'blue'], sup: ['Support', 'teal'], cp: ['CP feeder', 'grape'] };
@@ -79,14 +81,21 @@ function Queues({ v }: { v: BVillage }) {
 
 function Fest({ v }: { v: BVillage }) {
   const now = useNow(), [open, setOpen] = useState(false), [txt, setTxt] = useState(''), ms = parseSpan(txt);
-  const f = v.fest, run = !!f && f.end > now, left = f ? f.end - now : 0;
+  const speed = useWorld().info.speed || 1, [st] = useStored('builder', loadBuilder), [cp] = useStored('cp', loadCp), [next, setNext] = useState<FestKind | 'no' | 'same'>('no');
+  // left and end count until the last queued one is over; the text field is about the running one
+  const f = v.fest, end = f ? festEnd(f) : 0, run = end > now, left = end - now, cur = f ? [f, ...(f.q ?? [])].find(x => x.end > now) : undefined, queued = (f?.q ?? []).filter(x => x.at > now);
   const calm = run || (!f && !(+v.b.th > 0));   // only a village that could start one now gets a coloured button
-  const show = () => { setTxt(f ? hms((run ? left : f.len) / 1000) : ''); setOpen(o => !o); };
-  const save = () => { if (ms == null) return; edit(v.id, x => setFest(x, ms, Date.now())); setOpen(false); };
+  const show = () => { setTxt(f ? hms((cur ? cur.end - now : f.len) / 1000) : ''); setNext(queued.length ? 'same' : 'no'); setOpen(o => !o); };
+  const save = () => {
+    if (ms == null) return;
+    const day = cp.day ?? st.v.reduce((n, x) => n + cpDay(x), 0), q = queued[0];
+    edit(v.id, x => setFest(x, ms, Date.now(), next === 'no' ? undefined : next === 'same' ? { cp: q.cp, len: q.end - q.at } : festOf(next, v, day, speed)));
+    setOpen(false);
+  };
   return (
     <Group gap={6} wrap="nowrap">
-      {run ? <Text fz="sm" c={left < 36e5 ? 'orange' : undefined} style={{ fontVariantNumeric: 'tabular-nums' }}>{hms(left / 1000)} <Text span fz="xs" c="dimmed">until {clock(f.end)}</Text></Text>
-        : f ? <Text fz="sm" c="red" fw={600}>ended {ago(f.end)}</Text>
+      {run ? <Text fz="sm" c={left < 36e5 ? 'orange' : undefined} style={{ fontVariantNumeric: 'tabular-nums' }}>{hms(left / 1000)} <Text span fz="xs" c="dimmed">until {dayClock(end, now)}{queued.length ? ` · ${queued.length} queued` : ''}</Text></Text>
+        : f ? <Text fz="sm" c="red" fw={600}>ended {ago(end)}</Text>
           : <Text fz="sm" c="dimmed">{+v.b.th > 0 ? 'none running' : 'no town hall yet'}</Text>}
       <Popover opened={open} onChange={setOpen} position="bottom-end" withArrow shadow="md" trapFocus>
         <Popover.Target><Button size="compact-xs" variant={calm ? 'subtle' : 'light'} color={calm ? 'gray' : undefined} onClick={show}>{run ? 'Change' : 'Start'}</Button></Popover.Target>
@@ -94,6 +103,8 @@ function Fest({ v }: { v: BVillage }) {
           <form onSubmit={e => { e.preventDefault(); save(); }}>
             <TextInput size="xs" w={210} label="Time left in the game" placeholder="7:30:00" description="h:mm:ss, h:mm or 7h 30m" data-autofocus onFocus={e => e.currentTarget.select()} value={txt} onChange={e => setTxt(e.currentTarget.value)}
               error={txt.trim() && ms == null ? "can't read this time" : undefined} />
+            <Select size="xs" w={210} mt="xs" label="Queued behind it" allowDeselect={false} comboboxProps={{ withinPortal: false }} value={next} onChange={x => setNext(x as typeof next)}
+              data={[...(queued.length ? [{ value: 'same', label: `As set (+${fmt(queued[0].cp)} CP)` }] : []), { value: 'no', label: 'Nothing' }, { value: 'small', label: 'Small celebration' }, ...(+v.b.th >= GREAT_FROM ? [{ value: 'great', label: 'Great celebration' }] : [])]} />
             <Group gap={6} mt="xs"><Button size="compact-sm" type="submit" disabled={ms == null}>Save</Button>
               {f && <Button size="compact-sm" variant="subtle" color="red" onClick={() => { edit(v.id, x => { delete x.fest; }); setOpen(false); }}>Remove</Button>}</Group>
           </form>
@@ -136,14 +147,14 @@ function Villages({ list, extra }: { list: BVillage[]; extra: (v: BVillage) => n
 }
 
 function Summary({ all }: { all: BVillage[] }) {
-  const now = useNow(), run = all.filter(v => v.fest && v.fest.end > now), idle = all.filter(v => !run.includes(v) && (v.fest || +v.b.th > 0));
-  const first = run.sort((a, b) => a.fest!.end - b.fest!.end)[0];
+  const now = useNow(), [cp] = useStored('cp', loadCp), run = all.filter(v => v.fest && festEnd(v.fest) > now), idle = all.filter(v => !run.includes(v) && (v.fest || +v.b.th > 0));
+  const first = run.sort((a, b) => festEnd(a.fest!) - festEnd(b.fest!))[0];
   const box = (label: string, value: string, note: string, color?: string) => <Card withBorder p={{ base: 8, sm: 'sm' }}><Text fz="xs" c="dimmed">{label}</Text><Text fz="lg" fw={700} c={color}>{value}</Text><Text fz="xs" c="dimmed" truncate>{note}</Text></Card>;
   return (
     <SimpleGrid cols={3} spacing={{ base: 6, sm: 'sm' }}>
       {box('Celebrations due', String(idle.length), idle.length ? idle.map(v => v.name).join(', ') : 'nothing waiting', idle.length ? 'red' : undefined)}
-      {box('Next one ends', first ? hms((first.fest!.end - now) / 1000) : '–', first ? `${first.name} · ${run.length} running` : 'none running')}
-      {box('Culture points a day', `≈ ${fmt(all.reduce((n, v) => n + cpDay(v), 0))}`, `${all.length === 1 ? '1 village' : all.length + ' villages'}, without celebrations`)}
+      {box('Next one ends', first ? hms((festEnd(first.fest!) - now) / 1000) : '–', first ? `${first.name} · ${run.length} running` : 'none running')}
+      {box('Culture points a day', cp.day != null ? fmt(cp.day) : `≈ ${fmt(all.reduce((n, v) => n + cpDay(v), 0))}`, `${cp.day != null ? 'whole account' : all.length === 1 ? '1 village' : all.length + ' villages'}, without celebrations`)}
     </SimpleGrid>
   );
 }
@@ -175,6 +186,7 @@ export function DashboardTab() {
         </Alert>
       ) : <>
         <Summary all={st.v} />
+        <NextVillage list={st.v} />
         <Reminder />
         <Card withBorder>
           <Villages list={main} extra={extra} />
@@ -182,7 +194,6 @@ export function DashboardTab() {
         </Card>
         {rest.length > 0 && <Accordion variant="contained"><Accordion.Item value="rest"><Accordion.Control>Other villages ({rest.length})</Accordion.Control>
           <Accordion.Panel><Villages list={rest} extra={extra} /></Accordion.Panel></Accordion.Item></Accordion>}
-        <CpForecast list={st.v} />
       </>}
     </Stack>
   );

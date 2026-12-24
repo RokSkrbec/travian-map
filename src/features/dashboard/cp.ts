@@ -1,4 +1,4 @@
-// Culture point forecast: when the next villages can be settled.
+// Culture points: what the account has now, what the queued celebrations add, and when the next village slot opens.
 import { cpDay, type BVillage } from '../builder/plan';
 
 /** culture points needed to own 1, 2, 3 … 50 villages, in hundreds, by server speed (support.travian.com/articles/51) */
@@ -28,36 +28,51 @@ export const MAX_VILLAGES = 50;
 /** null: more villages than the list has, or a speed it doesn't have */
 export const cpNeed = (villages: number, speed: number) => { const n = NEED[speed]?.[villages - 1]; return n == null ? null : n * 100; };
 
-export type Fests = 'no' | 'small' | 'large';
-/** total: culture points at the time `at` (ms) · n: villages owned · day: culture points a day, null = the builder's estimate */
-export interface CpState { total: number | null; at: number; n: number | null; day: number | null; fest: Fests;
-  /** figures from the game waiting to be taken over (see CpForecast) */
-  seen?: { day: number; n: number } }
-export const loadCp = (raw: unknown): CpState => ({ total: null, at: 0, n: null, day: null, fest: 'no', ...(raw as Partial<CpState> | null) });
+/** What the game showed at one moment. pct: the bar in the village list (0–1) · slots: villages allowed now · day: CP a day ·
+ *  next: when the game expects the next slot, its clock read as if it were UTC (ms) */
+export interface Seen { at: number; pct: number; slots: number; day?: number; next?: number | null }
+/** total: culture points at `at` (ms) · slots: villages allowed at that time · day: CP a day, null = the builder's estimate
+ *  bar: what the game's bar measures, all points ('all') or those since the last slot ('step') · seen: readings to take over */
+export interface CpState { total: number | null; at: number; slots: number | null; day: number | null; bar?: 'all' | 'step'; seen?: Seen[] }
+export const loadCp = (raw: unknown): CpState => ({ total: null, at: 0, slots: null, day: null, ...(raw as Partial<CpState> | null) });
 
-// Celebrations (support.travian.com/articles/82): a small one gives the village's culture points of a day, a large one those of all
-// villages, each up to a limit by speed. They last 24 h / 60 h at town hall 1 and 3.6% less per level; x3 and x5 halve that, x10 quarters it.
-const FAST = (speed: number) => (speed >= 10 ? 4 : speed >= 3 ? 2 : 1);
-export const LARGE_FROM = 10;   // town hall level for large celebrations
-/** culture points a day from celebrations held one after another in every town hall */
-export function festDay(list: BVillage[], day: number, kind: Fests, speed: number) {
-  if (kind === 'no') return 0;
-  const f = FAST(speed);
-  return list.reduce((sum, v) => {
-    const th = +v.b.th || 0; if (!th) return sum;
-    const large = kind === 'large' && th >= LARGE_FROM, days = ((large ? 60 : 24) * 0.964 ** (th - 1)) / f / 24;
-    return sum + Math.min(large ? day : cpDay(v), (large ? 2000 : 500) / f) / days;
-  }, 0);
+const HOUR = 36e5, DAY = 864e5;
+/** Works out the total from a reading. The bar gives it to a few points, once it is known what the bar measures: that follows from the
+ *  bar itself when it is too short to count all points, else from the date the game expects. tz: the clock's distance to UTC in hours. */
+export function takeSeen(s: CpState, r: Seen, speed: number, tz: number): CpState {
+  const need = cpNeed(r.slots + 1, speed), prev = cpNeed(r.slots, speed), day = r.day ?? s.day, base = { ...s, slots: r.slots, day };
+  if (need == null || prev == null) return base;
+  const total = { all: need * r.pct, step: prev + (need - prev) * r.pct };
+  let bar = need * r.pct < prev * 0.999 ? 'step' as const : s.bar;
+  if (r.next && day) {
+    const left = r.next - tz * HOUR - r.at, off = (k: 'all' | 'step') => Math.abs(((need - total[k]) / day) * DAY - left), best = off('all') < off('step') ? 'all' : 'step';
+    if (bar !== 'step' || off(best) < off(bar) / 4) bar = off(best) <= 1.5 * HOUR + left * 0.05 ? best : undefined;
+    if (!bar) return { ...base, bar, total: Math.max(prev, Math.min(need, Math.round(need - (day * left) / DAY))), at: r.at };
+  }
+  return bar ? { ...base, bar, total: Math.round(total[bar]), at: r.at } : base;
 }
 
-export interface Goal { n: number; need: number; miss: number; at: number | null }   // at: when (ms), null = never at this rate
-/** culture points now, counted on from when the total was entered, and the next villages */
-export function forecast(total: number, at: number, perDay: number, villages: number, speed: number, now: number, count = 5) {
-  const cp = total + (perDay * Math.max(0, now - at)) / 864e5, goals: Goal[] = [];
-  for (let n = villages + 1; n <= villages + count; n++) {
-    const need = cpNeed(n, speed); if (need == null) break;
-    const miss = Math.max(0, need - cp);
-    goals.push({ n, need, miss, at: !miss ? now : perDay > 0 ? now + (miss / perDay) * 864e5 : null });
+export interface Jump { at: number; cp: number }
+/** the queued celebrations: they pay when they start. The running one has paid already */
+export const jumps = (list: BVillage[]): Jump[] => list.flatMap(v => v.fest?.q ?? []).map(({ at, cp }) => ({ at, cp })).sort((a, b) => a.at - b.at);
+/** culture points at a time */
+export const cpTime = (s: CpState, day: number, js: Jump[], t: number) => (s.total ?? 0) + (day * Math.max(0, t - s.at)) / DAY + js.reduce((n, j) => n + (j.at > s.at && j.at <= t ? j.cp : 0), 0);
+/** when an amount is reached (ms), null = never at this rate */
+export function reach(s: CpState, day: number, js: Jump[], need: number, now: number): number | null {
+  let t = now, cp = cpTime(s, day, js, now);
+  for (const j of js.filter(x => x.at > now)) {
+    const upTo = cp + (day * (j.at - t)) / DAY;
+    if (cp >= need || upTo >= need) break;
+    cp = upTo + j.cp; t = j.at;
   }
-  return { cp, goals };
+  return cp >= need ? t : day > 0 ? t + ((need - cp) / day) * DAY : null;
+}
+
+// Celebrations set by hand (support.travian.com/articles/82): a small one gives the village's culture points of a day, a great one those
+// of all villages, each up to a limit by speed. They last 24 h / 60 h at town hall 1 and 3.6% less per level; x3 and x5 halve that, x10 quarters it.
+export type FestKind = 'small' | 'great';
+export const GREAT_FROM = 10;   // town hall level for great celebrations
+export function festOf(kind: FestKind, v: BVillage, accountDay: number, speed: number) {
+  const f = speed >= 10 ? 4 : speed >= 3 ? 2 : 1, great = kind === 'great';
+  return { cp: Math.round(Math.min(great ? accountDay : cpDay(v), (great ? 2000 : 500) / f)), len: ((great ? 60 : 24) * 0.964 ** (Math.max(1, +v.b.th || 1) - 1) * HOUR) / f };
 }
