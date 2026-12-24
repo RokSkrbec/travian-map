@@ -1,0 +1,178 @@
+// Dashboard: the villages planned in the Village builder at a glance. Next builds, the queues to keep full and the
+// celebration timers. Everything here edits the same saved villages as the builder.
+import {
+  Accordion, ActionIcon, Alert, Badge, Button, Card, Checkbox, Group, NumberInput, Popover, SimpleGrid, Stack, Switch, Table, Text, TextInput, Title, Tooltip,
+} from '@mantine/core';
+import { notifications } from '@mantine/notifications';
+import { IconConfetti, IconPencil, IconStar, IconStarFilled } from '@tabler/icons-react';
+import { useEffect, useMemo, useState } from 'react';
+import { set } from '../../app/store';
+import { readStored, useStored } from '../../data/storage';
+import { ago, fmt, hms, pad } from '../../lib/format';
+import { canNotify } from '../attacks/reminders';
+import { applyStep, cpDay, type BVillage, type Role, type Step } from '../builder/plan';
+import { editBuilder, loadBuilder } from '../builder/state';
+import { StepText } from '../builder/StepText';
+import { PLACE_NAME, type Place } from '../recruit/model';
+import { extraOf, fieldsLeft, nextSteps, parseSpan, queuesOf, setFest } from './model';
+import { loadDash } from './reminders';
+
+const ROLE: Record<Role, [string, string]> = { off: ['Offence', 'red'], def: ['Defence', 'blue'], sup: ['Support', 'teal'], cp: ['CP feeder', 'grape'] };
+const PLACES = Object.keys(PLACE_NAME) as Place[];
+const edit = (id: string, f: (v: BVillage) => void) => editBuilder(s => { const v = s.v.find(x => x.id === id); if (v) f(v); });
+const openBuilder = (id?: string) => { if (id) editBuilder(s => { s.cur = id; }); set({ tab: 'builder' }); };
+const clock = (ms: number) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function useNow() {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  return now;
+}
+
+function Builds({ v, extra }: { v: BVillage; extra: number }) {
+  const { next, left } = useMemo(() => nextSteps(v, extra), [v, extra]);
+  const built = (s: Step) => {
+    const was = { f: v.f, b: v.b }, id = `built-${v.id}`;
+    edit(v.id, x => applyStep(x, s, true));
+    notifications.hide(id);
+    notifications.show({ id, autoClose: 6000, color: 'green', message: (
+      <Group justify="space-between" wrap="nowrap"><Text fz="sm">{v.name}: <StepText s={s} tribe={+v.tribe} /> built</Text>
+        <Button size="compact-xs" variant="default" onClick={() => { edit(v.id, x => { x.f = was.f; x.b = was.b; }); notifications.hide(id); }}>Undo</Button></Group>) });
+  };
+  if (!next.length) return <Text fz="sm" c="green">plan finished</Text>;
+  return (
+    <Stack gap={4}>
+      {next.map((s, i) => { const f = fieldsLeft(v, s); return (
+        <Checkbox key={i} size="xs" checked={false} onChange={() => built(s)} title="Tick when it is built"
+          label={<Text span fz="sm" c={i ? 'dimmed' : undefined}><StepText s={s} tribe={+v.tribe} />{f && f.left < f.of && <Text span fz="xs" c="dimmed"> ({f.left} of {f.of} to go)</Text>}</Text>} />); })}
+      {left > next.length && <Text fz="xs" c="dimmed">{left - next.length} more in the plan</Text>}
+    </Stack>
+  );
+}
+
+function Queues({ v }: { v: BVillage }) {
+  const q = queuesOf(v);
+  return (
+    <Group gap={4} wrap="wrap">
+      {q.map(p => <Badge key={p} variant="light" color="gray" tt="none" size="sm">{PLACE_NAME[p]}</Badge>)}
+      {!q.length && <Text fz="sm" c="dimmed">none</Text>}
+      <Popover position="bottom-start" withArrow shadow="md">
+        <Popover.Target><ActionIcon size="sm" variant="subtle" color="gray" aria-label={`Choose the queues for ${v.name}`}><IconPencil size={13} /></ActionIcon></Popover.Target>
+        <Popover.Dropdown>
+          <Checkbox.Group label="Keep these queues full" value={q} onChange={a => edit(v.id, x => { x.queue = PLACES.filter(p => a.includes(p)); })}>
+            <Stack gap={6} mt={6}>{PLACES.map(p => <Checkbox key={p} size="xs" value={p} label={PLACE_NAME[p]} />)}</Stack>
+          </Checkbox.Group>
+        </Popover.Dropdown>
+      </Popover>
+    </Group>
+  );
+}
+
+function Fest({ v }: { v: BVillage }) {
+  const now = useNow(), [open, setOpen] = useState(false), [txt, setTxt] = useState(''), ms = parseSpan(txt);
+  const f = v.fest, run = !!f && f.end > now, left = f ? f.end - now : 0;
+  const calm = run || (!f && !(+v.b.th > 0));   // only a village that could start one now gets a coloured button
+  const show = () => { setTxt(f ? hms((run ? left : f.len) / 1000) : ''); setOpen(o => !o); };
+  const save = () => { if (ms == null) return; edit(v.id, x => setFest(x, ms, Date.now())); setOpen(false); };
+  return (
+    <Group gap={6} wrap="nowrap">
+      {run ? <Text fz="sm" c={left < 36e5 ? 'orange' : undefined} style={{ fontVariantNumeric: 'tabular-nums' }}>{hms(left / 1000)} <Text span fz="xs" c="dimmed">until {clock(f.end)}</Text></Text>
+        : f ? <Text fz="sm" c="red" fw={600}>ended {ago(f.end)}</Text>
+          : <Text fz="sm" c="dimmed">{+v.b.th > 0 ? 'none running' : 'no town hall yet'}</Text>}
+      <Popover opened={open} onChange={setOpen} position="bottom-end" withArrow shadow="md" trapFocus>
+        <Popover.Target><Button size="compact-xs" variant={calm ? 'subtle' : 'light'} color={calm ? 'gray' : undefined} onClick={show}>{run ? 'Change' : 'Start'}</Button></Popover.Target>
+        <Popover.Dropdown>
+          <form onSubmit={e => { e.preventDefault(); save(); }}>
+            <TextInput size="xs" w={210} label="Time left in the game" placeholder="7:30:00" description="h:mm:ss, h:mm or 7h 30m" data-autofocus onFocus={e => e.currentTarget.select()} value={txt} onChange={e => setTxt(e.currentTarget.value)}
+              error={txt.trim() && ms == null ? "can't read this time" : undefined} />
+            <Group gap={6} mt="xs"><Button size="compact-sm" type="submit" disabled={ms == null}>Save</Button>
+              {f && <Button size="compact-sm" variant="subtle" color="red" onClick={() => { edit(v.id, x => { delete x.fest; }); setOpen(false); }}>Remove</Button>}</Group>
+          </form>
+        </Popover.Dropdown>
+      </Popover>
+    </Group>
+  );
+}
+
+const Star = ({ v }: { v: BVillage }) => (
+  <Tooltip label={v.star ? 'Remove the star' : 'Star: keep in focus'}><ActionIcon variant="subtle" color={v.star ? 'yellow' : 'gray'} aria-label={`${v.star ? 'Unstar' : 'Star'} ${v.name}`} aria-pressed={!!v.star}
+    onClick={() => edit(v.id, x => { if (x.star) delete x.star; else x.star = true; })}>{v.star ? <IconStarFilled size={16} /> : <IconStar size={16} />}</ActionIcon></Tooltip>
+);
+const Name = ({ v }: { v: BVillage }) => (
+  <Stack gap={2} align="flex-start">
+    <Button variant="transparent" size="compact-sm" px={0} title="Open in the Village builder" onClick={() => openBuilder(v.id)}>{v.name}</Button>
+    <Group gap={4}><Badge size="xs" variant="light" color={ROLE[v.role][1]} tt="none">{ROLE[v.role][0]}</Badge>{v.cap && <Badge size="xs" variant="outline" color="gray" tt="none">capital</Badge>}</Group>
+  </Stack>
+);
+
+/** a table on wide screens, cards on phones */
+function Villages({ list, extra }: { list: BVillage[]; extra: (v: BVillage) => number }) {
+  return <>
+    <Table verticalSpacing="sm" visibleFrom="md">
+      <Table.Thead><Table.Tr><Table.Th w={40} /><Table.Th>Village</Table.Th><Table.Th>Next builds</Table.Th><Table.Th>Keep queued</Table.Th><Table.Th>Celebration</Table.Th><Table.Th ta="right">CP a day</Table.Th></Table.Tr></Table.Thead>
+      <Table.Tbody>{list.map(v => (
+        <Table.Tr key={v.id} style={{ verticalAlign: 'top' }}>
+          <Table.Td><Star v={v} /></Table.Td><Table.Td><Name v={v} /></Table.Td><Table.Td><Builds v={v} extra={extra(v)} /></Table.Td>
+          <Table.Td maw={220}><Queues v={v} /></Table.Td><Table.Td><Fest v={v} /></Table.Td><Table.Td ta="right">{fmt(cpDay(v))}</Table.Td>
+        </Table.Tr>))}</Table.Tbody>
+    </Table>
+    <Stack gap="sm" hiddenFrom="md">{list.map(v => (
+      <Card key={v.id} withBorder p="sm"><Stack gap="xs">
+        <Group justify="space-between" wrap="nowrap" align="flex-start"><Name v={v} /><Group gap={4} wrap="nowrap"><Text fz="xs" c="dimmed">{fmt(cpDay(v))} CP a day</Text><Star v={v} /></Group></Group>
+        <Builds v={v} extra={extra(v)} />
+        <Group gap="xs"><Text fz="xs" c="dimmed" w={80}>Keep queued</Text><Queues v={v} /></Group>
+        <Group gap="xs"><Text fz="xs" c="dimmed" w={80}>Celebration</Text><Fest v={v} /></Group>
+      </Stack></Card>))}</Stack>
+  </>;
+}
+
+function Summary({ all }: { all: BVillage[] }) {
+  const now = useNow(), run = all.filter(v => v.fest && v.fest.end > now), idle = all.filter(v => !run.includes(v) && (v.fest || +v.b.th > 0));
+  const first = run.sort((a, b) => a.fest!.end - b.fest!.end)[0];
+  const box = (label: string, value: string, note: string, color?: string) => <Card withBorder p={{ base: 8, sm: 'sm' }}><Text fz="xs" c="dimmed">{label}</Text><Text fz="lg" fw={700} c={color}>{value}</Text><Text fz="xs" c="dimmed" truncate>{note}</Text></Card>;
+  return (
+    <SimpleGrid cols={3} spacing={{ base: 6, sm: 'sm' }}>
+      {box('Celebrations due', String(idle.length), idle.length ? idle.map(v => v.name).join(', ') : 'nothing waiting', idle.length ? 'red' : undefined)}
+      {box('Next one ends', first ? hms((first.fest!.end - now) / 1000) : '–', first ? `${first.name} · ${run.length} running` : 'none running')}
+      {box('Culture points a day', `≈ ${fmt(all.reduce((n, v) => n + cpDay(v), 0))}`, `${all.length === 1 ? '1 village' : all.length + ' villages'}, without celebrations`)}
+    </SimpleGrid>
+  );
+}
+
+function Reminder() {
+  const [d, setD] = useStored('dash', loadDash), [, force] = useState(0), perm = canNotify() ? Notification.permission : 'none';
+  return (
+    <Group gap="sm" wrap="wrap">
+      <Switch size="sm" label="Remind me when a celebration ends" checked={d.remind} onChange={e => { const remind = e.currentTarget.checked; setD(s => ({ ...s, remind })); }} />
+      {d.remind && <>
+        <Group gap={6}><NumberInput size="xs" w={64} min={0} max={120} aria-label="Minutes before the end" value={d.lead} onChange={x => { const lead = Math.max(0, Math.min(120, Math.round(+x || 0))); setD(s => ({ ...s, lead })); }} /><Text fz="sm">min before</Text></Group>
+        {perm === 'default' && <Button size="xs" variant="default" onClick={() => { Notification.requestPermission().then(() => force(n => n + 1)).catch(() => {}); }}>Turn on notifications</Button>}
+        <Text fz="xs" c="dimmed">{perm === 'granted' ? 'banner, sound and notification' : perm === 'default' ? 'banner and sound' : perm === 'denied' ? 'banner and sound (notifications are blocked for this site)' : 'banner and sound (this browser has no notifications)'} · only while TravAtlas is open</Text>
+      </>}
+    </Group>
+  );
+}
+
+export function DashboardTab() {
+  const [st] = useStored('builder', loadBuilder), saved = readStored<unknown>('builder', null) != null;
+  const extra = (v: BVillage) => extraOf(st, v), starred = st.v.filter(v => v.star), main = starred.length ? starred : st.v, rest = starred.length ? st.v.filter(v => !v.star) : [];
+  return (
+    <Stack gap="md" p="md" maw={1200} mx="auto">
+      <Group gap="sm" align="baseline"><Title order={2}>Dashboard</Title><Text fz="sm" c="dimmed">your villages from the Village builder · kept in this browser only</Text></Group>
+      {!saved ? (
+        <Alert icon={<IconConfetti size={18} />} title="No villages yet">
+          <Text fz="sm" mb="sm">Plan your villages in the Village builder: pick a tribe and a role, and set what is built. They then show up here.</Text>
+          <Button size="xs" onClick={() => openBuilder()}>Open the Village builder</Button>
+        </Alert>
+      ) : <>
+        <Summary all={st.v} />
+        <Reminder />
+        <Card withBorder>
+          <Villages list={main} extra={extra} />
+          {!starred.length && st.v.length > 1 && <Text fz="xs" c="dimmed" mt="sm">Star the villages you want to focus on; the others are then folded away.</Text>}
+        </Card>
+        {rest.length > 0 && <Accordion variant="contained"><Accordion.Item value="rest"><Accordion.Control>Other villages ({rest.length})</Accordion.Control>
+          <Accordion.Panel><Villages list={rest} extra={extra} /></Accordion.Panel></Accordion.Item></Accordion>}
+      </>}
+    </Stack>
+  );
+}
