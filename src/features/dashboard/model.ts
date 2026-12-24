@@ -23,6 +23,12 @@ export function queuesOf(v: BVillage): Place[] {
   return want.filter(p => +v.b[BUILT[p]] > 0);
 }
 
+/** the queues to show: the ones to keep full, and any other that is running */
+export const shownQueues = (v: BVillage, now: number): Place[] => {
+  const q = queuesOf(v), run = (Object.keys(v.train ?? {}) as Place[]).filter(p => (v.train?.[p] ?? 0) > now && !q.includes(p));
+  return [...q, ...run];
+};
+
 /** "7:30:12" (h:mm:ss), "7:30" (h:mm) or "7h 30m" → milliseconds; null when it can't be read or isn't between 0 and 7 days */
 export function parseSpan(t: string): number | null {
   const c = /^\s*(\d{1,3}):([0-5]\d)(?::([0-5]\d))?\s*$/.exec(t), h = /^\s*(?:(\d{1,3})\s*h)?\s*(?:(\d{1,4})\s*m(?:in)?)?\s*$/i.exec(t);

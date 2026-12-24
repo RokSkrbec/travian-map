@@ -14,7 +14,7 @@ import { applyStep, cpDay, type BVillage, type Role, type Step } from '../builde
 import { editBuilder, loadBuilder } from '../builder/state';
 import { StepText } from '../builder/StepText';
 import { PLACE_NAME, type Place } from '../recruit/model';
-import { extraOf, fieldsLeft, nextSteps, parseSpan, queuesOf, setFest } from './model';
+import { extraOf, fieldsLeft, nextSteps, parseSpan, queuesOf, setFest, shownQueues } from './model';
 import { loadDash } from './reminders';
 
 const ROLE: Record<Role, [string, string]> = { off: ['Offence', 'red'], def: ['Defence', 'blue'], sup: ['Support', 'teal'], cp: ['CP feeder', 'grape'] };
@@ -22,6 +22,8 @@ const PLACES = Object.keys(PLACE_NAME) as Place[];
 const edit = (id: string, f: (v: BVillage) => void) => editBuilder(s => { const v = s.v.find(x => x.id === id); if (v) f(v); });
 const openBuilder = (id?: string) => { if (id) editBuilder(s => { s.cur = id; }); set({ tab: 'builder' }); };
 const clock = (ms: number) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+/** "14:20" today, "26 Dec 14:20" on another day */
+const dayClock = (ms: number, now: number) => { const d = new Date(ms); return (d.toDateString() === new Date(now).toDateString() ? '' : `${d.getDate()} ${d.toLocaleString('en', { month: 'short' })} `) + clock(ms); };
 function useNow() {
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
@@ -49,12 +51,20 @@ function Builds({ v, extra }: { v: BVillage; extra: number }) {
   );
 }
 
+/** what is left in a training queue and when it runs out */
+function QueueTime({ end, now }: { end: number; now: number }) {
+  if (end <= now) return <Text span fz="xs" c="red" fw={600}>{end ? `ran out ${ago(end)}` : 'empty'}</Text>;
+  return <Text span fz="xs" c={end - now < 2 * 36e5 ? 'orange' : undefined} style={{ fontVariantNumeric: 'tabular-nums' }}>{hms((end - now) / 1000)} <Text span c="dimmed" inherit>until {dayClock(end, now)}</Text></Text>;
+}
+
 function Queues({ v }: { v: BVillage }) {
-  const q = queuesOf(v);
+  const now = useNow(), q = queuesOf(v), shown = shownQueues(v, now), timed = shown.some(p => v.train?.[p] != null);
   return (
     <Group gap={4} wrap="wrap">
-      {q.map(p => <Badge key={p} variant="light" color="gray" tt="none" size="sm">{PLACE_NAME[p]}</Badge>)}
-      {!q.length && <Text fz="sm" c="dimmed">none</Text>}
+      {timed ? <Stack gap={2}>{shown.map(p => <Group key={p} gap={6} wrap="nowrap"><Badge variant="light" color="gray" tt="none" size="sm" style={{ flexShrink: 0 }}>{PLACE_NAME[p]}</Badge>
+        {v.train?.[p] != null && <QueueTime end={v.train[p]} now={now} />}</Group>)}</Stack>
+        : q.map(p => <Badge key={p} variant="light" color="gray" tt="none" size="sm">{PLACE_NAME[p]}</Badge>)}
+      {!shown.length && <Text fz="sm" c="dimmed">none</Text>}
       <Popover position="bottom-start" withArrow shadow="md">
         <Popover.Target><ActionIcon size="sm" variant="subtle" color="gray" aria-label={`Choose the queues for ${v.name}`}><IconPencil size={13} /></ActionIcon></Popover.Target>
         <Popover.Dropdown>
@@ -112,7 +122,7 @@ function Villages({ list, extra }: { list: BVillage[]; extra: (v: BVillage) => n
       <Table.Tbody>{list.map(v => (
         <Table.Tr key={v.id} style={{ verticalAlign: 'top' }}>
           <Table.Td><Star v={v} /></Table.Td><Table.Td><Name v={v} /></Table.Td><Table.Td><Builds v={v} extra={extra(v)} /></Table.Td>
-          <Table.Td maw={220}><Queues v={v} /></Table.Td><Table.Td><Fest v={v} /></Table.Td><Table.Td ta="right">{fmt(cpDay(v))}</Table.Td>
+          <Table.Td maw={300}><Queues v={v} /></Table.Td><Table.Td><Fest v={v} /></Table.Td><Table.Td ta="right">{fmt(cpDay(v))}</Table.Td>
         </Table.Tr>))}</Table.Tbody>
     </Table>
     <Stack gap="sm" hiddenFrom="md">{list.map(v => (
