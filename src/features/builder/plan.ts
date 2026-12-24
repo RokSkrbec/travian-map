@@ -48,7 +48,9 @@ export const cpAt = (id: string | null, lvl: number) => (lvl > 0 ? Math.round((i
 export type Role = 'off' | 'def' | 'sup' | 'cp';
 export interface BVillage { id: string; name: string; tribe: string; layout: string; role: Role; cap: boolean; f: number[][]; b: Record<string, number>; skip?: string[];
   /** Dashboard: in focus · queues to keep full (unset = by role) · celebration timer (end, and the length it was started with; ms) */
-  star?: boolean; queue?: Place[]; fest?: { end: number; len: number } }
+  star?: boolean; queue?: Place[]; fest?: { end: number; len: number };
+  /** when each training queue runs out (ms, 0 = empty); shown on the Dashboard where known */
+  train?: Partial<Record<Place, number>> }
 /** a template step: [building, level] · ['f', n] all fields · ['f1', n, type?] one field · ['ft', type, n] all of one type */
 type TStep = [string, number] | ['f1', number, number] | ['ft', string, number];
 
