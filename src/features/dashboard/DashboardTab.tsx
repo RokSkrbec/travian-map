@@ -10,15 +10,14 @@ import { set } from '../../app/store';
 import { readStored, useStored } from '../../data/storage';
 import { ago, fmt, hms, pad } from '../../lib/format';
 import { canNotify } from '../attacks/reminders';
-import { applyStep, cpDay, type BVillage, type Role, type Step } from '../builder/plan';
+import { applyStep, cpDay, type BVillage, type Queue, type Role, type Step } from '../builder/plan';
 import { editBuilder, loadBuilder } from '../builder/state';
 import { StepText } from '../builder/StepText';
-import { PLACE_NAME, type Place } from '../recruit/model';
-import { extraOf, fieldsLeft, nextSteps, parseSpan, queuesOf, setFest, shownQueues } from './model';
+import { extraOf, fieldsLeft, nextSteps, parseSpan, queuesOf, setFest, shownQueues, QUEUE_NAME } from './model';
 import { loadDash } from './reminders';
 
 const ROLE: Record<Role, [string, string]> = { off: ['Offence', 'red'], def: ['Defence', 'blue'], sup: ['Support', 'teal'], cp: ['CP feeder', 'grape'] };
-const PLACES = Object.keys(PLACE_NAME) as Place[];
+const QUEUES = Object.keys(QUEUE_NAME) as Queue[];
 const edit = (id: string, f: (v: BVillage) => void) => editBuilder(s => { const v = s.v.find(x => x.id === id); if (v) f(v); });
 const openBuilder = (id?: string) => { if (id) editBuilder(s => { s.cur = id; }); set({ tab: 'builder' }); };
 const clock = (ms: number) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -51,9 +50,9 @@ function Builds({ v, extra }: { v: BVillage; extra: number }) {
   );
 }
 
-/** what is left in a training queue and when it runs out */
-function QueueTime({ end, now }: { end: number; now: number }) {
-  if (end <= now) return <Text span fz="xs" c="red" fw={600}>{end ? `ran out ${ago(end)}` : 'empty'}</Text>;
+/** what is left in a queue and when it runs out; idleOk: an empty one is no problem (a hospital with nobody to heal) */
+function QueueTime({ end, now, idleOk }: { end: number; now: number; idleOk: boolean }) {
+  if (end <= now) return <Text span fz="xs" c={idleOk ? 'dimmed' : 'red'} fw={idleOk ? undefined : 600}>{end ? `ran out ${ago(end)}` : 'empty'}</Text>;
   return <Text span fz="xs" c={end - now < 2 * 36e5 ? 'orange' : undefined} style={{ fontVariantNumeric: 'tabular-nums' }}>{hms((end - now) / 1000)} <Text span c="dimmed" inherit>until {dayClock(end, now)}</Text></Text>;
 }
 
@@ -61,15 +60,15 @@ function Queues({ v }: { v: BVillage }) {
   const now = useNow(), q = queuesOf(v), shown = shownQueues(v, now), timed = shown.some(p => v.train?.[p] != null);
   return (
     <Group gap={4} wrap="wrap">
-      {timed ? <Stack gap={2}>{shown.map(p => <Group key={p} gap={6} wrap="nowrap"><Badge variant="light" color="gray" tt="none" size="sm" style={{ flexShrink: 0 }}>{PLACE_NAME[p]}</Badge>
-        {v.train?.[p] != null && <QueueTime end={v.train[p]} now={now} />}</Group>)}</Stack>
-        : q.map(p => <Badge key={p} variant="light" color="gray" tt="none" size="sm">{PLACE_NAME[p]}</Badge>)}
+      {timed ? <Stack gap={2}>{shown.map(p => <Group key={p} gap={6} wrap="nowrap"><Badge variant="light" color="gray" tt="none" size="sm" style={{ flexShrink: 0 }}>{QUEUE_NAME[p]}</Badge>
+        {v.train?.[p] != null && <QueueTime end={v.train[p]} now={now} idleOk={p === 'h'} />}</Group>)}</Stack>
+        : q.map(p => <Badge key={p} variant="light" color="gray" tt="none" size="sm">{QUEUE_NAME[p]}</Badge>)}
       {!shown.length && <Text fz="sm" c="dimmed">none</Text>}
       <Popover position="bottom-start" withArrow shadow="md">
         <Popover.Target><ActionIcon size="sm" variant="subtle" color="gray" aria-label={`Choose the queues for ${v.name}`}><IconPencil size={13} /></ActionIcon></Popover.Target>
         <Popover.Dropdown>
-          <Checkbox.Group label="Keep these queues full" value={q} onChange={a => edit(v.id, x => { x.queue = PLACES.filter(p => a.includes(p)); })}>
-            <Stack gap={6} mt={6}>{PLACES.map(p => <Checkbox key={p} size="xs" value={p} label={PLACE_NAME[p]} />)}</Stack>
+          <Checkbox.Group label="Keep these queues full" value={q} onChange={a => edit(v.id, x => { x.queue = QUEUES.filter(p => a.includes(p)); })}>
+            <Stack gap={6} mt={6}>{QUEUES.map(p => <Checkbox key={p} size="xs" value={p} label={QUEUE_NAME[p]} />)}</Stack>
           </Checkbox.Group>
         </Popover.Dropdown>
       </Popover>
