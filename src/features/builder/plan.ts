@@ -3,6 +3,9 @@
 
 import type { Place } from '../recruit/model';
 
+/** a queue on the Dashboard: a training building, or h = the hospital */
+export type Queue = Place | 'h';
+
 export const FT: [string, string, string][] = [['wood', 'Woodcutters', 'woodcutter'], ['clay', 'Clay Pits', 'clay pit'], ['iron', 'Iron Mines', 'iron mine'], ['crop', 'Croplands', 'cropland']];
 export const LAYOUTS = ['4-4-4-6', '3-4-5-6', '3-5-4-6', '4-3-5-6', '4-5-3-6', '5-3-4-6', '5-4-3-6', '4-4-3-7', '4-3-4-7', '3-4-4-7', '3-3-3-9', '1-1-1-15'];
 const WALLS: Record<number, string> = { 1: 'City Wall', 2: 'Earth Wall', 3: 'Palisade', 6: 'Stone Wall', 7: 'Makeshift Wall', 8: 'Defensive Wall' };
@@ -48,9 +51,9 @@ export const cpAt = (id: string | null, lvl: number) => (lvl > 0 ? Math.round((i
 export type Role = 'off' | 'def' | 'sup' | 'cp';
 export interface BVillage { id: string; name: string; tribe: string; layout: string; role: Role; cap: boolean; f: number[][]; b: Record<string, number>; skip?: string[];
   /** Dashboard: in focus · queues to keep full (unset = by role) · celebration timer (end, and the length it was started with; ms) */
-  star?: boolean; queue?: Place[]; fest?: { end: number; len: number };
+  star?: boolean; queue?: Queue[]; fest?: { end: number; len: number };
   /** when each training queue runs out (ms, 0 = empty); shown on the Dashboard where known */
-  train?: Partial<Record<Place, number>> }
+  train?: Partial<Record<Queue, number>> }
 /** a template step: [building, level] · ['f', n] all fields · ['f1', n, type?] one field · ['ft', type, n] all of one type */
 type TStep = [string, number] | ['f1', number, number] | ['ft', string, number];
 
