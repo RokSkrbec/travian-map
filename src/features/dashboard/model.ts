@@ -38,4 +38,9 @@ export function parseSpan(t: string): number | null {
   return s > 0 && s <= 7 * 86400 ? s * 1000 : null;
 }
 /** sets the timer; the length is remembered from a start, not from a correction while one is running */
-export const setFest = (v: BVillage, ms: number, now: number) => { v.fest = { end: now + ms, len: v.fest && v.fest.end > now ? Math.max(v.fest.len, ms) : ms }; };
+export const setFest = (v: BVillage, ms: number, now: number, next?: { cp: number; len: number }) => {
+  const end = now + ms;
+  v.fest = { end, len: v.fest && v.fest.end > now ? Math.max(v.fest.len, ms) : ms, ...(next ? { q: [{ at: end, end: end + next.len, cp: next.cp }] } : {}) };
+};
+/** when the last celebration ends, the queued ones included */
+export const festEnd = (f: { end: number; q?: { end: number }[] }) => Math.max(f.end, ...(f.q ?? []).map(x => x.end));

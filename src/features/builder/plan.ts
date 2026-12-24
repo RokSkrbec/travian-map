@@ -49,9 +49,11 @@ const CP: Record<string, number> = {
 export const cpAt = (id: string | null, lvl: number) => (lvl > 0 ? Math.round((id ? CP[id] ?? 0 : 1) * 1.2 ** lvl) : 0);
 
 export type Role = 'off' | 'def' | 'sup' | 'cp';
+/** a celebration timer (ms); q: those queued behind it, with the culture points each gives when it starts */
+export interface Fest { end: number; len: number; q?: { at: number; end: number; cp: number }[] }
 export interface BVillage { id: string; name: string; tribe: string; layout: string; role: Role; cap: boolean; f: number[][]; b: Record<string, number>; skip?: string[];
   /** Dashboard: in focus · queues to keep full (unset = by role) · celebration timer (end, and the length it was started with; ms) */
-  star?: boolean; queue?: Queue[]; fest?: { end: number; len: number };
+  star?: boolean; queue?: Queue[]; fest?: Fest;
   /** when each training queue runs out (ms, 0 = empty); shown on the Dashboard where known */
   train?: Partial<Record<Queue, number>> }
 /** a template step: [building, level] · ['f', n] all fields · ['f1', n, type?] one field · ['ft', type, n] all of one type */

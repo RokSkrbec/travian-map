@@ -80,7 +80,7 @@ The villages planned in the Village builder at a glance, one row each (cards on 
 - **Next builds:** tick a build when it is done and the next one moves up; the message at the top has an Undo. Click a village's name to open it in the builder.
 - **Keep queued:** preset by role from the military buildings that stand (offence: barracks, stable, workshop; defence: barracks, stable); the pencil changes it.
 - **Celebration:** type the time left shown in the game (`7:30:00`, `7:30` or `7h 30m`). It counts down; after it ends, Start suggests the same length again. With "Remind me" on you get a banner and a sound (and a system notification when allowed) when it ends or some minutes before, only while TravAtlas is open on that game world.
-- **Next villages:** enter your culture points and see when the next five villages can be settled, with a chart. The amounts needed are Travian's official list per server speed (support article 51, up to 50 villages). Culture points a day come from the builder unless you type your own; celebrations can be counted as held non-stop in every town hall (their length by town hall level is an approximation).
+- **Next village slot:** a bar and a graph of your culture points until the next slot opens. They count your points now, the points a day and every queued celebration, which pays when it starts (a running one has paid already). Enter your points once; they count on from there. The amounts needed are Travian's official list per server speed (support article 51, up to 50 villages). Set what is queued behind a running celebration next to its timer; its points and length are worked out from the town hall and the village (support article 82, the length is an approximation).
 
 ## Village builder tab
 
