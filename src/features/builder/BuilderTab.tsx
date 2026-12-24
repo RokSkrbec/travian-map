@@ -10,7 +10,7 @@ import { useWorld } from '../../data/worldIndex';
 import { askConfirm } from '../../lib/confirm';
 import { TRIBES } from '../../map/colors';
 import {
-  APO, BLD, FT, LAYOUTS, NOTE, SLOTS, bName, bldParse, bldPlan, fLv, fieldDigits, isSkip, layoutCounts, maxLv, newVillage, stepDone, stepKey,
+  APO, BLD, FT, LAYOUTS, NOTE, SLOTS, applyStep, bName, bldParse, bldPlan, cpAt, cpDay, fLv, fieldDigits, isSkip, layoutCounts, maxLv, newVillage, stepDone, stepKey,
   type BVillage, type Role, type Step,
 } from './plan';
 
@@ -41,11 +41,11 @@ export function BuilderTab() {
   const nd = done.filter(Boolean).length, nk = skip.filter(Boolean).length, nx = steps.findIndex((_, i) => !done[i] && !skip[i]);
   const slots = new Set(steps.filter(s => s.k === 'b' && !['rp', 'wall'].includes(s.id)).map(s => (s.k === 'b' ? s.id : ''))).size;
 
-  const tick = (s: Step, on: boolean) => edit(x => {
-    if (s.k === 'f' && s.one) { const a = fLv(x, s.t), j = a.indexOf(Math.max(...a)); a[j] = on ? Math.max(a[j], s.lvl) : Math.min(a[j], s.from); x.f[s.t] = a; }
-    else if (s.k === 'f') x.f[s.t] = fLv(x, s.t).map(l => (on ? Math.max(l, s.lvl) : Math.min(l, s.from)));
-    else x.b[s.id] = on ? Math.max(+x.b[s.id] || 0, s.lvl) : Math.min(+x.b[s.id] || 0, s.from);
-  });
+  // culture points per day: from the levels now, and once the planned steps (not the skipped ones) are built
+  const cpNow = useMemo(() => cpDay(v), [v]);
+  const cpEnd = useMemo(() => { const x = structuredClone(v); for (const s of steps) if (!isSkip(v, s)) applyStep(x, s, true); return cpDay(x); }, [v, steps]);
+
+  const tick = (s: Step, on: boolean) => edit(x => applyStep(x, s, on));
   const toggleSkip = (s: Step) => edit(x => { const k = stepKey(s), l = x.skip ?? []; x.skip = l.includes(k) ? l.filter(y => y !== k) : [...l, k]; });
 
   const readPasted = () => {
@@ -99,7 +99,7 @@ export function BuilderTab() {
           <Select label="Fields" w={150} allowDeselect={false} value={v.layout} data={LAYOUTS.map(l => ({ value: l, label: l + (LAYOUT_NOTE[l] ?? '') }))}
             onChange={l => l && edit(x => { x.layout = l; })} title="Number of woodcutters - clay pits - iron mines - croplands" />
           <SegmentedControl size="xs" value={v.role} onChange={r => edit(x => { x.role = r as Role; })}
-            data={[{ value: 'off', label: 'Offence' }, { value: 'def', label: 'Defence' }, { value: 'sup', label: 'Support / economy' }]} />
+            data={[{ value: 'off', label: 'Offence' }, { value: 'def', label: 'Defence' }, { value: 'sup', label: 'Support' }, { value: 'cp', label: 'CP feeder' }]} />
           <Checkbox size="xs" label="capital" checked={v.cap} onChange={e => { const c = e.currentTarget.checked; edit(x => { x.cap = c; }); }} mb={6}
             title="Capital: main building 20 first, a palace instead of a residence, fields past level 10 (croplands highest), stonemason’s lodge; Teutons also get a brewery in an offence capital" />
         </Group>
@@ -122,6 +122,8 @@ export function BuilderTab() {
           <Text fz="sm"><b>{nd}</b> of {steps.length} steps done{nk > 0 && <Text span c="dimmed" inherit> · {nk} skipped</Text>}
             {nx >= 0 ? <> · next: <StepText s={steps[nx]} tribe={tribe} /></> : <Text span c="green" inherit> · all done</Text>}
             <Text span c="dimmed" inherit title="Building slots in the village centre, not counting the rally point and wall"> · uses {slots} of 22 building slots</Text></Text>
+          <Text fz="sm" title="From the levels of the buildings and fields planned here; celebrations and extra crannies are not included">Culture points: about <b>{cpNow}</b> a day now
+            <Text span c="dimmed" inherit> · about {cpEnd} when this plan is built</Text></Text>
         </Stack>
       </Card>
 
@@ -150,7 +152,10 @@ export function BuilderTab() {
                   {s.k === 'b' && s.lvl > BLD[s.id][1] && <Badge size="xs" variant="light" color="violet" tt="none" ml={6}>Apollodorus</Badge>}
                   {done[i] && <Badge size="xs" color="green" variant="light" ml={6}>✓ done</Badge>}{skip[i] && <Badge size="xs" color="gray" variant="light" ml={6}>skipped</Badge>}
                 </Table.Td>
-                <Table.Td><Text fz="xs" c="dimmed">{s.why ? `for ${s.why}` : s.k === 'b' && NOTE[s.id] && s.from === 0 ? NOTE[s.id] : ''}</Text></Table.Td>
+                <Table.Td><Text fz="xs" c="dimmed">{[
+                  v.role === 'cp' && s.k === 'b' && `+${cpAt(s.id, s.lvl) - cpAt(s.id, s.from)} CP a day`,
+                  s.why ? `for ${s.why}` : s.k === 'b' && s.from === 0 && NOTE[s.id],
+                ].filter(Boolean).join(' · ')}</Text></Table.Td>
                 <Table.Td>{!done[i] && <Button size="compact-xs" variant="subtle" onClick={() => toggleSkip(s)}
                   title={skip[i] ? 'Plan this step again' : 'Leave this step out: it stays in the list as skipped and is not next'}>{skip[i] ? 'Unskip' : 'Skip'}</Button>}</Table.Td>
               </Table.Tr>
