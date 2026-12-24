@@ -12,6 +12,7 @@ import { loadWorld, loadWorlds, WORLD, WORLD_GROUPS, worldGroup, worldLabel, typ
 import { indexWorld, WorldContext, type WorldIndex } from '../data/worldIndex';
 import { useReminders } from '../features/attacks/reminders';
 import { attackLink } from '../features/attacks/state';
+import { useFestReminders } from '../features/dashboard/reminders';
 import { farmsUrlParams, useFarmSettings } from '../features/farms/settings';
 import { usePlanRenames } from '../features/plans/renames';
 import { loadPlan } from '../features/plans/github';
@@ -23,6 +24,7 @@ import { applyBackup, downloadBackup, readBackup } from './backup';
 import { askConfirm } from '../lib/confirm';
 import { initState, persistState, set, TABS, urlQuery, useApp, type Tab } from './store';
 
+const DashboardTab = lazy(() => import('../features/dashboard/DashboardTab').then(m => ({ default: m.DashboardTab })));
 const PlansTab = lazy(() => import('../features/plans/PlansTab').then(m => ({ default: m.PlansTab })));
 const FarmsTab = lazy(() => import('../features/farms/FarmsTab').then(m => ({ default: m.FarmsTab })));
 const OasesTab = lazy(() => import('../features/oases/OasesTab').then(m => ({ default: m.OasesTab })));
@@ -32,7 +34,7 @@ const BuilderTab = lazy(() => import('../features/builder/BuilderTab').then(m =>
 const RecruitTab = lazy(() => import('../features/recruit/RecruitTab').then(m => ({ default: m.RecruitTab })));
 
 const TAB_LABEL: Record<Tab, string> = {
-  map: 'Map', plans: 'Alliance plans', farms: 'Farms & changes', oases: 'Oasis farm', attacks: 'Attacks', trade: 'Trade routes', builder: 'Village builder', recruit: 'Recruitment',
+  map: 'Map', dashboard: 'Dashboard', plans: 'Alliance plans', farms: 'Farms & changes', oases: 'Oasis farm', attacks: 'Attacks', trade: 'Trade routes', builder: 'Village builder', recruit: 'Recruitment',
 };
 const schemeManager = localStorageColorSchemeManager({ key: 'travian-rog-x2-theme' });
 
@@ -87,6 +89,7 @@ function Shell() {
   const w = useWorldStrict(), tab = useApp(s => s.tab);
   const syncTimer = useRef(0);
   useReminders();   // attack reminders run whichever tab is open
+  useFestReminders();   // so do the celebration reminders
   usePlanRenames(w);   // plan alliances that were renamed since the plan was written
 
   // the address bar follows the view (debounced), so a reload or a copied link keeps it
@@ -119,6 +122,7 @@ function Shell() {
         {tab !== 'map' && (
           <ScrollArea style={{ flex: 1 }} type="auto">
             <Suspense fallback={<Center p="xl"><Loader /></Center>}>
+              {tab === 'dashboard' && <DashboardTab />}
               {tab === 'plans' && <PlansTab />}
               {tab === 'farms' && <FarmsTab />}
               {tab === 'oases' && <OasesTab />}

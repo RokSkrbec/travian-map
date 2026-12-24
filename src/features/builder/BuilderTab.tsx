@@ -13,22 +13,14 @@ import {
   APO, BLD, FT, LAYOUTS, NOTE, SLOTS, applyStep, bName, bldParse, bldPlan, cpAt, cpDay, fLv, fieldDigits, isSkip, layoutCounts, maxLv, newVillage, stepDone, stepKey,
   type BVillage, type Role, type Step,
 } from './plan';
+import { loadBuilder, type BState } from './state';
+import { StepText } from './StepText';
 
-/** apo: the village where Apollodorus is active (he can only be in one) and his level, which is the same everywhere */
-interface BState { cur: string; v: BVillage[]; apo?: { at: string; lvl: number } }
 const LAYOUT_NOTE: Record<string, string> = { '1-1-1-15': ' (15c)', '3-3-3-9': ' (9c)' };
 const BIDI = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
-const load = (raw: unknown): BState => {
-  const s = (raw ?? {}) as Partial<BState>;
-  if (Array.isArray(s.v) && s.v.length) return { cur: s.cur || s.v[0].id, v: s.v, apo: s.apo };
-  const v = newVillage(); return { cur: v.id, v: [v] };
-};
-const StepText = ({ s, tribe }: { s: Step; tribe: number }) => s.k === 'f'
-  ? (s.one ? <><b>One {FT[s.t][2]}</b> to level {s.lvl}</> : <><b>All {FT[s.t][1].toLowerCase()}</b> to level {s.lvl}</>)
-  : <><b>{bName(s.id, tribe)}</b> to level {s.lvl}</>;
 
 export function BuilderTab() {
-  const w = useWorld(), [st, setSt] = useStored('builder', load);
+  const w = useWorld(), [st, setSt] = useStored('builder', loadBuilder);
   const v = st.v.find(x => x.id === st.cur) ?? st.v[0], tribe = +v.tribe;
   const [hideDone, setHideDone] = useState(false), [text, setText] = useState(''), [msg, setMsg] = useState<ReactNode>(null);
   const edit = (f: (v: BVillage, s: BState) => void) => setSt(s => { const n = structuredClone(s); f(n.v.find(x => x.id === n.cur) ?? n.v[0], n); return n; });

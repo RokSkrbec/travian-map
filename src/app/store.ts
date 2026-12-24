@@ -7,7 +7,7 @@ import type { WorldIndex } from '../data/worldIndex';
 import { TRIBES } from '../map/colors';
 import { EMPTY_PLAN, type Plan } from '../features/plans/model';
 
-export const TABS = ['map', 'plans', 'farms', 'oases', 'attacks', 'trade', 'builder', 'recruit'] as const;
+export const TABS = ['map', 'dashboard', 'plans', 'farms', 'oases', 'attacks', 'trade', 'builder', 'recruit'] as const;
 export type Tab = typeof TABS[number];
 
 export const DISPLAY = { labels: 'Region names', borders: 'Borders', grid: 'Grid every 50', tiles: 'Tile grid when zoomed in',

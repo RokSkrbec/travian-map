@@ -2,7 +2,7 @@
 // notification when the browser allows it. They run on every tab while the page is open.
 import { notifications } from '@mantine/notifications';
 import { useEffect } from 'react';
-import { set } from '../../app/store';
+import { set, type Tab } from '../../app/store';
 import { useWorld } from '../../data/worldIndex';
 import { hms } from '../../lib/format';
 import { sendRows, timesOf, unitTxt, type SendRow } from './model';
@@ -23,10 +23,10 @@ function beep() {
   } catch { /* no sound */ }
 }
 
-/** Banner and sound always; a system notification when allowed. `report` hears what happened to the system notification. */
-export function remShow(title: string, body: string, tag: string, report?: (t: string) => void) {
+/** Banner and sound always; a system notification when allowed. `report` hears what happened to the system notification; a click opens `tab`. */
+export function remShow(title: string, body: string, tag: string, report?: (t: string) => void, tab: Tab = 'attacks') {
   notifications.show({ title: '🔔 ' + title, message: body, autoClose: false, color: 'orange', withBorder: true, style: { whiteSpace: 'pre-line', cursor: 'pointer' },
-    onClick: () => set({ tab: 'attacks' }) });
+    onClick: () => set({ tab }) });
   beep();
   const say = (t: string) => report?.(t);
   if (!canNotify()) { say('This browser has no system notifications; the banner and sound are used.'); return; }
@@ -36,7 +36,7 @@ export function remShow(title: string, body: string, tag: string, report?: (t: s
     const n = new Notification(title, { body, tag: tag + '-' + Date.now(), requireInteraction: true });
     n.onshow = () => { shown = true; say('The browser sent the system notification. If you did not see it, the operating system hid it: on a Mac open System Settings → Notifications → your browser → Allow notifications (alert style "Persistent" keeps it on screen), and turn off Focus / Do Not Disturb.'); };
     n.onerror = () => say('The browser refused the system notification; the banner and sound still work.');
-    n.onclick = () => { window.focus(); set({ tab: 'attacks' }); n.close(); };
+    n.onclick = () => { window.focus(); set({ tab }); n.close(); };
     setTimeout(() => { if (!shown) say("No confirmation from the browser that the system notification was shown. Check the browser's and the operating system's notification settings; the banner and sound still work."); }, 2500);
   } catch (err) { say(`System notifications are not available here (${(err as Error)?.message ?? err}), for example on Android. The banner and sound are used.`); }
 }
