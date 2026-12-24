@@ -34,7 +34,16 @@ const APO_RES = ['sm', 'by', 'fo', 'gm', 'bk'], APO_BLD = ['mb', 'wh', 'gr', ...
 /** highest level of a building, with the extra levels Apollodorus gives (0 when he isn't active here) */
 export const maxLv = (id: string, extra: number) => BLD[id][1] + (APO_BLD.includes(id) ? extra : 0);
 
-export type Role = 'off' | 'def' | 'sup';
+// Culture points a building gives per day: base × 1.2^level, rounded. Bases from Kirilloid's Travian model; they give the values in
+// Travian's own list (support.travian.com/en/articles/174: embassy and academy 20 = 153, marketplace 20 = 115, main building 20 = 77 …).
+const CP: Record<string, number> = {
+  mb: 2, rp: 1, wh: 1, gr: 1, cr: 1, wall: 1, bar: 1, mkt: 3, emb: 4, aca: 4, smi: 2, sta: 2, ws: 3, res: 2, pal: 5, cc: 2, th: 5, ts: 1, to: 3, hm: 1,
+  gm: 1, bk: 1, sm: 1, by: 1, fo: 1, hos: 4, sl: 1, trap: 1, hdt: 3, brew: 4, ww: 1,
+};
+/** culture points per day at a level; a resource field counts as base 1 */
+export const cpAt = (id: string | null, lvl: number) => (lvl > 0 ? Math.round((id ? CP[id] ?? 0 : 1) * 1.2 ** lvl) : 0);
+
+export type Role = 'off' | 'def' | 'sup' | 'cp';
 export interface BVillage { id: string; name: string; tribe: string; layout: string; role: Role; cap: boolean; f: number[][]; b: Record<string, number>; skip?: string[] }
 /** a template step: [building, level] · ['f', n] all fields · ['f1', n, type?] one field · ['ft', type, n] all of one type */
 type TStep = [string, number] | ['f1', number, number] | ['ft', string, number];
@@ -47,12 +56,15 @@ type TStep = [string, number] | ['f1', number, number] | ['ft', string, number];
 //  - offence ("Operational hammer"): barracks, stable and workshop running non-stop, smithy, tournament square, hospital; no great barracks/stable
 //  - defence ("Defensive play"): infantry bulk, about 1 stable per 3–4 barracks (Romans none), tournament square ~15, hospital, high wall
 //  - support / economy: storage, marketplace 20, trade office, academy, town hall for celebrations, cheap culture-point buildings
+//  - culture points (our own order): cheapest culture points first by resources per point (Kirilloid's costs): embassy, marketplace, academy and
+//    cranny early, town hall 1 for celebrations, then main building 20 and embassy / marketplace / academy 15, economy, and those three to 20
 //  - capital: main building 20 first, fields above 10, stonemason's lodge, palace
 function bldTemplate(role: Role, tribe: number, cap: boolean, crop: number): TStep[] {
   const settle = tribe === 7 && !cap ? 'cc' : cap ? 'pal' : 'res', c15 = crop >= 15;
   const res3: TStep[] = c15 ? [['gm', 3]] : [['sm', 3], ['by', 3], ['fo', 3], ['gm', 3]];
   const res5: TStep[] = c15 ? [['gm', 5], ['bk', 5]] : [['sm', 5], ['by', 5], ['fo', 5], ['gm', 5], ['bk', 5]];
   const T: TStep[] = [['mb', 3], ['f', 1], ['mb', 5], ['f', 2], ['rp', 1], ['f1', 5, 3], ['wh', 3], ['gr', 2], ['mb', 10], ['mkt', 1], [settle, 1], ['wh', 5], ['gr', 3]];
+  if (role === 'cp') T.push(['emb', 5], ['mkt', 5], ['cr', 3], ['aca', 5]);
   if (cap) T.push(['mb', 15], ['f', 5], ['mb', 20], ['wh', 8], ['gr', 8]);
   else T.push(['mb', 14], ['wh', 8], ['gr', 5], ['f', 5], ['mb', 15]);
   const eco: TStep[] = [['f', 8], ['f1', 10] as TStep, ...res3, ['wh', 12], ['gr', 10], ['f', 9], ['f', 10], ...res5];
@@ -71,6 +83,11 @@ function bldTemplate(role: Role, tribe: number, cap: boolean, crop: number): TSt
     ['bar', 15], ['smi', 15], ...when(tribe !== 1, [['sta', 5]]), ['wall', 15], ['wh', 15], ['gr', 15], ['rp', 15], ['ts', 10], ['hos', 5],
     ['bar', 20], ['smi', 20], ...when(tribe !== 1, [['sta', 10]]), ['ts', 15], ['hos', 10], ['wall', 20], [settle, 10],
     ...when(tribe === 6, [['ww', 15]]), ...when(tribe === 3, [['trap', 20]]), ['wh', 20], ['gr', 20], ['hos', 15], ...when(tribe === 6, [['ww', 20]]));
+  else if (role === 'cp') T.push(
+    ['mkt', 10], ['aca', 10], ['th', 1], ['emb', 10], ['cr', 10], ['f', 6], ['ws', 1], ['smi', 3], ['sta', 1], ...when(!cap, [['mb', 20]]), ['f', 8],
+    ['wh', 10], ['mkt', 15], ['aca', 15], ['emb', 15], ...eco.slice(1, -res5.length),
+    ['wh', 15], ['mkt', 20], ['aca', 20], ['emb', 20], ...res5, ['gr', 15], [settle, 10], ['smi', 5], ['sta', 10], ['wall', 10], ['rp', 10], ['th', 10],
+    ['hos', 10], ['gr', 20], ['wall', 20], ['wh', 20], ['rp', 20], ['hos', 15], ['smi', 20], ['to', 10], [settle, 20]);
   else T.push(
     ...eco.slice(0, 2), ...res3, ['mkt', 5], ['emb', 1], ['f', 9], ['wh', 12], ['gr', 12], ['f', 10], ...res5, ...when(!cap, [['mb', 20]]),
     ['mkt', 10], ['aca', 10], ['th', 1], ['rp', 10], ['wall', 5], ['bar', 3], ['smi', 3], ['sta', 3], ['emb', 5],
@@ -179,4 +196,12 @@ const fMin = (v: BVillage, t: number) => { const a = fLv(v, t); return a.length 
 const fMax = (v: BVillage, t: number) => { const a = fLv(v, t); return a.length ? Math.max(...a) : 99; };
 export const stepKey = (s: Step) => (s.k === 'f' ? `f${s.t}:${s.lvl}${s.one ? 'o' : ''}` : `${s.id}:${s.lvl}`);
 export const isSkip = (v: BVillage, s: Step) => (v.skip ?? []).includes(stepKey(s));
+/** raises the village's levels to a step (on), or puts them back to where the step starts */
+export function applyStep(v: BVillage, s: Step, on: boolean) {
+  if (s.k === 'f' && s.one) { const a = fLv(v, s.t), j = a.indexOf(Math.max(...a)); a[j] = on ? Math.max(a[j], s.lvl) : Math.min(a[j], s.from); v.f[s.t] = a; }
+  else if (s.k === 'f') v.f[s.t] = fLv(v, s.t).map(l => (on ? Math.max(l, s.lvl) : Math.min(l, s.from)));
+  else v.b[s.id] = on ? Math.max(+v.b[s.id] || 0, s.lvl) : Math.min(+v.b[s.id] || 0, s.from);
+}
+/** culture points per day from the village's levels */
+export const cpDay = (v: BVillage) => Object.entries(v.b).reduce((n, [id, l]) => n + cpAt(id, +l), 0) + FT.reduce((n, _, t) => n + fLv(v, t).reduce((m, l) => m + cpAt(null, l), 0), 0);
 export const stepDone = (v: BVillage, s: Step) => (s.k === 'f' ? (s.one ? fMax(v, s.t) : fMin(v, s.t)) >= s.lvl : (+v.b[s.id] || 0) >= s.lvl);
