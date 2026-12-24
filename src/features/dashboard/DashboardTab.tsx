@@ -14,6 +14,7 @@ import { applyStep, cpDay, type BVillage, type Queue, type Role, type Step } fro
 import { editBuilder, loadBuilder } from '../builder/state';
 import { StepText } from '../builder/StepText';
 import { extraOf, fieldsLeft, nextSteps, parseSpan, queuesOf, setFest, shownQueues, QUEUE_NAME } from './model';
+import { CpForecast } from './CpForecast';
 import { loadDash } from './reminders';
 
 const ROLE: Record<Role, [string, string]> = { off: ['Offence', 'red'], def: ['Defence', 'blue'], sup: ['Support', 'teal'], cp: ['CP feeder', 'grape'] };
@@ -181,6 +182,7 @@ export function DashboardTab() {
         </Card>
         {rest.length > 0 && <Accordion variant="contained"><Accordion.Item value="rest"><Accordion.Control>Other villages ({rest.length})</Accordion.Control>
           <Accordion.Panel><Villages list={rest} extra={extra} /></Accordion.Panel></Accordion.Item></Accordion>}
+        <CpForecast list={st.v} />
       </>}
     </Stack>
   );
