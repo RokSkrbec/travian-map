@@ -24,6 +24,16 @@ export const NOTE: Record<string, string> = {
   ww: 'Egyptians: stronger oasis bonuses', brew: 'Teutons (capital): stronger attacks', gm: '+5% crop per level', bk: '+5% crop per level', sm: '+5% wood per level', by: '+5% clay per level', fo: '+5% iron per level',
 };
 
+// Apollodorus (Rise of Governors, support.travian.com/en/articles/241): in the one village where he is active, building is
+// faster, part of the cost comes back to the hero's inventory, and these buildings can go past their normal maximum.
+// Levels already built stay when he leaves. (Great warehouse and granary count too, but the builder doesn't plan them.)
+export const APO: { time: number; back: number; extra: number }[] = [
+  { time: 5, back: 2, extra: 0 }, { time: 10, back: 4, extra: 0 }, { time: 15, back: 6, extra: 1 }, { time: 20, back: 8, extra: 1 }, { time: 25, back: 10, extra: 2 },
+];
+const APO_RES = ['sm', 'by', 'fo', 'gm', 'bk'], APO_BLD = ['mb', 'wh', 'gr', ...APO_RES];
+/** highest level of a building, with the extra levels Apollodorus gives (0 when he isn't active here) */
+export const maxLv = (id: string, extra: number) => BLD[id][1] + (APO_BLD.includes(id) ? extra : 0);
+
 export type Role = 'off' | 'def' | 'sup';
 export interface BVillage { id: string; name: string; tribe: string; layout: string; role: Role; cap: boolean; f: number[][]; b: Record<string, number>; skip?: string[] }
 /** a template step: [building, level] · ['f', n] all fields · ['f1', n, type?] one field · ['ft', type, n] all of one type */
@@ -71,6 +81,21 @@ function bldTemplate(role: Role, tribe: number, cap: boolean, crop: number): TSt
     ...when(!c15, [['f', 15]]), ['ft', 'crop', c15 ? 20 : 18]);
   return T;
 }
+/**
+ * Adds the levels past the maximum: storage right after its level 20; the main building and the resource buildings once the
+ * resource buildings are at 5 (they are finished last in the economy part), or after main building 20 when that comes later.
+ */
+function withExtra(T: TStep[], extra: number): TStep[] {
+  if (!extra) return T;
+  const eco = T.findLastIndex(s => APO_RES.includes(s[0]) && s[1] === 5), mb = T.findIndex(s => s[0] === 'mb' && s[1] === 20), out: TStep[] = [];
+  T.forEach((s, i) => {
+    out.push(s);
+    if ((s[0] === 'wh' || s[0] === 'gr') && s[1] === 20) out.push([s[0], 20 + extra]);
+    if (i === eco) for (let n = 1; n <= extra; n++) for (const id of APO_RES) if (T.some(x => x[0] === id)) out.push([id, 5 + n]);
+    if (mb >= 0 && i === Math.max(mb, eco)) out.push(['mb', 20 + extra]);
+  });
+  return out;
+}
 export const layoutCounts = (l: string) => l.split('-').map(Number);
 
 export type Step =
@@ -78,18 +103,18 @@ export type Step =
   | { k: 'b'; id: string; lvl: number; from: number; why?: string };
 
 /** the template as single steps; prerequisites are put in front of what needs them */
-export function bldPlan(v: BVillage): Step[] {
+export function bldPlan(v: BVillage, extra = 0): Step[] {
   const cnt = layoutCounts(v.layout), crop = cnt[3], order = crop >= 9 ? [3, 0, 1, 2] : [0, 1, 2, 3], tribe = +v.tribe, fmax = v.cap ? 20 : 10;
   const sim = { f: cnt.map((n): number => (n ? 0 : 99)), hi: cnt.map((n): number => (n ? 0 : 99)), b: { mb: 1 } as Record<string, number> }, steps: Step[] = [];
   // all fields of a type to n / the best field of a type to n (one-field steps are only needed while not all fields are there yet)
   const fstep = (t: number, n: number) => { n = Math.min(n, fmax); if (!cnt[t] || sim.f[t] >= n) return; steps.push({ k: 'f', t, lvl: n, from: sim.f[t] }); sim.f[t] = n; sim.hi[t] = Math.max(sim.hi[t], n); };
   const ostep = (t: number, n: number, why?: string) => { n = Math.min(n, fmax); if (!cnt[t] || sim.hi[t] >= n) return; if (cnt[t] === 1) return fstep(t, n); steps.push({ k: 'f', t, lvl: n, one: true, from: sim.hi[t], why }); sim.hi[t] = n; };
   const bstep = (id: string, lvl: number, why?: string) => {
-    const B = BLD[id]; lvl = Math.min(lvl, B[1]); if ((sim.b[id] || 0) >= lvl) return;
+    const B = BLD[id]; lvl = Math.min(lvl, maxLv(id, extra)); if ((sim.b[id] || 0) >= lvl) return;
     for (const [p, pl] of Object.entries(B[2])) { if (p.startsWith('f:')) ostep(FT.findIndex(f => f[0] === p.slice(2)), pl, bName(id, tribe)); else bstep(p, pl, bName(id, tribe)); }
     steps.push({ k: 'b', id, lvl, from: sim.b[id] || 0, why }); sim.b[id] = lvl;
   };
-  for (const s of bldTemplate(v.role, tribe, v.cap, crop)) {
+  for (const s of withExtra(bldTemplate(v.role, tribe, v.cap, crop), extra)) {
     if (s[0] === 'f') for (const t of order) fstep(t, s[1] as number);
     else if (s[0] === 'f1') for (const t of s.length > 2 ? [s[2] as number] : order) ostep(t, s[1] as number);
     else if (s[0] === 'ft') fstep(FT.findIndex(f => f[0] === s[1]), s[2] as number);

@@ -6,19 +6,21 @@ import {
 import { IconPlus } from '@tabler/icons-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useStored } from '../../data/storage';
+import { useWorld } from '../../data/worldIndex';
 import { askConfirm } from '../../lib/confirm';
 import { TRIBES } from '../../map/colors';
 import {
-  BLD, FT, LAYOUTS, NOTE, SLOTS, bName, bldParse, bldPlan, fLv, fieldDigits, isSkip, layoutCounts, newVillage, stepDone, stepKey,
+  APO, BLD, FT, LAYOUTS, NOTE, SLOTS, bName, bldParse, bldPlan, fLv, fieldDigits, isSkip, layoutCounts, maxLv, newVillage, stepDone, stepKey,
   type BVillage, type Role, type Step,
 } from './plan';
 
-interface BState { cur: string; v: BVillage[] }
+/** apo: the village where Apollodorus is active (he can only be in one) and his level, which is the same everywhere */
+interface BState { cur: string; v: BVillage[]; apo?: { at: string; lvl: number } }
 const LAYOUT_NOTE: Record<string, string> = { '1-1-1-15': ' (15c)', '3-3-3-9': ' (9c)' };
 const BIDI = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 const load = (raw: unknown): BState => {
   const s = (raw ?? {}) as Partial<BState>;
-  if (Array.isArray(s.v) && s.v.length) return { cur: s.cur || s.v[0].id, v: s.v };
+  if (Array.isArray(s.v) && s.v.length) return { cur: s.cur || s.v[0].id, v: s.v, apo: s.apo };
   const v = newVillage(); return { cur: v.id, v: [v] };
 };
 const StepText = ({ s, tribe }: { s: Step; tribe: number }) => s.k === 'f'
@@ -26,12 +28,15 @@ const StepText = ({ s, tribe }: { s: Step; tribe: number }) => s.k === 'f'
   : <><b>{bName(s.id, tribe)}</b> to level {s.lvl}</>;
 
 export function BuilderTab() {
-  const [st, setSt] = useStored('builder', load);
+  const w = useWorld(), [st, setSt] = useStored('builder', load);
   const v = st.v.find(x => x.id === st.cur) ?? st.v[0], tribe = +v.tribe;
   const [hideDone, setHideDone] = useState(false), [text, setText] = useState(''), [msg, setMsg] = useState<ReactNode>(null);
   const edit = (f: (v: BVillage, s: BState) => void) => setSt(s => { const n = structuredClone(s); f(n.v.find(x => x.id === n.cur) ?? n.v[0], n); return n; });
 
-  const steps = useMemo(() => bldPlan(v), [v]);
+  const apoLv = Math.min(5, Math.max(1, st.apo?.lvl ?? 1)), apoOn = st.apo?.at === v.id, apo = APO[apoLv - 1], extra = apoOn ? apo.extra : 0;
+  const apoElse = !apoOn && st.v.find(x => x.id === st.apo?.at);
+  const setApo = (at: string, lvl: number) => setSt(s => ({ ...s, apo: { at, lvl } }));
+  const steps = useMemo(() => bldPlan(v, extra), [v, extra]);
   const done = steps.map(s => stepDone(v, s)), skip = steps.map((s, i) => !done[i] && isSkip(v, s));
   const nd = done.filter(Boolean).length, nk = skip.filter(Boolean).length, nx = steps.findIndex((_, i) => !done[i] && !skip[i]);
   const slots = new Set(steps.filter(s => s.k === 'b' && !['rp', 'wall'].includes(s.id)).map(s => (s.k === 'b' ? s.id : ''))).size;
@@ -81,11 +86,11 @@ export function BuilderTab() {
           <TextInput label="Name" w={200} value={v.name} onChange={e => { const n = e.currentTarget.value; edit(x => { x.name = n; }); }}
             onBlur={() => { if (!v.name.trim()) edit(x => { x.name = 'My village'; }); }} />
           <Button variant="default" leftSection={<IconPlus size={14} />} title="Plan another village"
-            onClick={() => setSt(s => { const n = newVillage('Village ' + (s.v.length + 1)); n.tribe = v.tribe; return { cur: n.id, v: [...s.v, n] }; })}>Village</Button>
+            onClick={() => setSt(s => { const n = newVillage('Village ' + (s.v.length + 1)); n.tribe = v.tribe; return { ...s, cur: n.id, v: [...s.v, n] }; })}>Village</Button>
           <Button variant="subtle" color="red" title="Delete this village from the builder"
             onClick={async () => {
               if (!await askConfirm(`Delete "${v.name}" and its levels from this browser?`, { ok: 'Delete' })) return;
-              setSt(s => { const rest = s.v.filter(x => x.id !== v.id), list = rest.length ? rest : [newVillage()]; return { cur: list[0].id, v: list }; });
+              setSt(s => { const rest = s.v.filter(x => x.id !== v.id), list = rest.length ? rest : [newVillage()]; return { ...s, cur: list[0].id, v: list }; });
             }}>Delete</Button>
         </Group>
         <Group gap="sm" align="flex-end" mt="sm" wrap="wrap">
@@ -98,6 +103,17 @@ export function BuilderTab() {
           <Checkbox size="xs" label="capital" checked={v.cap} onChange={e => { const c = e.currentTarget.checked; edit(x => { x.cap = c; }); }} mb={6}
             title="Capital: main building 20 first, a palace instead of a residence, fields past level 10 (croplands highest), stonemason’s lodge; Teutons also get a brewery in an offence capital" />
         </Group>
+        {(w.info.id.startsWith('rog.') || apoOn) && (
+          <Group gap="sm" mt="sm" wrap="wrap">
+            <Checkbox size="xs" label="Apollodorus active here" checked={apoOn} onChange={e => setApo(e.currentTarget.checked ? v.id : '', apoLv)}
+              title="Governor of the Rise of Governors worlds. He can be active in one village at a time." />
+            {apoOn && <Select size="xs" w={110} aria-label="Apollodorus level" allowDeselect={false} value={String(apoLv)} data={APO.map((_, i) => ({ value: String(i + 1), label: `Level ${i + 1}` }))}
+              onChange={l => l && setApo(v.id, +l)} />}
+            <Text fz="xs" c="dimmed">{apoOn
+              ? `${apo.extra ? `+${apo.extra} max level: main building, warehouse and granary ${20 + apo.extra}, resource buildings ${5 + apo.extra}` : 'no extra levels before level 3'} · building time −${apo.time}% · ${apo.back}% of the cost back to the hero`
+              : apoElse ? `now in ${apoElse.name}; ticking moves him here` : 'governor: extra levels for the main building, storage and resource buildings'}</Text>
+          </Group>
+        )}
         <Stack gap={4} mt="md">
           <Progress.Root size="lg">
             <Progress.Section value={(100 * nd) / steps.length} color="green" />
@@ -131,6 +147,7 @@ export function BuilderTab() {
                 <Table.Td ta="right" c="dimmed">{i + 1}</Table.Td>
                 <Table.Td>
                   {s.k === 'f' && <Badge size="xs" variant="light" color="yellow" mr={6}>fields</Badge>}<StepText s={s} tribe={tribe} /> <Text span fz="xs" c="dimmed">from {s.from}</Text>
+                  {s.k === 'b' && s.lvl > BLD[s.id][1] && <Badge size="xs" variant="light" color="violet" tt="none" ml={6}>Apollodorus</Badge>}
                   {done[i] && <Badge size="xs" color="green" variant="light" ml={6}>✓ done</Badge>}{skip[i] && <Badge size="xs" color="gray" variant="light" ml={6}>skipped</Badge>}
                 </Table.Td>
                 <Table.Td><Text fz="xs" c="dimmed">{s.why ? `for ${s.why}` : s.k === 'b' && NOTE[s.id] && s.from === 0 ? NOTE[s.id] : ''}</Text></Table.Td>
@@ -155,11 +172,12 @@ export function BuilderTab() {
                 </Group>) : null; })}
             </Stack>
             <SimpleGrid cols={{ base: 2, sm: 3, md: 4 }} spacing="xs" mt="md">
-              {ids.map(id => (
-                <Group key={id} gap={6} wrap="nowrap" justify="space-between"><Text fz="sm" truncate>{bName(id, tribe)}</Text>
-                  <NumberInput size="xs" w={64} min={0} max={BLD[id][1]} value={+v.b[id] || 0}
-                    onChange={val => edit(y => { y.b[id] = Math.max(0, Math.min(BLD[id][1], Math.round(+val || 0))); })} /></Group>
-              ))}
+              {ids.map(id => {
+                const top = Math.max(maxLv(id, extra), +v.b[id] || 0);   // levels he added stay after he leaves
+                return <Group key={id} gap={6} wrap="nowrap" justify="space-between"><Text fz="sm" truncate>{bName(id, tribe)}</Text>
+                  <NumberInput size="xs" w={64} min={0} max={top} value={+v.b[id] || 0}
+                    onChange={val => edit(y => { y.b[id] = Math.max(0, Math.min(top, Math.round(+val || 0))); })} /></Group>;
+              })}
             </SimpleGrid>
             <Button mt="md" variant="subtle" color="red" onClick={async () => {
               if (await askConfirm('Set every level of this village back to a new village (main building 1, rest 0)?', { ok: 'Reset levels' })) edit(x => { x.f = [[], [], [], []]; x.b = { mb: 1 }; });
