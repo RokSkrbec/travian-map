@@ -5,9 +5,11 @@ import { useStored } from '../../data/storage';
 import { fmt, hms } from '../../lib/format';
 import { toScreen, type MapLayer, type View } from '../../map/render';
 import { RES, active, clockOf, loadTrade, trips, type Trip } from './model';
+import { useFindTargets } from './targets';
 
 export function useTradeLayer(): MapLayer | null {
-  const [trd] = useStored('trade', loadTrade);
+  const [trd, setTrd] = useStored('trade', loadTrade);
+  useFindTargets(trd, setTrd);
   const [tick, setTick] = useState(0);
   const on = !!trd.map && Object.keys(trd.v).length > 0;
   // the merchants move: redraw every 2 s

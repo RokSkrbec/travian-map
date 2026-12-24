@@ -11,6 +11,7 @@ import { useWorld } from '../../data/worldIndex';
 import { askConfirm } from '../../lib/confirm';
 import { fmt, hms, plural, xyKey } from '../../lib/format';
 import { RES, active, clockOf, groupKey, hm, loadTrade, nextArrival, parseTrade, startTimes, sum4, trips, type TradeData, type TradeRow } from './model';
+import { findTarget, useFindTargets } from './targets';
 
 const useNow = (ms: number) => {
   const [now, setNow] = useState(Date.now());
@@ -21,6 +22,7 @@ const useNow = (ms: number) => {
 export function TradeTab() {
   const w = useWorld();
   const [trd, setTrd] = useStored('trade', loadTrade);
+  useFindTargets(trd, setTrd);
   const [text, setText] = useState(''), [msg, setMsg] = useState<{ kind: 'ok' | 'warn' | 'err'; text: string } | null>(null);
   const [sel, setSel] = useState(''), [open, setOpen] = useState<Set<string>>(new Set());
   const now = useNow(1000), { clock } = clockOf(trd.tz);
@@ -32,14 +34,10 @@ export function TradeTab() {
     if (!res.routes.length) { setMsg({ kind: 'err', text: 'No trade routes found. Open Marketplace → Trade routes in the game, press ⌘A / Ctrl+A, copy and paste the whole page.' }); return; }
     const sk = res.own[res.src];
     if (!sk) { setMsg({ kind: 'err', text: "Couldn't tell which village these routes are from. Copy the whole page, including the village list on the right (⌘A / Ctrl+A)." }); return; }
-    const me = byXY.get(sk), lost: string[] = [];
+    const lost: string[] = [];
     for (const r of res.routes) {
-      r.to = res.own[r.name] || null;
-      if (!r.to) {   // not one of your villages: find it on the map by name (yours first)
-        const c = w.villages.filter(v => v.name === r.name), mine = me ? c.filter(v => v.player === me.player) : [];
-        const v = (mine.length === 1 ? mine : c.length === 1 ? c : [])[0];
-        if (v) r.to = xyKey(v.x, v.y); else lost.push(r.name);
-      }
+      r.to = res.own[r.name] || findTarget(w.villages, sk, r.name);
+      if (!r.to) lost.push(r.name);
     }
     edit(t => {
       if (res.tz != null) t.tz = res.tz;
@@ -162,7 +160,7 @@ export function TradeTab() {
             <Card withBorder key={sk}>
               <Group gap="sm" mb="xs">
                 <Title order={4}>{S.name} <Text span c="dimmed" fz="sm">({sk})</Text></Title>
-                <Text fz="xs" c="dimmed">{plural(S.routes.length, 'route')} · pasted {new Date(S.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>
+                <Text fz="xs" c="dimmed">{plural(S.routes.length, 'route')} · read {new Date(S.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</Text>
                 <Button size="compact-xs" variant="subtle" color="red" ml="auto" title="Forget this village's routes"
                   onClick={async () => { if (await askConfirm(`Forget the trade routes of ${S.name}?`, { ok: 'Forget' })) edit(t => { delete t.v[sk]; }); }}>Remove</Button>
               </Group>
