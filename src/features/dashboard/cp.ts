@@ -35,9 +35,6 @@ export interface Seen { at: number; pct: number; slots: number; day?: number; ne
  *  helm, worn: the hero's culture helmet, its points a day and the hours a day it is on (it gets swapped for training or health)
  *  bar: what the game's bar measures, all points ('all') or those since the last slot ('step') · seen: readings to take over */
 export interface CpState { total: number | null; at: number; slots: number | null; day: number | null; helm?: number; worn?: number; bar?: 'all' | 'step'; seen?: Seen[] }
-/** points a day of the culture helmets: 100/400/1600 on x1, half on x3 (support.travian.com/articles/93). Other speeds aren't listed, so
- *  all are offered and the item says which it is. */
-export const CP_HELMETS = [25, 50, 100, 200, 400, 800, 1600];
 /** what the helmet gives a day on average */
 export const helmDay = (s: CpState) => ((s.helm ?? 0) * (s.worn ?? 24)) / 24;
 export const loadCp = (raw: unknown): CpState => ({ total: null, at: 0, slots: null, day: null, ...(raw as Partial<CpState> | null) });
