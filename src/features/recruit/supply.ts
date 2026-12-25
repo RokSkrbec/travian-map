@@ -29,7 +29,9 @@ export const isPlace = (q: Queue): q is Place => q !== 'h';
 export const kindOf = (p: Place) => (p === 'gb' ? 'b' : p === 'gs' ? 's' : p);
 
 /** units: by unit name, so they outlive a change in the unit tables · great: levels of the great buildings, which the builder doesn't plan */
-export interface VSupply { units?: Partial<Record<Place, string>>; great?: Partial<Record<'gb' | 'gs', number>>; prod?: (number | null)[] }
+export interface VSupply { units?: Partial<Record<Place, string>>; great?: Partial<Record<'gb' | 'gs', number>>; prod?: (number | null)[];
+  /** when the crop production was read or typed in: troops trained since then eat on top of it */
+  at?: number }
 export interface SupplySettings {
   view: 'one' | 'all';
   v: Record<string, VSupply>;
@@ -38,10 +40,11 @@ export interface SupplySettings {
   helm: { at: string; inf: number; cav: number }; // the village where the hero wears a training helmet ('' = nowhere)
   art: number; artAt: string;                     // Trainer's Talent: time multiplier, and its village ('' = all)
   ally: number;                                   // alliance recruitment level
+  days: number;                                   // how far the crop forecast looks ahead
 }
 export const loadSupply = (raw: unknown): SupplySettings => {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Partial<SupplySettings>;
-  return { view: 'one', gold: false, routes: true, art: 1, artAt: '', ally: 0, ...o, v: o.v ?? {}, helm: { at: '', inf: 0, cav: 0, ...o.helm } };
+  return { view: 'one', gold: false, routes: true, art: 1, artAt: '', ally: 0, days: 7, ...o, v: o.v ?? {}, helm: { at: '', inf: 0, cav: 0, ...o.helm } };
 };
 
 export const levelOf = (v: BVillage, p: Place, s: VSupply) => (p === 'gb' || p === 'gs' ? s.great?.[p] ?? 20 : +v.b[BLDG[p]] || 0);
@@ -50,15 +53,23 @@ export function unitOf(v: BVillage, p: Place, s: VSupply) {
   return units.find(u => u.name === s.units?.[p]) ?? units.find(u => start.includes(u.name)) ?? units[0];
 }
 
-export interface QueueCost { place: Place; unit: string; lvl: number; perDay: number; cost: Res4 }
+/** Romans' horse drinking trough (support article 81): cavalry trains 1% faster per level, and each kind eats 1 less from a level on */
+const TROUGH: Record<string, number> = { 'Equites Legati': 10, 'Equites Imperatoris': 15, 'Equites Caesaris': 20 };
+const troughOf = (v: BVillage) => (+v.tribe === 1 ? Math.min(20, +v.b.hdt || 0) : 0);
+
+/** upkeep: crop per hour one unit eats */
+export interface QueueCost { place: Place; unit: string; lvl: number; perDay: number; upkeep: number; cost: Res4 }
 /** resources per hour to keep one village's queues running without a break */
-export function queueCosts(v: BVillage, set: SupplySettings, speed: number): QueueCost[] {
+export const queueCosts = (v: BVillage, set: SupplySettings, speed: number): QueueCost[] => trainCosts(v, set, speed).filter(q => q.kept);
+/** the same for every queue that is kept full or still running */
+export function trainCosts(v: BVillage, set: SupplySettings, speed: number): (QueueCost & { kept: boolean })[] {
   const s = set.v[v.id] ?? {}, helm = set.helm.at === v.id ? set.helm : { inf: 0, cav: 0 };
-  return PLACES.filter(p => queuesOf(v).includes(p)).map(place => {
+  const kept = queuesOf(v), hdt = troughOf(v);
+  return PLACES.filter(p => kept.includes(p) || v.train?.[p]).map(place => {
     const u = unitOf(v, place, s), lvl = levelOf(v, place, s);
     const t = unitTime({ lv: { [place]: lvl } as RecruitSettings['lv'], helmInf: helm.inf, helmCav: helm.cav, art: !set.artAt || set.artAt === v.id ? set.art : 1, ally: set.ally } as RecruitSettings, u, place, speed);
-    const n = t ? 3600 / t : 0;
-    return { place, unit: u.name, lvl, perDay: n * 24, cost: u.c.map(c => c * costMult(place) * n) as Res4 };
+    const n = t ? 3600 / (t * (u.b === 's' ? 1 - hdt / 100 : 1)) : 0;
+    return { place, kept: kept.includes(place), unit: u.name, lvl, perDay: n * 24, upkeep: u.u - (hdt >= (TROUGH[u.name] ?? 99) ? 1 : 0), cost: u.c.map(c => c * costMult(place) * n) as Res4 };
   });
 }
 

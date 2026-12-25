@@ -11,6 +11,7 @@ import { editBuilder, loadBuilder } from '../builder/state';
 import { queuesOf } from '../dashboard/model';
 import { loadTrade } from '../trade/model';
 import { ARTIFACTS, HELMETS, PLACE_NAME, RES_NAMES, tribeOf, type Place, type Res4 } from './model';
+import { CropCard } from './CropCard';
 import { covered, isPlace, kindOf, planSupply, type QueueCost, type Send, type SupplySettings, type VPlan, type VSupply } from './supply';
 
 const RES_COL = ['#a0703c', '#c0603a', '#8a8f99', '#d8b43a'];
@@ -61,6 +62,7 @@ export function SupplyPlanner({ s, setS }: { s: SupplySettings; setS: (f: (o: Su
       <Account plan={plan} />
       <Sends plan={plan} training={training} hasRoutes={hasRoutes && s.routes} />
     </>}
+    <CropCard plans={plan.list} s={s} speed={speed} setDays={days => up({ days })} />
     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">{[...training, ...rest].map(p => <VillageCard key={p.v.id} p={p} s={s.v[p.v.id] ?? {}} edit={f => edit(p.v.id, f)} />)}</SimpleGrid>
     <Text fz="xs" c="dimmed">
       Grey production numbers are estimates from the levels in the Village builder; they leave out oases and the hero, and the crop your troops eat. Type in the numbers from the game to replace them, crop as the game shows it.
@@ -111,7 +113,7 @@ function Sends({ plan, training, hasRoutes }: { plan: ReturnType<typeof planSupp
 
 function VillageCard({ p, s, edit }: { p: VPlan; s: VSupply; edit: (f: (v: VSupply) => VSupply) => void }) {
   const q = queuesOf(p.v), short = shortOf(p.left), fixed = short.length > 0 && !shortOf(p.after).length;
-  const setProd = (k: number, x: string | number) => edit(o => { const prod = [0, 1, 2, 3].map(i => o.prod?.[i] ?? null); prod[k] = x === '' || !Number.isFinite(+x) ? null : Math.round(+x); return { ...o, prod: prod.some(n => n != null) ? prod : undefined }; });
+  const setProd = (k: number, x: string | number) => edit(o => { const prod = [0, 1, 2, 3].map(i => o.prod?.[i] ?? null); prod[k] = x === '' || !Number.isFinite(+x) ? null : Math.round(+x); return { ...o, prod: prod.some(n => n != null) ? prod : undefined, at: k === 3 ? (prod[3] == null ? undefined : Date.now()) : o.at }; });
   const pick = (a: string[]) => editBuilder(st => { const v = st.v.find(x => x.id === p.v.id); if (v) v.queue = [...PLACES.filter(x => a.includes(x)), ...(queuesOf(v).includes('h') ? ['h' as Queue] : [])]; });
   const row = (label: string, r: Res4, f: (n: number) => string, bold = false) => <Table.Tr fw={bold ? 700 : undefined}><Table.Td>{label}</Table.Td>{r.map((n, k) => <Table.Td key={k} ta="right" c={bold && n <= -1 ? 'red' : undefined}>{f(n)}</Table.Td>)}</Table.Tr>;
   return (
