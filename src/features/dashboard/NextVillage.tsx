@@ -1,6 +1,6 @@
 // The way to the next village slots: a bar for the nearest one (points now, queued celebrations, what daily points still have to
 // bring) and a timeline with the next three.
-import { ActionIcon, Box, Button, Card, Group, NumberInput, Popover, Select, Stack, Text, Timeline, Title, Tooltip } from '@mantine/core';
+import { ActionIcon, Box, Button, Card, Group, NumberInput, Popover, Stack, Text, Timeline, Title, Tooltip } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import { IconPencil } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
@@ -8,7 +8,7 @@ import { useStored } from '../../data/storage';
 import { useWorld } from '../../data/worldIndex';
 import { ago, fmt, pad, plural } from '../../lib/format';
 import { cpDay, type BVillage } from '../builder/plan';
-import { CP_HELMETS, MAX_VILLAGES, cpNeed, cpTime, helmDay, jumps, loadCp, reach, takeSeen, type CpState, type Jump } from './cp';
+import { MAX_VILLAGES, cpNeed, cpTime, helmDay, jumps, loadCp, reach, takeSeen, type CpState, type Jump } from './cp';
 
 const HAVE = 'var(--mantine-primary-color-filled)', QUEUED = 'var(--mantine-color-grape-filled)', TRACK = 'var(--mantine-color-default-border)';
 const when = (ms: number, now: number, time = true) => { const d = new Date(ms); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) }) + (time ? `, ${pad(d.getHours())}:${pad(d.getMinutes())}` : ''); };
@@ -82,8 +82,7 @@ export function NextVillage({ list }: { list: BVillage[] }) {
     <NumberInput size="xs" w={150} label="Culture points now" min={0} thousandSeparator="," hideControls value={known ? Math.round(cp) : ''} onChange={v => { const total = num(v); if (total !== (known ? Math.round(cp) : null)) { const at = Date.now(); setNow(at); setS(o => ({ ...o, total, at })); } }} />
     <NumberInput size="xs" w={110} label="Village slots" min={1} max={MAX_VILLAGES} value={slots} onChange={v => { const n = num(v); if (n && n !== slots) change({ slots: Math.min(n, MAX_VILLAGES) }); }} />
     <NumberInput size="xs" w={150} label="Villages' points a day" min={0} thousandSeparator="," hideControls placeholder={fmt(guess)} description={s.day == null ? 'builder estimate' : undefined} inputWrapperOrder={['label', 'input', 'description']} value={s.day ?? ''} onChange={v => { const d = num(v); if (d !== s.day) change({ day: d }); }} />
-    <Select size="xs" w={150} label="Hero's culture helmet" allowDeselect={false} comboboxProps={{ withinPortal: false }} value={String(helm)} onChange={v => change({ helm: +(v ?? 0) })}
-      data={[{ value: '0', label: 'None' }, ...CP_HELMETS.map(n => ({ value: String(n), label: `+${fmt(n)} a day` }))]} />
+    <NumberInput size="xs" w={150} label="Hero's culture helmet" min={0} thousandSeparator="," hideControls allowDecimal={false} placeholder="points a day" value={helm || ''} onChange={v => { const h = num(v) ?? 0; if (h !== helm) change({ helm: h }); }} />
     {helm > 0 && <NumberInput size="xs" w={110} label="Hours worn a day" min={0} max={24} clampBehavior="strict" allowDecimal={false} value={worn} onChange={v => { const h = num(v); if (h != null && h !== worn) change({ worn: Math.min(24, h) }); }} />}
   </Group>;
   const key = (color: string, label: string, value: string) => <Group gap={6} wrap="nowrap" align="flex-start"><Box w={10} h={10} mt={4} bg={color} style={{ borderRadius: 2, flexShrink: 0 }} /><Text fz="xs"><b>{value}</b> <Text span c="dimmed" inherit>{label}</Text></Text></Group>;
