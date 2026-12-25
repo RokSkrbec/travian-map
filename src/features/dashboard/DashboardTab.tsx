@@ -17,6 +17,7 @@ import { StepText } from '../builder/StepText';
 import { extraOf, fieldsLeft, nextSteps, festEnd, parseSpan, queuesOf, setFest, shownQueues, QUEUE_NAME } from './model';
 import { GREAT_FROM, festOf, loadCp, type FestKind } from './cp';
 import { CheapestCp } from './CheapestCp';
+import { GoingAway } from './GoingAway';
 import { NextVillage } from './NextVillage';
 import { loadDash } from './reminders';
 
@@ -187,6 +188,7 @@ export function DashboardTab() {
         </Alert>
       ) : <>
         <Summary all={st.v} />
+        <GoingAway st={st} />
         <NextVillage list={st.v} />
         <CheapestCp st={st} />
         <Reminder />
