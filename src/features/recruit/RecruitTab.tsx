@@ -12,6 +12,8 @@ import {
   ARTIFACTS, HELMETS, PERIODS, PLACE_NAME, RES_NAMES, costMult, normSettings, placesFor, tribeOf, unitTime,
   type Place, type RecruitSettings, type Res4,
 } from './model';
+import { SupplyPlanner } from './SupplyPlanner';
+import { loadSupply } from './supply';
 
 const RES_COL = ['#a0703c', '#c0603a', '#8a8f99', '#d8b43a'];
 interface Calc { time: number | null; n: number; res: Res4; up: number }
@@ -25,6 +27,20 @@ function rebalance(rows: RecruitSettings['rows'], place: Place) {
 }
 
 export function RecruitTab() {
+  const [s, setS] = useStored('supply', loadSupply), all = s.view === 'all';
+  return (
+    <Stack gap="md" p="md" maw={1500} mx="auto">
+      <Group gap="sm" align="center">
+        <Title order={2}>Troop recruitment</Title>
+        <SegmentedControl size="xs" aria-label="View" value={s.view} onChange={v => setS(o => ({ ...o, view: v as typeof s.view }))} data={[{ value: 'one', label: 'Troop planner' }, { value: 'all', label: 'Supply my villages' }]} />
+        <Text fz="sm" c="dimmed">{all ? 'can your villages pay for training without a break, and what to send where' : 'how many troops your buildings train in a period, and what it costs'} · kept in this browser only</Text>
+      </Group>
+      {all ? <SupplyPlanner s={s} setS={setS} /> : <Planner />}
+    </Stack>
+  );
+}
+
+function Planner() {
   const w = useWorld(), speed = w.info.speed || 1;
   const [s, setS] = useStored('recruit', normSettings);
   const [pick, setPick] = useState<string | null>(null);
@@ -69,12 +85,7 @@ export function RecruitTab() {
   }));
 
   return (
-    <Stack gap="md" p="md" maw={1500} mx="auto">
-      <Group gap="sm" align="baseline">
-        <Title order={2}>Troop recruitment</Title>
-        <Text fz="sm" c="dimmed">how many troops your buildings train in a period, and what it costs · kept in this browser only</Text>
-      </Group>
-
+    <>
       <Card withBorder>
         <Group gap="sm" align="flex-end" wrap="wrap">
           <Select label="Tribe" w={150} allowDeselect={false} value={String(s.tribe)} data={TRIBE_OPTS}
@@ -172,7 +183,7 @@ export function RecruitTab() {
       </Card>
 
       {rows.length > 0 && <Totals rows={rows.map(r => (secs: number) => calc(r, secs))} total={total} />}
-    </Stack>
+    </>
   );
 }
 

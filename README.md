@@ -102,6 +102,13 @@ Everywhere coordinates are typed (Go to on the Map tab, From under Potential far
 
 Plans troop training: pick the tribe, the barracks, stable and workshop levels (and the great barracks or great stable if you use them), the hero helmets, the Trainer's Talent artifact and the alliance recruitment bonus, then add units. For 1 hour, 24 hours, 3 days or a week it shows how many of each unit the buildings train and the wood, clay, iron and crop needed, per unit and in total, plus the crop upkeep of the new troops. Units in the same building share its time (equal shares by default, editable). Training time = base time ÷ server speed (of the world picked at the top) × 0.9^(level − 1) × helmet × artifact × alliance bonus; the great buildings have their own queue and cost 3×. The settings stay in the browser.
 
+**Supply my villages** (the switch at the top of the tab) works with the villages of the Village builder. It adds up what their training queues cost per hour, sets it against what the villages make and what the saved trade routes move, and shows how much of the time the account can keep every queue running, which villages are short of what, and what to send every hour from which village, with the travel time and the merchants it takes.
+
+- Queues are the ones under "Keep queued" on the Dashboard; the unit in each can be changed. Great barracks and great stable count as level 20 until changed.
+- Production is estimated from the field and resource building levels with Travian's own tables (support article 33), without oases, the hero and the crop troops eat. Typing in the game's numbers replaces the estimate. A village whose crop is only estimated is never asked to send crop, and its spare crop isn't counted.
+- Sends go from the nearest village with something over, never more than it has over or its free merchants can carry. Merchant loads come from the tribe and trade office, or from the saved routes when those carry more (alliance bonus); merchant speed is measured on the saved routes, else the troop speed of the world is used.
+- Buildings, celebrations and healing are not counted.
+
 ## Light and dark theme
 
 The ☀ / ☾ button in the top bar switches the whole page, including the map, between dark and light. The choice is saved in the browser; the first visit follows the system setting.
