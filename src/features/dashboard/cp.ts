@@ -32,8 +32,14 @@ export const cpNeed = (villages: number, speed: number) => { const n = NEED[spee
  *  next: when the game expects the next slot, its clock read as if it were UTC (ms) */
 export interface Seen { at: number; pct: number; slots: number; day?: number; next?: number | null }
 /** total: culture points at `at` (ms) · slots: villages allowed at that time · day: CP a day, null = the builder's estimate
+ *  helm, worn: the hero's culture helmet, its points a day and the hours a day it is on (it gets swapped for training or health)
  *  bar: what the game's bar measures, all points ('all') or those since the last slot ('step') · seen: readings to take over */
-export interface CpState { total: number | null; at: number; slots: number | null; day: number | null; bar?: 'all' | 'step'; seen?: Seen[] }
+export interface CpState { total: number | null; at: number; slots: number | null; day: number | null; helm?: number; worn?: number; bar?: 'all' | 'step'; seen?: Seen[] }
+/** points a day of the culture helmets: 100/400/1600 on x1, half on x3 (support.travian.com/articles/93). Other speeds aren't listed, so
+ *  all are offered and the item says which it is. */
+export const CP_HELMETS = [25, 50, 100, 200, 400, 800, 1600];
+/** what the helmet gives a day on average */
+export const helmDay = (s: CpState) => ((s.helm ?? 0) * (s.worn ?? 24)) / 24;
 export const loadCp = (raw: unknown): CpState => ({ total: null, at: 0, slots: null, day: null, ...(raw as Partial<CpState> | null) });
 
 const HOUR = 36e5, DAY = 864e5;
@@ -45,7 +51,8 @@ export function takeSeen(s: CpState, r: Seen, speed: number, tz: number): CpStat
   const total = { all: need * r.pct, step: prev + (need - prev) * r.pct };
   let bar = need * r.pct < prev * 0.999 ? 'step' as const : s.bar;
   if (r.next && day) {
-    const left = r.next - tz * HOUR - r.at, off = (k: 'all' | 'step') => Math.abs(((need - total[k]) / day) * DAY - left), best = off('all') < off('step') ? 'all' : 'step';
+    const left = r.next - tz * HOUR - r.at, // the game doesn't say whether its date counts the helmet, so either will do
+      off = (k: 'all' | 'step') => Math.min(...[day, day + (s.helm ?? 0)].map(d => Math.abs(((need - total[k]) / d) * DAY - left))), best = off('all') < off('step') ? 'all' : 'step';
     if (bar !== 'step' || off(best) < off(bar) / 4) bar = off(best) <= 1.5 * HOUR + left * 0.05 ? best : undefined;
     if (!bar) return { ...base, bar, total: Math.max(prev, Math.min(need, Math.round(need - (day * left) / DAY))), at: r.at };
   }
