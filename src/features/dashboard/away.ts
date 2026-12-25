@@ -5,6 +5,7 @@ import type { Village } from '../../data/world';
 import { xyKey } from '../../lib/format';
 import type { BVillage, Queue } from '../builder/plan';
 import type { Res4 } from '../recruit/model';
+import { eaten, feedsOf } from '../recruit/crop';
 import { estimate, isPlace, queueCosts, type SupplySettings } from '../recruit/supply';
 import { active, clockOf, type TradeData } from '../trade/model';
 import { festEnd, queuesOf } from './model';
@@ -39,7 +40,7 @@ export function flows(trd: TradeData, xy: string, from: number, to: number): Flo
 
 export interface Store { now: number; end: number; full: number | null; lost: number; empty: number | null }
 /** one resource from its reading to the end of the absence; full, empty and lost only count from `now` on */
-export function follow(start: number, at: number, rate: number, cap: number, moves: { at: number; n: number }[], now: number, until: number): Store {
+export function follow(start: number, at: number, rate: number, cap: number, moves: { at: number; n: number; eat?: boolean }[], now: number, until: number): Store {
   let x = Math.min(start, cap), t = at, lost = 0, full: number | null = null, empty: number | null = null, atNow = x;
   const seen = (when: number) => Math.max(now, when);
   const run = (to: number) => {   // steady production up to a moment
@@ -53,6 +54,7 @@ export function follow(start: number, at: number, rate: number, cap: number, mov
     if (!passed && m.at >= now) { run(Math.max(at, now)); atNow = x; passed = true; }
     run(m.at);
     if (x + m.n > cap && m.at > now) { full ??= m.at; lost += x + m.n - cap; }
+    if (x + m.n < 0 && 'eat' in m && m.eat && m.at > now) empty ??= m.at;   // eaten by new troops; a trade route just takes less
     x = Math.max(0, Math.min(cap, x + m.n));
   }
   return { now: atNow, end: x, full, lost, empty };
@@ -94,7 +96,13 @@ export function goingAway(list: BVillage[], stocks: Stocks, set: SupplySettings,
         if (n == null) return;
         const typed = prod?.[k] != null;
         if (k === 3 && !typed) { have[3] = Math.min(n, cap[3]); out.unknown.crop.push(v); return; }   // an estimate doesn't know what the troops eat
-        const f = follow(n, Math.min(s.at, now), prod?.[k] ?? est[k], cap[k], move.map(m => ({ at: m.at, n: m.k * m.res[k] })), now, until);
+        const moves: { at: number; n: number; eat?: boolean }[] = move.map(m => ({ at: m.at, n: m.k * m.res[k] }));
+        if (k === 3) {   // troops trained since the crop balance was read eat on top of it
+          const feeds = feedsOf(v, set, speed), from = Math.min(now, set.v[v.id]?.at ?? now), dt = 6e5;
+          if (feeds.some(q => q.end)) for (let t = s.at + dt; t <= until; t += dt) moves.push({ at: t, n: (-eaten(feeds, from, t - dt / 2) * dt) / 36e5, eat: true });
+          moves.sort((a, b) => a.at - b.at);
+        }
+        const f = follow(n, Math.min(s.at, now), prod?.[k] ?? est[k], cap[k], moves, now, until);
         have[k] = Math.floor(f.now);
         if (f.full != null && f.lost >= 1) issues.push({ k: 'full', at: f.full, res: k, lost: Math.round(f.lost), cap: cap[k] });
         if (k === 3 && f.empty != null) issues.push({ k: 'starve', at: f.empty });
