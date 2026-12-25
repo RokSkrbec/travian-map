@@ -7,16 +7,15 @@ import { useEffect, useState } from 'react';
 import { useStored } from '../../data/storage';
 import { useWorld } from '../../data/worldIndex';
 import { ago, fmt, pad, plural } from '../../lib/format';
-import { cpDay, type BVillage } from '../builder/plan';
-import { MAX_VILLAGES, cpNeed, cpTime, helmDay, jumps, loadCp, reach, takeSeen, type CpState, type Jump } from './cp';
+import type { BVillage } from '../builder/plan';
+import { MAX_VILLAGES, ahead as aheadOf, cpNeed, cpTime, helmDay, loadCp, reach, takeSeen, type CpState, type Jump, type Stop } from './cp';
 
 const HAVE = 'var(--mantine-primary-color-filled)', QUEUED = 'var(--mantine-color-grape-filled)', TRACK = 'var(--mantine-color-default-border)';
 const when = (ms: number, now: number, time = true) => { const d = new Date(ms); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) }) + (time ? `, ${pad(d.getHours())}:${pad(d.getMinutes())}` : ''); };
 const inTime = (ms: number) => { const h = ms / 36e5; return h < 1 ? `in ${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `in ${Math.round(h)} h` : `in ${h < 240 ? (h / 24).toFixed(1) : fmt(Math.round(h / 24))} days`; };
-const span = (ms: number) => { const m = Math.round(ms / 6e4); return m < 90 ? `${m} min` : m < 2880 ? `${+(m / 60).toFixed(1)} h` : `${+(m / 1440).toFixed(1)} days`; };
+export const span = (ms: number) => { const m = Math.round(ms / 6e4); return m < 90 ? `${m} min` : m < 2880 ? `${+(m / 60).toFixed(1)} h` : `${+(m / 1440).toFixed(1)} days`; };
 const short = (n: number) => (n >= 1e6 ? `${+(n / 1e6).toFixed(2)}M` : n >= 1e4 ? `${+(n / 1e3).toFixed(1)}k` : fmt(Math.round(n)));
 
-interface Stop { slot: number; need: number; at: number }
 const plusCp = (l: Jump[]) => `${plural(l.length, 'queued celebration')} start${l.length === 1 ? 's' : ''}, +${fmt(l.reduce((n, j) => n + j.cp, 0))} CP`;
 
 /** now, the queued celebrations and the next villages: to scale from left to right, or as a list where it is narrow */
@@ -63,12 +62,10 @@ export function NextVillage({ list }: { list: BVillage[] }) {
   }, [s.seen, setS, speed]);
   if (cpNeed(2, speed) == null) return null;   // no official list for this speed
 
-  const guess = list.reduce((n, v) => n + cpDay(v), 0), own = s.day ?? guess, helm = s.helm ?? 0, worn = s.worn ?? 24, day = own + helmDay(s), slots = s.slots ?? Math.max(1, list.length), js = jumps(list), t = Math.max(now, s.at);
-  const known = s.total != null, cp = cpTime(s, day, js, t), num = (v: string | number) => (v === '' ? null : Math.max(0, Math.round(+v || 0)));
-  let slot = slots + 1; while ((cpNeed(slot, speed) ?? Infinity) <= cp) slot++;   // reached since the last reading
+  const { guess, own, day, js, t, cp, slot, stops } = aheadOf(s, list, speed, now), helm = s.helm ?? 0, worn = s.worn ?? 24, slots = s.slots ?? Math.max(1, list.length);
+  const known = s.total != null, num = (v: string | number) => (v === '' ? null : Math.max(0, Math.round(+v || 0)));
   const need = cpNeed(slot, speed), prev = cpNeed(slot - 1, speed) ?? 0, end = known && need != null ? reach(s, day, js, need, t) : null;
   const ahead = js.filter(j => j.at > t && (end == null || j.at <= end)), queued = need == null ? 0 : Math.min(need - cp, ahead.reduce((n, j) => n + j.cp, 0)), rest = need == null ? 0 : Math.max(0, need - cp - queued);
-  const stops: Stop[] = known ? [slot, slot + 1, slot + 2].flatMap(n => { const x = cpNeed(n, speed), at = x == null ? null : reach(s, day, js, x, t); return x == null || at == null ? [] : [{ slot: n, need: x, at }]; }) : [];
   // how much sooner the helmet brings the next village, as worn and if it never came off
   const sooner = (rate: number) => {
     if (!known || !helm || need == null) return 0;

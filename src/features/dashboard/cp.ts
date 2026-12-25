@@ -71,6 +71,16 @@ export function reach(s: CpState, day: number, js: Jump[], need: number, now: nu
   }
   return cp >= need ? t : day > 0 ? t + ((need - cp) / day) * DAY : null;
 }
+export interface Stop { slot: number; need: number; at: number }
+/** what the account makes a day (without the helmet), and the next three village slots with their dates; none without a known total.
+ *  more: extra points a day from now on */
+export function ahead(s: CpState, list: BVillage[], speed: number, now: number, more = 0) {
+  const guess = list.reduce((n, v) => n + cpDay(v), 0), own = s.day ?? guess, day = own + helmDay(s), js = jumps(list), t = Math.max(now, s.at), cp = cpTime(s, day, js, t);
+  let slot = (s.slots ?? Math.max(1, list.length)) + 1; while ((cpNeed(slot, speed) ?? Infinity) <= cp) slot++;   // reached since the last reading
+  const from = { ...s, total: cp, at: t }, stops: Stop[] = s.total == null ? [] : [slot, slot + 1, slot + 2].flatMap(n => {
+    const need = cpNeed(n, speed), at = need == null ? null : reach(from, day + more, js, need, t); return need == null || at == null ? [] : [{ slot: n, need, at }]; });
+  return { guess, own, day, js, t, cp, slot, stops };
+}
 
 // Celebrations set by hand (support.travian.com/articles/82): a small one gives the village's culture points of a day, a great one those
 // of all villages, each up to a limit by speed. They last 24 h / 60 h at town hall 1 and 3.6% less per level; x3 and x5 halve that, x10 quarters it.

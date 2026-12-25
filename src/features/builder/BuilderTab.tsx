@@ -145,7 +145,7 @@ export function BuilderTab() {
                   {done[i] && <Badge size="xs" color="green" variant="light" ml={6}>✓ done</Badge>}{skip[i] && <Badge size="xs" color="gray" variant="light" ml={6}>skipped</Badge>}
                 </Table.Td>
                 <Table.Td><Text fz="xs" c="dimmed">{[
-                  v.role === 'cp' && s.k === 'b' && `+${cpAt(s.id, s.lvl) - cpAt(s.id, s.from)} CP a day`,
+                  v.role === 'cp' && s.k === 'b' && `+${cpAt(s.id, s.lvl, tribe) - cpAt(s.id, s.from, tribe)} CP a day`,
                   s.why ? `for ${s.why}` : s.k === 'b' && s.from === 0 && NOTE[s.id],
                 ].filter(Boolean).join(' · ')}</Text></Table.Td>
                 <Table.Td>{!done[i] && <Button size="compact-xs" variant="subtle" onClick={() => toggleSkip(s)}
