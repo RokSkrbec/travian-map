@@ -20,6 +20,7 @@ import { CheapestCp } from './CheapestCp';
 import { GoingAway } from './GoingAway';
 import { NextVillage } from './NextVillage';
 import { loadDash } from './reminders';
+import { Settling } from './Settling';
 
 const ROLE: Record<Role, [string, string]> = { off: ['Offence', 'red'], def: ['Defence', 'blue'], sup: ['Support', 'teal'], cp: ['CP feeder', 'grape'] };
 const QUEUES = Object.keys(QUEUE_NAME) as Queue[];
@@ -190,6 +191,7 @@ export function DashboardTab() {
         <Summary all={st.v} />
         <GoingAway st={st} />
         <NextVillage list={st.v} />
+        <Settling st={st} />
         <CheapestCp st={st} />
         <Reminder />
         <Card withBorder>
