@@ -39,14 +39,14 @@ const APO_RES = ['sm', 'by', 'fo', 'gm', 'bk'], APO_BLD = ['mb', 'wh', 'gr', ...
 /** highest level of a building, with the extra levels Apollodorus gives (0 when he isn't active here) */
 export const maxLv = (id: string, extra: number) => BLD[id][1] + (APO_BLD.includes(id) ? extra : 0);
 
-// Culture points a building gives per day: base × 1.2^level, rounded. Bases from Kirilloid's Travian model; they give the values in
-// Travian's own list (support.travian.com/en/articles/174: embassy and academy 20 = 153, marketplace 20 = 115, main building 20 = 77 …).
+// Culture points a building gives per day: base × 1.2^level, rounded; the bases give every value in Travian's own
+// building tables (support.travian.com/articles/33). Spartans have the Asclepeion instead of the hospital, which gives more.
 const CP: Record<string, number> = {
   mb: 2, rp: 1, wh: 1, gr: 1, cr: 1, wall: 1, bar: 1, mkt: 3, emb: 4, aca: 4, smi: 2, sta: 2, ws: 3, res: 2, pal: 5, cc: 2, th: 5, ts: 1, to: 3, hm: 1,
-  gm: 1, bk: 1, sm: 1, by: 1, fo: 1, hos: 4, sl: 1, trap: 1, hdt: 3, brew: 4, ww: 1,
+  gm: 1, bk: 1, sm: 1, by: 1, fo: 1, hos: 4, sl: 1, trap: 1, hdt: 3, brew: 4, ww: 2,
 };
 /** culture points per day at a level; a resource field counts as base 1 */
-export const cpAt = (id: string | null, lvl: number) => (lvl > 0 ? Math.round((id ? CP[id] ?? 0 : 1) * 1.2 ** lvl) : 0);
+export const cpAt = (id: string | null, lvl: number, tribe = 0) => (lvl > 0 ? Math.round((!id ? 1 : id === 'hos' && tribe === 8 ? 5 : CP[id] ?? 0) * 1.2 ** lvl) : 0);
 
 export type Role = 'off' | 'def' | 'sup' | 'cp';
 /** a celebration timer (ms); q: those queued behind it, with the culture points each gives when it starts */
@@ -214,5 +214,5 @@ export function applyStep(v: BVillage, s: Step, on: boolean) {
   else v.b[s.id] = on ? Math.max(+v.b[s.id] || 0, s.lvl) : Math.min(+v.b[s.id] || 0, s.from);
 }
 /** culture points per day from the village's levels */
-export const cpDay = (v: BVillage) => Object.entries(v.b).reduce((n, [id, l]) => n + cpAt(id, +l), 0) + FT.reduce((n, _, t) => n + fLv(v, t).reduce((m, l) => m + cpAt(null, l), 0), 0);
+export const cpDay = (v: BVillage) => Object.entries(v.b).reduce((n, [id, l]) => n + cpAt(id, +l, +v.tribe), 0) + FT.reduce((n, _, t) => n + fLv(v, t).reduce((m, l) => m + cpAt(null, l), 0), 0);
 export const stepDone = (v: BVillage, s: Step) => (s.k === 'f' ? (s.one ? fMax(v, s.t) : fMin(v, s.t)) >= s.lvl : (+v.b[s.id] || 0) >= s.lvl);
