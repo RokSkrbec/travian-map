@@ -1,29 +1,26 @@
 // Farms & changes: potential farms (villages whose owner stopped growing), your pasted farm lists with raid advice,
 // and the day-to-day changes in the world, all from the daily map.sql snapshots.
 import {
-  Accordion, Alert, Anchor, Badge, Button, Collapse, Group, NumberInput, Select, Stack, Text, Textarea, TextInput, Title, UnstyledButton,
+  Accordion, Alert, Badge, Button, Collapse, Group, NumberInput, Select, Stack, Text, Textarea, TextInput, Title, UnstyledButton,
 } from '@mantine/core';
-import { IconCopy, IconSearch } from '@tabler/icons-react';
-import { useMemo, useState, type ReactNode } from 'react';
-import { gotoXY, markRow, useApp } from '../../app/store';
-import { DataTable, tableTsv, type Column, type Sort } from '../../components/DataTable';
+import { IconSearch } from '@tabler/icons-react';
+import { useMemo, useState } from 'react';
+import { useApp } from '../../app/store';
+import { DataTable, type Column, type Sort } from '../../components/DataTable';
 import { XYInput } from '../../components/XYInput';
 import { useStored } from '../../data/storage';
 import { historyNote, type History } from '../../data/world';
 import { useWorld, type WorldIndex } from '../../data/worldIndex';
-import { copyText } from '../../lib/clipboard';
 import { askConfirm } from '../../lib/confirm';
 import { dayOf } from '../../lib/days';
 import { fmt, xyKey } from '../../lib/format';
 import { parseXY } from '../../lib/xy';
 import { tribeName } from '../../map/colors';
 import { ADV, ST, idleOf, parseFarmLists, playerIdle, raidOf, type Advice, type FarmLists, type Status } from './model';
+import { NeighbourWatch } from './NeighbourWatch';
 import { setFarm, useFarmSettings } from './settings';
+import { CopyBtn, Head, Tag, distCol, markXY, openRow, xyCol, type XYRow } from './shared';
 
-// rows with coordinates open the village on the map when clicked
-interface XYRow { x?: number; y?: number; s?: number[] | null }
-const openRow = (w: WorldIndex) => (r: XYRow) => { if (r.x != null && r.y != null) gotoXY(w, r.x, r.y); };
-const markXY = (r: XYRow) => { if (r.x != null && r.y != null) markRow(r.x, r.y); };
 const dDelta = (s: number[] | null | undefined, k: number) => (s && k > 0 && s[k] >= 0 && s[k - 1] >= 0 ? s[k] - s[k - 1] : null);
 /** one column per snapshot day: that day's village population, with the change from the day before in () */
 function dayCols<R extends XYRow>(H: History, from: number): Column<R>[] {
@@ -42,19 +39,7 @@ function dayCols<R extends XYRow>(H: History, from: number): Column<R>[] {
   });
   return out;
 }
-const xyCol = <R extends XYRow>(w: WorldIndex): Column<R> => ({
-  key: 'xy', title: 'x|y', tip: 'Opens the village on travian.com in a new tab', value: r => (r.x ?? 0) * 1000 + (r.y ?? 0), text: r => (r.x == null ? '' : xyKey(r.x, r.y!)),
-  render: r => (r.x == null ? '' : <Anchor href={`${w.info.url}/position_details.php?x=${r.x}&y=${r.y}`} target="_blank" rel="noopener" fz="xs" onClick={e => e.stopPropagation()}>{r.x}|{r.y} ↗</Anchor>),
-});
-const distCol = <R extends { dist: number | null }>(tip?: string): Column<R> => ({
-  key: 'dist', title: 'Dist.', num: true, tip, value: r => r.dist ?? 1e9, render: r => (r.dist == null ? '' : r.dist.toFixed(1)), text: r => (r.dist == null ? '' : r.dist.toFixed(1)),
-});
-const Tag = ({ c, children, tip }: { c: string; children: ReactNode; tip?: string }) => <Badge size="xs" variant="light" color={c} title={tip}>{children}</Badge>;
-const CopyBtn = <R,>({ cols, rows }: { cols: Column<R>[]; rows: R[] }) => (
-  <Button size="xs" variant="default" leftSection={<IconCopy size={14} />} disabled={!rows.length} title="Copy this list as tab-separated text (pastes into spreadsheets)"
-    onClick={e => { e.stopPropagation(); copyText(tableTsv(cols, rows), `Copied ${rows.length} rows`); }}>Copy list</Button>
-);
-
+const CARDS = ['watch', 'farms', 'mine', 'changes'];
 export function FarmsTab() {
   const w = useWorld(), H = w.h, HL = H.dates.length - 1, s = useFarmSettings();
   const [lists, setLists] = useStored<FarmLists | null>('farmlists', raw => (raw && typeof raw === 'object' && Array.isArray((raw as FarmLists).lists) ? raw as FarmLists : null));
@@ -72,8 +57,8 @@ export function FarmsTab() {
     <Stack gap="md" p="md" maw={1600} mx="auto">
       <Group gap="sm" align="baseline"><Title order={2}>Farms &amp; changes</Title>
         <Text fz="sm" c="dimmed">{H.dates.length ? historyNote(w) + ` (map.sql is made at midnight UTC; downloaded ${w.updated})` : ''}</Text></Group>
-      <Accordion multiple variant="separated" value={['farms', 'mine', 'changes'].filter(k => !closed.includes(k))}
-        onChange={v => setClosed(['farms', 'mine', 'changes'].filter(k => !v.includes(k)))}>
+      <Accordion multiple variant="separated" value={CARDS.filter(k => !closed.includes(k))} onChange={v => setClosed(CARDS.filter(k => !v.includes(k)))}>
+        <Accordion.Item value="watch"><NeighbourWatch open={!closed.includes('watch')} /></Accordion.Item>
         <Accordion.Item value="farms"><PotentialFarms {...ctx} /></Accordion.Item>
         <Accordion.Item value="mine"><MyFarms {...ctx} lists={lists} setLists={setLists} /></Accordion.Item>
         <Accordion.Item value="changes"><Changes {...ctx} /></Accordion.Item>
@@ -82,16 +67,6 @@ export function FarmsTab() {
   );
 }
 type Ctx = { w: WorldIndex; H: History; HL: number; s: ReturnType<typeof useFarmSettings.getState>; from: ReturnType<typeof parseXY>; pl: ReturnType<typeof playerIdle>; flAt: Map<string, string[]> };
-const Head = ({ title, note, right }: { title: string; note?: string; right?: ReactNode }) => (
-  // the actions sit beside the control, not in it: a button can't hold other buttons or inputs
-  <Group gap={0} wrap="nowrap">
-    <Accordion.Control style={{ flex: 1 }}>
-      <Group gap="sm" align="baseline"><Title order={4}>{title}</Title>{note && <Text fz="xs" c="dimmed">{note}</Text>}</Group>
-    </Accordion.Control>
-    {right && <Group gap={6} px="sm" wrap="nowrap">{right}</Group>}
-  </Group>
-);
-
 // ----- potential farms -----
 interface FarmRow extends XYRow { dist: number | null; vname: string; x: number; y: number; region: string; player: string; ally: string; tribe: string; pop: number; idle: number; atLeast: boolean; pn: number; ppop: number; fl: string; id: number }
 function PotentialFarms({ w, H, HL, s, from, pl, flAt }: Ctx) {
