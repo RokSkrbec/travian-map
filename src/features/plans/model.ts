@@ -6,13 +6,18 @@ export interface PlanAlliance {
   tag: string; kind: 'friend' | 'enemy'; color: string;
   teams: Team[]; taken: string[]; planned: { region: string; team: string }[]; notes: string;
 }
-export interface Plan { updated: string; alliances: PlanAlliance[] }
+/** a region the nightly job (build/plan_regions.py) added or removed; from/to: alliance tags, '' = nobody */
+export interface AutoChange { day: string; region: string; from: string; to: string }
+/** auto: the last day the nightly job has worked in */
+export interface Plan { updated: string; auto?: string; changes?: AutoChange[]; alliances: PlanAlliance[] }
 export const EMPTY_PLAN: Plan = { updated: '', alliances: [] };
 
 /** Any stored or loaded plan → a complete one (older plans had no colours). */
 export function normPlan(p: unknown): Plan {
   const src = (p ?? {}) as Partial<Plan> & { alliances?: Partial<PlanAlliance>[] };
   const out: Plan = { updated: String(src.updated || ''), alliances: [] };
+  if (src.auto) out.auto = String(src.auto);
+  if (Array.isArray(src.changes)) out.changes = src.changes.map(c => ({ day: String(c.day || ''), region: String(c.region || ''), from: String(c.from || ''), to: String(c.to || '') }));
   for (const a of Array.isArray(src.alliances) ? src.alliances : []) out.alliances.push({
     tag: String(a.tag || ''), kind: a.kind === 'enemy' ? 'enemy' : 'friend',
     color: /^#[0-9a-f]{6}$/i.test(a.color || '') ? a.color!.toLowerCase() : '',

@@ -1,0 +1,37 @@
+name: Update plan regions
+
+# Once a day the map data has a new day; GitHub runs schedules late, so look every hour. A run without a new
+# day, or without a region that changed hands, changes nothing.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: plans
+  cancel-in-progress: false
+
+jobs:
+  regions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Add and remove regions
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # a leader may save at the same moment: then start again from their version
+          for try in 1 2 3; do
+            python3 build/plan_regions.py plans.json > changes.txt
+            cat changes.txt
+            git diff --quiet plans.json && exit 0
+            { echo "Update alliance plans: regions that changed hands [skip ci]"; echo; cat changes.txt; } > message.txt
+            git commit -q -F message.txt plans.json
+            git push -q origin HEAD:main && exit 0
+            git fetch -q origin main && git reset -q --hard origin/main
+          done
+          exit 1

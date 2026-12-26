@@ -81,7 +81,7 @@ export async function savePlan(force = false): Promise<void> {
     if (cur.ok) { const j = await cur.json(); sha = j.sha; text = b64dec(j.content); }
     else if (cur.status !== 404) throw new Error(cur.status === 401 ? 'GitHub rejected the token (expired or revoked).' : `GitHub answered ${cur.status}.`);
     if (!force && text !== usePlanSync.getState().loadedText) { say('Someone else saved the plans after you loaded them.', 'warn', 'save'); return; }
-    const plan = getApp().plan, out = { updated: new Date().toISOString(), alliances: plan.alliances }, newText = JSON.stringify(out, null, 2) + '\n';
+    const plan = getApp().plan, out: Plan = { ...plan, updated: new Date().toISOString() }, newText = JSON.stringify(out, null, 2) + '\n';
     const body: Record<string, string> = { message: 'Update alliance plans [skip ci]', content: b64enc(newText), branch: 'main' };
     if (sha) body.sha = sha;
     const r = await fetch(API, { method: 'PUT', headers: { ...ghHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

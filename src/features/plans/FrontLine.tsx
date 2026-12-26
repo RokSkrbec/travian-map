@@ -52,7 +52,7 @@ export function FrontLine() {
         ? <><b>{high.length} at high risk</b> ({fmt(vpOf(high))} a day).</> : 'None at high risk.'}</Text>
       <DataTable rows={rows} cols={cols} sort={sort} onSort={setSort} rowKey={r => r.region} maxHeight="none" onRowClick={r => setOpen(o => (o === r.region ? '' : r.region))}
         detail={r => open === r.region && <Around r={r} />} />
-      <Text fz="xs" c="dimmed" mt={6}>Click a row for its neighbours. map.sql only shows population: troops, artefacts and who is really active are not in here. Regions come from the plans below, so keep those up to date.</Text>
+      <Text fz="xs" c="dimmed" mt={6}>Click a row for its neighbours. map.sql only shows population: troops, artefacts and who is really active are not in here. Regions come from the plans below.</Text>
     </Card>
   );
 }
