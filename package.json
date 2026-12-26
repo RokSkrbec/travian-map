@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "TravAtlas \u2013 map for Travian: Legends",
+  "description": "TravAtlas – map for Travian: Legends",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
@@ -28,6 +28,7 @@
     "@tabler/icons-react": "^3.59.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "uqr": "^0.1.3",
     "zustand": "^5.1.0"
   }
 }

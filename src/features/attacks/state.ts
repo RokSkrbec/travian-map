@@ -2,7 +2,7 @@
 // header's Copy link. Both are saved in this browser; the plan also travels as a link.
 import { create } from 'zustand';
 import { readStored, writeStored } from '../../data/storage';
-import { atkNorm, b64e, type AttackPlan } from './model';
+import { atkNorm, b64e, type AttackPlan, type SendRow } from './model';
 
 export const useAttack = create<{ atk: AttackPlan }>()(() => ({ atk: atkNorm(readStored('attack', null)) }));
 /** change the plan (a copy is passed in) and save it */
@@ -16,6 +16,7 @@ export const replaceAtk = (p: AttackPlan) => { useAttack.setState({ atk: p }); w
 export const attackLink = () => location.origin + location.pathname + '#attacks=' + b64e(JSON.stringify(useAttack.getState().atk));
 
 // reminders: personal, never in the plan link
+export const remId = (r: SendRow) => r.s.k + '@' + r.lid;
 export interface Remind { on: string[]; lead: number }
 export const useRemind = create<Remind>()(() => {
   const r = readStored<Partial<Remind>>('remind', {});
