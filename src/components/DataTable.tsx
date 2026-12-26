@@ -2,7 +2,7 @@
 // first rows with a "Show all" button. Columns know how to sort, show and copy their value.
 import { Box, Button, Table, Text, Tooltip, UnstyledButton } from '@mantine/core';
 import { IconChevronDown, IconChevronUp } from '@tabler/icons-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { fmt } from '../lib/format';
 import { toTsv } from '../lib/clipboard';
 
@@ -31,6 +31,8 @@ interface Props<R> {
   active?: (r: R) => boolean;            // e.g. the last clicked village
   /** any click in a row, links included (e.g. to remember the last clicked village) */
   onRowMark?: (r: R) => void;
+  /** what opens under a row (nothing for a closed row) */
+  detail?: (r: R) => ReactNode;
   limit?: number;
   empty?: ReactNode;
   maxHeight?: number | string;     // the table scrolls inside this height, with its header kept on top
@@ -51,7 +53,7 @@ export const nextSort = <R,>(cols: Column<R>[], s: Sort, key: string): Sort => {
   return s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: c?.num || c?.descFirst ? -1 : 1 };
 };
 
-export function DataTable<R>({ rows, cols, sort, onSort, rowKey, onRowClick, rowStyle, active, onRowMark, limit = 200, empty, maxHeight = '70vh' }: Props<R>) {
+export function DataTable<R>({ rows, cols, sort, onSort, rowKey, onRowClick, rowStyle, active, onRowMark, detail, limit = 200, empty, maxHeight = '70vh' }: Props<R>) {
   const [all, setAll] = useState(false);
   const sorted = useMemo(() => sortRows(rows, cols, sort), [rows, cols, sort]);
   const shown = all ? sorted : sorted.slice(0, limit);
@@ -74,8 +76,8 @@ export function DataTable<R>({ rows, cols, sort, onSort, rowKey, onRowClick, row
         </Table.Tr>
       </Table.Thead>
       <Table.Tbody>
-        {shown.map((r, i) => (
-          <Table.Tr key={rowKey(r, i)} onClick={onRowClick ? () => onRowClick(r) : undefined}
+        {shown.map((r, i) => { const more = detail?.(r); return (
+          <Fragment key={rowKey(r, i)}><Table.Tr onClick={onRowClick ? () => onRowClick(r) : undefined}
             onClickCapture={onRowMark ? () => onRowMark(r) : undefined}
             style={{ cursor: onRowClick ? 'pointer' : undefined, ...rowStyle?.(r) }}
             className={active?.(r) ? 'last-row' : undefined}>
@@ -89,7 +91,8 @@ export function DataTable<R>({ rows, cols, sort, onSort, rowKey, onRowClick, row
               );
             })}
           </Table.Tr>
-        ))}
+          {more && <Table.Tr><Table.Td colSpan={cols.length} style={{ whiteSpace: 'normal' }}>{more}</Table.Td></Table.Tr>}</Fragment>
+        ); })}
       </Table.Tbody>
     </Table>
   );
