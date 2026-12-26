@@ -17,17 +17,19 @@ export const fieldsLeft = (v: BVillage, s: Step) => {
 
 export const QUEUE_NAME: Record<Queue, string> = { ...PLACE_NAME, h: 'Hospital' };
 const BUILT: Record<Queue, string> = { b: 'bar', s: 'sta', w: 'ws', gb: '', gs: '', h: 'hos' };
+/** an empty hospital only matters while somebody is waiting to be healed */
+export const toHeal = (v: BVillage) => (v.wounded ?? 0) > 0;
 /** queues to keep full: what was picked, else by role from the buildings that stand */
 export function queuesOf(v: BVillage): Queue[] {
   if (v.queue) return v.queue;
   const want: Queue[] = v.role === 'off' ? ['b', 's', 'w'] : v.role === 'def' ? ['b', 's'] : [];
   const q = want.filter(p => +v.b[BUILT[p]] > 0);
-  return want.length && v.train?.h != null ? [...q, 'h'] : q;   // the hospital only where its queue is known
+  return toHeal(v) ? [...q, 'h'] : q;
 }
 
 /** the queues to show: the ones to keep full, and any other that is running */
 export const shownQueues = (v: BVillage, now: number): Queue[] => {
-  const q = queuesOf(v), run = (Object.keys(v.train ?? {}) as Queue[]).filter(p => (v.train?.[p] ?? 0) > now && !q.includes(p));
+  const q = queuesOf(v).filter(p => p !== 'h' || toHeal(v) || (v.train?.h ?? 0) > now), run = (Object.keys(v.train ?? {}) as Queue[]).filter(p => (v.train?.[p] ?? 0) > now && !q.includes(p));
   return [...q, ...run];
 };
 

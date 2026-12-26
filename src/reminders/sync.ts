@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { SERVICE } from './config';
 import { codeKey, keysOf, newCode, newSecret, open, seal, type Keys } from './crypto';
 import { LATE, hash, itemsOf, merge, prune, type Doc } from './doc';
+import { giveBack } from './own';
 import { keepKey } from './push';
 
 /** main: this browser holds the Village builder the list comes from · ver: the version at the service · base: see bridge.ts */
@@ -17,6 +18,8 @@ export function syncState(): SyncState | null {
 }
 const listeners = new Set<() => void>(), told = () => listeners.forEach(f => f());
 export function writeSync(s: SyncState | null) { if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY); told(); }
+/** calls f whenever the list changed in this tab; returns how to stop */
+export const onSync = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 const patch = (f: (s: SyncState) => Partial<SyncState>) => { const s = syncState(); if (s) writeSync({ ...s, ...f(s) }); };
 export const useSync = () => useSyncExternalStore(cb => {
   const st = (e: StorageEvent) => { if (e.key === KEY) cb(); };
@@ -53,7 +56,7 @@ export const sync = () => navigator.locks.request('travatlas-sync', async () => 
       if (JSON.stringify(sorted(doc)) !== JSON.stringify(sorted(s.doc))) writeSync({ ...s, doc });
       if (got.status === 200 && JSON.stringify(sorted(doc)) === JSON.stringify(sorted(prune(there, now)))) { patch(() => ({ ver, ok: now, err: '' })); return; }
       const items = await Promise.all(itemsOf(doc).filter(x => x.at > now - LATE).slice(0, 300).map(async x => ({ id: hash(k.salt + x.id), at: x.at, c: await seal(k.key, { id: x.id, title: x.title, body: x.body, world: x.world, tab: x.tab }, 256) })));
-      const put = await call(`/room/${k.room}`, 'PUT', { ver, doc: await seal(k.key, doc), items }, k.auth);
+      const put = await call(`/room/${k.room}`, 'PUT', { ver, doc: await seal(k.key, doc, 0, true), items }, k.auth);
       if (put.status === 200) { patch(() => ({ ver: put.data.ver as number, ok: Date.now(), err: '' })); return; }
       if (put.status !== 409) throw new Error(`the service answered ${put.status}`);   // 409: another device was quicker, so look again
     }
@@ -93,5 +96,6 @@ export async function useCode(code: string) {
 export async function disconnect(all: boolean) {
   const s = syncState(); if (!s) return; const k = await roomKeys(s.secret);
   if (all) { const r = await call(`/room/${k.room}`, 'DELETE', undefined, k.auth); if (r.status !== 200 && r.status !== 404) throw new Error(`the service answered ${r.status}`); }
+  if (!s.main) giveBack();
   writeSync(null);
 }

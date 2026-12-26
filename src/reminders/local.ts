@@ -8,7 +8,7 @@ import { useWorld } from '../data/worldIndex';
 import { asDoc, bridge, snapshot } from './bridge';
 import { dueNow, itemsOf, type Item } from './doc';
 import { canNotify, enablePush, permission, show, worker } from './push';
-import { startSync, syncState } from './sync';
+import { onSync, startSync, syncState } from './sync';
 
 function beep() {
   try {
@@ -63,10 +63,10 @@ export function useReminders() {
     };
     let soon = 0; const later = () => { clearTimeout(soon); soon = window.setTimeout(check, 300); }, back = () => { if (!document.hidden) check(); };
     const said = (e: MessageEvent) => { const d = e.data as { ta?: string; tab?: Tab }; if (d?.ta === 'open' && d.tab && TABS.includes(d.tab)) set({ tab: d.tab }); };
-    check(); const t = setInterval(check, 5000), stop = startSync();
+    check(); const t = setInterval(check, 5000), stop = startSync(), quiet = onSync(later);
     window.addEventListener('ta-stored', later); window.addEventListener('storage', later); document.addEventListener('visibilitychange', back); navigator.serviceWorker?.addEventListener('message', said);
     if ('serviceWorker' in navigator) worker().catch(() => {});
     if (permission() === 'granted' && syncState()) enablePush(false).catch(() => {});   // the push address can change
-    return () => { clearInterval(t); clearTimeout(soon); stop(); window.removeEventListener('ta-stored', later); window.removeEventListener('storage', later); document.removeEventListener('visibilitychange', back); navigator.serviceWorker?.removeEventListener('message', said); };
+    return () => { clearInterval(t); clearTimeout(soon); stop(); quiet(); window.removeEventListener('ta-stored', later); window.removeEventListener('storage', later); document.removeEventListener('visibilitychange', back); navigator.serviceWorker?.removeEventListener('message', said); };
   }, [w]);
 }

@@ -34,7 +34,7 @@ function Item({ state, title, slow, children }: { state: 'ok' | 'wait' | 'bad'; 
   );
 }
 
-export function Settling({ st }: { st: BState }) {
+export function Settling({ st, phone }: { st: BState; phone: boolean }) {
   const w = useWorld(), speed = w.info.speed || 1, [s, setS] = useStored('settle', loadSettle), [cp] = useStored('cp', loadCp), [stocks] = useStored('stock', loadStocks), [sup] = useStored('supply', loadSupply), [trd] = useStored('trade', loadTrade);
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t); }, []);
@@ -83,7 +83,7 @@ export function Settling({ st }: { st: BState }) {
         <Item state={!spot ? 'wait' : taken ? 'bad' : 'ok'} title="The spot">
           <Text fz="sm" c="dimmed">{!spot ? 'Enter where you want to settle; it is checked against the map every day.' : taken ? <Text span inherit c="red">Taken: there is a village at {spot.x}|{spot.y}. Pick another spot.</Text>
             : `No village at ${spot.x}|${spot.y} on the latest map${day ? ` (file of ${day})` : ''}${far == null ? '' : `, ${far.toFixed(1)} fields away, ${hms(walk! / 1000)} on foot`}. The map can't tell whether it is an oasis.`}</Text>
-          <Group gap="xs" mt={4}><XYInput value={s.xy} onChange={xy => setS(o => ({ ...o, xy }))} />{spot && <Button size="compact-xs" variant="subtle" onClick={() => gotoXY(w, spot.x, spot.y)}>Show on map</Button>}</Group></Item>
+          <Group gap="xs" mt={4}><XYInput value={s.xy} onChange={xy => setS(o => ({ ...o, xy }))} />{spot && !phone && <Button size="compact-xs" variant="subtle" onClick={() => gotoXY(w, spot.x, spot.y)}>Show on map</Button>}</Group></Item>
       </Stack>
       <Group mt="sm" gap="sm"><Button size="xs" variant="default" disabled={stuck || p.left > 0} onClick={founded}>It is founded</Button><Text fz="xs" c="dimmed" style={{ flex: 1, minWidth: 200 }}>Adds it to the Village builder and starts the next checklist. Times assume you build and train without a break.</Text></Group>
       {readyIn(p) === Infinity && all.length > 1 && all.every(x => x.target == null) && <Text fz="xs" c="dimmed" mt={4}>No village has a slot left.</Text>}

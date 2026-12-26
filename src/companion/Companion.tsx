@@ -1,8 +1,8 @@
 // The phone app: what needs you now, what comes next, and a way to type in a new time. It loads no map; the list comes from the computer
 // (src/reminders/) and changes made here go back to it.
-import { ActionIcon, Alert, Anchor, Badge, Box, Button, Card, Drawer, Group, Select, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
-import { IconArrowsExchange, IconBellRinging, IconConfetti, IconHammer, IconPlus, IconSettings, IconSwords, type Icon } from '@tabler/icons-react';
-import { useEffect, useMemo, useState } from 'react';
+import { ActionIcon, Alert, Badge, Box, Button, Card, Drawer, Group, Select, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
+import { IconArrowsExchange, IconBellRinging, IconConfetti, IconHammer, IconLayoutDashboard, IconPlus, IconSettings, IconSwords, type Icon } from '@tabler/icons-react';
+import { useEffect, useState } from 'react';
 import { ago, hms, pad } from '../lib/format';
 import { SERVICE } from '../reminders/config';
 import { readCode, showCode } from '../reminders/crypto';
@@ -16,7 +16,8 @@ const ICON: Record<RowKind, Icon> = { fest: IconConfetti, work: IconHammer, trai
 /** one timer · end 0 = has run out, nobody knows when */
 interface Row { id: string; kind: RowKind; key: string; end: number; what: string; where: string; world: string; place?: Place; work?: Work; fest?: FestV }
 
-function rowsOf(d: Doc): Row[] {
+/** the hospital is only listed while it heals or somebody is waiting */
+function rowsOf(d: Doc, now: number): Row[] {
   const out: Row[] = [];
   for (const [key, e] of Object.entries(d)) {
     if (e.v == null) continue; const { world, kind, vid } = partsOf(key), vil = valOf(d, world, 'vil', vid), base = { key, world, where: vil?.name ?? '' };
@@ -24,10 +25,12 @@ function rowsOf(d: Doc): Row[] {
     if (!vil) continue;
     if (kind === 'fest') { const f = e.v as FestV; out.push({ ...base, id: key, kind, end: festOver(f), what: 'Celebration', fest: f }); }
     if (kind === 'work') (e.v as Work[]).forEach((x, i) => out.push({ ...base, id: key + i, kind, end: x.end, what: x.n || 'Building', work: x }));
-    if (kind === 'train') for (const [p, end] of Object.entries(e.v as Record<Place, number>)) if (end || vil.q.includes(p as Place)) out.push({ ...base, id: key + p, kind, end, what: PLACES[p as Place], place: p as Place });
+    if (kind === 'train') for (const [p, end] of Object.entries(e.v as Record<Place, number>)) if (p === 'h' ? end > now || !!vil.hurt : end || vil.q.includes(p as Place)) out.push({ ...base, id: key + p, kind, end, what: PLACES[p as Place], place: p as Place });
   }
   return out.sort((a, b) => a.end - b.end);
 }
+/** the Dashboard of the world looked at last, else of the first one */
+const dashOf = (worlds: string[]) => { let last: string | null = null; try { last = localStorage.getItem('travatlas-world'); } catch { /* blocked */ } return `./?w=${encodeURIComponent(last && worlds.includes(last) ? last : worlds[0])}#dashboard`; };
 const val = (d: Doc, k: string) => d[k]?.v ?? null;
 /** writes a new time for a timer (from now), or removes it */
 function setRow(d: Doc, r: Pick<Row, 'kind' | 'key' | 'place' | 'work' | 'fest'>, ms: number | null, name = r.work?.n ?? '') {
@@ -68,13 +71,12 @@ function Connect() {
         <Text fz="sm" c="dimmed">On your computer open TravAtlas, Dashboard, Reminders, and choose Connect a phone.</Text>
         <TextInput size="lg" label="Code from the computer" placeholder="ABCD-EFGH-JKLM" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} value={t} onChange={e => setT(e.currentTarget.value)} error={msg || undefined} />
         <Button size="lg" type="submit" loading={busy} disabled={!code}>Connect</Button></Stack></form>}
-      <Anchor href="./" fz="sm">Open the full TravAtlas</Anchor>
     </Stack>
   );
 }
 
 function Timers({ doc, now, ok, err, main }: { doc: Doc; now: number; ok: number; err: string; main: boolean }) {
-  const rows = useMemo(() => rowsOf(doc), [doc]), [edit, setEdit] = useState<Row | 'new' | null>(null), [cog, setCog] = useState(false), [push, setPush] = useState<boolean | null>(null), [msg, setMsg] = useState('');
+  const rows = rowsOf(doc, now), [edit, setEdit] = useState<Row | 'new' | null>(null), [cog, setCog] = useState(false), [push, setPush] = useState<boolean | null>(null), [msg, setMsg] = useState('');
   useEffect(() => { enablePush(false).then(r => setPush(r === 'on')).catch(() => { pushOn().then(setPush).catch(() => setPush(false)); }); }, []);
   const worlds = [...new Set(Object.keys(doc).map(k => partsOf(k).world))].filter(w => Object.keys(doc).some(k => k.startsWith(w + '|vil|') && doc[k].v)), many = worlds.length > 1;
   const due = rows.filter(r => r.end <= now && !(r.kind === 'atk' && r.end < now - 30 * 60000)), next = rows.filter(r => r.end > now), slots = worlds.map(w => [w, valOf(doc, w, 'slot')] as const).filter(x => x[1]);
@@ -95,7 +97,8 @@ function Timers({ doc, now, ok, err, main }: { doc: Doc; now: number; ok: number
     </Card>); };
   return (
     <Stack gap="md">
-      <Group justify="space-between" wrap="nowrap"><Title order={2}>Timers</Title><Group gap="xs">
+      <Group justify="space-between" wrap="nowrap"><Title order={2}>Timers</Title><Group gap="xs" wrap="nowrap">
+        {worlds.length > 0 && <Button component="a" href={dashOf(worlds)} size="md" h={40} px="sm" variant="default" leftSection={<IconLayoutDashboard size={18} />}>Dashboard</Button>}
         <ActionIcon size={40} variant="light" aria-label="Add a timer" onClick={() => setEdit('new')}><IconPlus size={22} /></ActionIcon>
         <ActionIcon size={40} variant="default" aria-label="Settings" onClick={() => setCog(true)}><IconSettings size={20} /></ActionIcon></Group></Group>
       {push === false && <Alert color="orange" icon={<IconBellRinging size={18} />} title="Notifications are off">
@@ -147,7 +150,6 @@ function Settings({ doc, worlds, push, setPush, main, many }: { doc: Doc; worlds
         <Button size="sm" variant="subtle" onClick={run(async () => { await disablePush(); setPush(false); return ''; })}>Turn notifications off here</Button></>}
         {!main && <Button size="sm" variant="subtle" color="red" onClick={run(async () => { await disablePush(); await disconnect(false); return ''; })}>Disconnect this phone</Button>}</Group>
       {msg && <Text fz="sm">{msg}</Text>}{permission() === 'denied' && <Text fz="sm" c="orange">Notifications are blocked in this phone's settings.</Text>}
-      <Anchor href="./" fz="sm">Open the full TravAtlas</Anchor>
     </Stack>
   );
 }

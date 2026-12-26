@@ -5,7 +5,7 @@ import {
 } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
-import { IconDownload, IconLink, IconMoon, IconSettings, IconSun, IconUpload } from '@tabler/icons-react';
+import { IconChevronLeft, IconDownload, IconLink, IconMoon, IconSettings, IconSun, IconUpload } from '@tabler/icons-react';
 import { notifications } from '@mantine/notifications';
 import { lazy, Suspense, use, useEffect, useMemo, useRef, useState } from 'react';
 import { loadWorld, loadWorlds, WORLD, WORLD_GROUPS, worldGroup, worldLabel, type WorldInfo } from '../data/world';
@@ -16,6 +16,7 @@ import { farmsUrlParams, useFarmSettings } from '../features/farms/settings';
 import { usePlanRenames } from '../features/plans/renames';
 import { loadPlan } from '../features/plans/github';
 import { copyText } from '../lib/clipboard';
+import { usePhone } from '../lib/phone';
 import { lastView } from '../map/MapCanvas';
 import { MapView } from '../map/MapView';
 import { theme } from '../theme';
@@ -72,20 +73,22 @@ function Root() {
   }, []);
   useEffect(() => (world ? persistState(world) : undefined), [world]);
 
+  const phone = usePhone();
   if (!world) return (
     <Box h="100%">
-      <Header worlds={error?.worlds} />
+      <Header phone={phone} worlds={error?.worlds} />
       <Center h="calc(100% - 52px)">
         {error ? <Alert color="red" maw={520} title="No map">{error.text}</Alert>
           : <Stack align="center" gap="xs"><Loader /><Text c="dimmed" fz="sm">Loading {WORLD} …</Text></Stack>}
       </Center>
     </Box>
   );
-  return <WorldContext value={world}><Shell /></WorldContext>;
+  return <WorldContext value={world}><Shell phone={phone} /></WorldContext>;
 }
 
-function Shell() {
-  const w = useWorldStrict(), tab = useApp(s => s.tab);
+/** phone: only the Dashboard, with a way back to the timers */
+function Shell({ phone }: { phone: boolean }) {
+  const w = useWorldStrict(), open = useApp(s => s.tab), tab = phone ? 'dashboard' : open;
   const syncTimer = useRef(0);
   useReminders();   // they run whichever tab is open
   usePlanRenames(w);   // plan alliances that were renamed since the plan was written
@@ -113,14 +116,14 @@ function Shell() {
 
   return (
     <AppShell header={{ height: 52 }} padding={0}>
-      <AppShell.Header><Header onCopy={copyLink} /></AppShell.Header>
+      <AppShell.Header><Header phone={phone} onCopy={copyLink} /></AppShell.Header>
       <AppShell.Main h="100dvh" style={{ display: 'flex', flexDirection: 'column' }}>
         {/* the map stays mounted so it keeps its view; the tools mount while open */}
-        <Box style={{ flex: 1, minHeight: 0, display: tab === 'map' ? 'block' : 'none' }}><MapView onDrawn={syncSoon} /></Box>
+        {!phone && <Box style={{ flex: 1, minHeight: 0, display: tab === 'map' ? 'block' : 'none' }}><MapView onDrawn={syncSoon} /></Box>}
         {tab !== 'map' && (
           <ScrollArea style={{ flex: 1 }} type="auto">
             <Suspense fallback={<Center p="xl"><Loader /></Center>}>
-              {tab === 'dashboard' && <DashboardTab />}
+              {tab === 'dashboard' && <DashboardTab phone={phone} />}
               {tab === 'plans' && <PlansTab />}
               {tab === 'farms' && <FarmsTab />}
               {tab === 'oases' && <OasesTab />}
@@ -142,7 +145,7 @@ function useWorldStrict() {
   return w;
 }
 
-function Header({ worlds, onCopy }: { worlds?: WorldInfo[]; onCopy?: () => void }) {
+function Header({ worlds, onCopy, phone }: { worlds?: WorldInfo[]; onCopy?: () => void; phone: boolean }) {
   const w = useWorldOrNull(), tab = useApp(s => s.tab);
   const list = w?.worlds ?? worlds ?? [];
   const data = useMemo(() => WORLD_GROUPS.map(g => ({ group: g, items: list.filter(x => worldGroup(x) === g).map(x => ({ value: x.id, label: worldLabel(x) })) }))
@@ -157,14 +160,21 @@ function Header({ worlds, onCopy }: { worlds?: WorldInfo[]; onCopy?: () => void 
     set({ tab: t as Tab });
     history.replaceState(null, '', location.pathname + location.search + (t === 'map' ? '' : '#' + t));
   };
+  const worldPick = <Select size="xs" w={phone ? undefined : 230} style={phone ? { flex: 1, minWidth: 0 } : undefined} placeholder="Game world" aria-label="Game world" searchable={!phone} data={data} value={list.some(x => x.id === WORLD) ? WORLD : null}
+    onChange={pick} allowDeselect={false} comboboxProps={{ withinPortal: true }} maxDropdownHeight={420} />;
+  if (phone) return (
+    <Group h={52} px="sm" gap={8} wrap="nowrap">
+      <Button component="a" href="./app.html" size="sm" px="sm" leftSection={<IconChevronLeft size={16} />} style={{ flexShrink: 0 }}>Timers</Button>
+      {worldPick}<BackupMenu /><ThemeToggle />
+    </Group>
+  );
   return (
     <Group h={52} px="md" gap="md" wrap="nowrap">
       <Group gap={8} wrap="nowrap" renderRoot={p => <a href="./" {...p} />} style={{ textDecoration: 'none', color: 'inherit' }}>
         <Image src="logo.svg" w={26} h={26} alt="" />
         <Text fw={700} fz="lg">TravAtlas</Text>
       </Group>
-      <Select size="xs" w={230} placeholder="Game world" aria-label="Game world" searchable data={data} value={list.some(x => x.id === WORLD) ? WORLD : null}
-        onChange={pick} allowDeselect={false} comboboxProps={{ withinPortal: true }} maxDropdownHeight={420} />
+      {worldPick}
       {w && (
         <Tabs value={tab} onChange={go} variant="pills" radius="sm" style={{ flex: 1, minWidth: 0 }}>
           <Tabs.List style={{ flexWrap: 'nowrap', overflowX: 'auto' }}>
