@@ -13,10 +13,11 @@ import { ago, fmt, hms, pad } from '../../lib/format';
 import { testHere } from '../../reminders/local';
 import { PhoneCard } from '../../reminders/PhoneCard';
 import { permission } from '../../reminders/push';
+import { useSync } from '../../reminders/sync';
 import { applyStep, cpDay, type BVillage, type Queue, type Role, type Step } from '../builder/plan';
 import { editBuilder, loadBuilder } from '../builder/state';
 import { StepText } from '../builder/StepText';
-import { extraOf, fieldsLeft, nextSteps, festEnd, parseSpan, queuesOf, setFest, shownQueues, QUEUE_NAME } from './model';
+import { extraOf, fieldsLeft, nextSteps, festEnd, parseSpan, queuesOf, setFest, shownQueues, toHeal, QUEUE_NAME } from './model';
 import { GREAT_FROM, festOf, loadCp, type FestKind } from './cp';
 import { CheapestCp } from './CheapestCp';
 import { GoingAway } from './GoingAway';
@@ -59,9 +60,9 @@ function Builds({ v, extra }: { v: BVillage; extra: number }) {
   );
 }
 
-/** what is left in a queue and when it runs out; idleOk: an empty one is no problem (a hospital with nobody to heal) */
-function QueueTime({ end, now, idleOk }: { end: number; now: number; idleOk: boolean }) {
-  if (end <= now) return <Text span fz="xs" c={idleOk ? 'dimmed' : 'red'} fw={idleOk ? undefined : 600}>{end ? `ran out ${ago(end)}` : 'empty'}</Text>;
+/** what is left in a queue and when it runs out */
+function QueueTime({ end, now }: { end: number; now: number }) {
+  if (end <= now) return <Text span fz="xs" c="red" fw={600}>{end ? `ran out ${ago(end)}` : 'empty'}</Text>;
   return <Text span fz="xs" c={end - now < 2 * 36e5 ? 'orange' : undefined} style={{ fontVariantNumeric: 'tabular-nums' }}>{hms((end - now) / 1000)} <Text span c="dimmed" inherit>until {dayClock(end, now)}</Text></Text>;
 }
 
@@ -70,8 +71,8 @@ function Queues({ v }: { v: BVillage }) {
   return (
     <Group gap={4} wrap="wrap">
       {timed ? <Stack gap={2}>{shown.map(p => <Group key={p} gap={6} wrap="nowrap"><Badge variant="light" color="gray" tt="none" size="sm" style={{ flexShrink: 0 }}>{QUEUE_NAME[p]}</Badge>
-        {v.train?.[p] != null && <QueueTime end={v.train[p]} now={now} idleOk={p === 'h'} />}</Group>)}</Stack>
-        : q.map(p => <Badge key={p} variant="light" color="gray" tt="none" size="sm">{QUEUE_NAME[p]}</Badge>)}
+        {v.train?.[p] != null && <QueueTime end={v.train[p]} now={now} />}{p === 'h' && toHeal(v) && <Text span fz="xs" c="dimmed">{fmt(v.wounded!)} wounded</Text>}</Group>)}</Stack>
+        : shown.map(p => <Badge key={p} variant="light" color="gray" tt="none" size="sm">{QUEUE_NAME[p]}</Badge>)}
       {!shown.length && <Text fz="sm" c="dimmed">none</Text>}
       <Popover position="bottom-start" withArrow shadow="md">
         <Popover.Target><ActionIcon size="sm" variant="subtle" color="gray" aria-label={`Choose the queues for ${v.name}`}><IconPencil size={13} /></ActionIcon></Popover.Target>
@@ -79,6 +80,8 @@ function Queues({ v }: { v: BVillage }) {
           <Checkbox.Group label="Keep these queues full" value={q} onChange={a => edit(v.id, x => { x.queue = QUEUES.filter(p => a.includes(p)); })}>
             <Stack gap={6} mt={6}>{QUEUES.map(p => <Checkbox key={p} size="xs" value={p} label={QUEUE_NAME[p]} />)}</Stack>
           </Checkbox.Group>
+          {(+v.b.hos > 0 || v.train?.h != null || v.wounded != null || q.includes('h')) && <NumberInput size="xs" w={190} mt="sm" label="Troops to heal in the hospital" description="It only shows while there are any" min={0} allowDecimal={false} thousandSeparator="," value={v.wounded ?? ''}
+            onChange={n => edit(v.id, x => { if (n === '') delete x.wounded; else x.wounded = Math.max(0, Math.round(+n) || 0); })} />}
         </Popover.Dropdown>
       </Popover>
     </Group>
@@ -124,27 +127,27 @@ const Star = ({ v }: { v: BVillage }) => (
   <Tooltip label={v.star ? 'Remove the star' : 'Star: keep in focus'}><ActionIcon variant="subtle" color={v.star ? 'yellow' : 'gray'} aria-label={`${v.star ? 'Unstar' : 'Star'} ${v.name}`} aria-pressed={!!v.star}
     onClick={() => edit(v.id, x => { if (x.star) delete x.star; else x.star = true; })}>{v.star ? <IconStarFilled size={16} /> : <IconStar size={16} />}</ActionIcon></Tooltip>
 );
-const Name = ({ v }: { v: BVillage }) => (
+const Name = ({ v, plain }: { v: BVillage; plain?: boolean }) => (
   <Stack gap={2} align="flex-start">
-    <Button variant="transparent" size="compact-sm" px={0} title="Open in the Village builder" onClick={() => openBuilder(v.id)}>{v.name}</Button>
+    {plain ? <Text fw={600}>{v.name}</Text> : <Button variant="transparent" size="compact-sm" px={0} title="Open in the Village builder" onClick={() => openBuilder(v.id)}>{v.name}</Button>}
     <Group gap={4}><Badge size="xs" variant="light" color={ROLE[v.role][1]} tt="none">{ROLE[v.role][0]}</Badge>{v.cap && <Badge size="xs" variant="outline" color="gray" tt="none">capital</Badge>}</Group>
   </Stack>
 );
 
 /** a table on wide screens, cards on phones */
-function Villages({ list, extra }: { list: BVillage[]; extra: (v: BVillage) => number }) {
+function Villages({ list, extra, phone }: { list: BVillage[]; extra: (v: BVillage) => number; phone: boolean }) {
   return <>
-    <Table verticalSpacing="sm" visibleFrom="md">
+    {!phone && <Table verticalSpacing="sm" visibleFrom="md">
       <Table.Thead><Table.Tr><Table.Th w={40} /><Table.Th>Village</Table.Th><Table.Th>Next builds</Table.Th><Table.Th>Keep queued</Table.Th><Table.Th>Celebration</Table.Th><Table.Th ta="right">CP a day</Table.Th></Table.Tr></Table.Thead>
       <Table.Tbody>{list.map(v => (
         <Table.Tr key={v.id} style={{ verticalAlign: 'top' }}>
           <Table.Td><Star v={v} /></Table.Td><Table.Td><Name v={v} /></Table.Td><Table.Td><Works v={v} /><Builds v={v} extra={extra(v)} /></Table.Td>
           <Table.Td maw={300}><Queues v={v} /></Table.Td><Table.Td><Fest v={v} /></Table.Td><Table.Td ta="right">{fmt(cpDay(v))}</Table.Td>
         </Table.Tr>))}</Table.Tbody>
-    </Table>
-    <Stack gap="sm" hiddenFrom="md">{list.map(v => (
+    </Table>}
+    <Stack gap="sm" hiddenFrom={phone ? undefined : 'md'}>{list.map(v => (
       <Card key={v.id} withBorder p="sm"><Stack gap="xs">
-        <Group justify="space-between" wrap="nowrap" align="flex-start"><Name v={v} /><Group gap={4} wrap="nowrap"><Text fz="xs" c="dimmed">{fmt(cpDay(v))} CP a day</Text><Star v={v} /></Group></Group>
+        <Group justify="space-between" wrap="nowrap" align="flex-start"><Name v={v} plain={phone} /><Group gap={4} wrap="nowrap"><Text fz="xs" c="dimmed">{fmt(cpDay(v))} CP a day</Text><Star v={v} /></Group></Group>
         <Works v={v} /><Builds v={v} extra={extra(v)} />
         <Group gap="xs"><Text fz="xs" c="dimmed" w={80}>Keep queued</Text><Queues v={v} /></Group>
         <Group gap="xs"><Text fz="xs" c="dimmed" w={80}>Celebration</Text><Fest v={v} /></Group>
@@ -165,7 +168,7 @@ function Summary({ all }: { all: BVillage[] }) {
   );
 }
 
-function Reminders() {
+function Reminders({ phone }: { phone: boolean }) {
   const [d, setD] = useStored('dash', loadDash), [out, setOut] = useState(''), perm = permission();
   const sw = (k: 'remind' | 'work' | 'train', label: string) => <Switch size="sm" label={label} checked={d[k]} onChange={e => { const on = e.currentTarget.checked; setD(s => ({ ...s, [k]: on })); }} />;
   return (
@@ -174,11 +177,12 @@ function Reminders() {
         {d.remind && <Group gap={6}><NumberInput size="xs" w={64} min={0} max={120} aria-label="Minutes before the end" value={d.lead} onChange={x => { const lead = Math.max(0, Math.min(120, Math.round(+x || 0))); setD(s => ({ ...s, lead })); }} /><Text fz="sm">min before</Text></Group>}</Group>
       {sw('work', 'Building is done')}
       {sw('train', 'Troop queue is empty')}
-      <Text fz="xs" c="dimmed">Attack sends are ticked in the schedule on the Attacks tab.</Text>
+      <Text fz="xs" c="dimmed">Attack sends are ticked in the schedule on the Attacks tab{phone ? ' on the computer' : ''}.</Text>
+      {phone ? <Text fz="sm" c="dimmed">Notifications for this phone are turned on and tested under Timers.</Text> : <>
       <Group gap="xs"><Button variant="default" onClick={() => { testHere().then(setOut); }}>{perm === 'default' ? 'Turn on notifications' : 'Test on this computer'}</Button>
         <Text fz="xs" c="dimmed">{perm === 'granted' ? 'banner, sound and system notification' : perm === 'denied' ? 'banner and sound only: notifications are blocked for this site' : 'banner and sound'} while TravAtlas is open</Text></Group>
       {out && <Text fz="xs">{out}</Text>}
-      <PhoneCard />
+      <PhoneCard /></>}
     </Stack>
   );
 }
@@ -204,15 +208,41 @@ function Works({ v }: { v: BVillage }) {
 
 const SECTIONS = ['remind', 'away', 'slots', 'settle', 'cheap', 'villages', 'rest'];
 
-export function DashboardTab() {
+/** the phone has nothing to show before it is connected: villages are planned on the computer */
+function NoVillagesPhone() {
+  const s = useSync();
+  return (
+    <Alert icon={<IconConfetti size={18} />} title={s ? 'No villages here yet' : 'Connect this phone'}>
+      <Text fz="sm" mb="sm">{s ? 'Open TravAtlas once on the computer you connected from; your villages for this world then come here by themselves.' : 'The Dashboard shows the villages you planned in TravAtlas on a computer. There, open Dashboard, Reminders, Connect a phone, and type the code here.'}</Text>
+      <Button component="a" href="./app.html" size="sm">{s ? 'Back to the timers' : 'Enter the code'}</Button>
+    </Alert>
+  );
+}
+
+export function DashboardTab({ phone }: { phone: boolean }) {
   // the folded sections; only the villages without a star start folded
-  const [closed, setClosed] = useStored<string[]>('dashcards', raw => (Array.isArray(raw) ? raw : ['rest']));
+  const sync = useSync(), [closed, setClosed] = useStored<string[]>('dashcards', raw => (Array.isArray(raw) ? raw : phone ? SECTIONS.filter(k => k !== 'villages') : ['rest']));
   const [st] = useStored('builder', loadBuilder), saved = readStored<unknown>('builder', null) != null;
   const extra = (v: BVillage) => extraOf(st, v), starred = st.v.filter(v => v.star), main = starred.length ? starred : st.v, rest = starred.length ? st.v.filter(v => !v.star) : [];
+  const remind = <Section id="remind" title="Reminders" line="When a celebration ends, a building is done or a troop queue runs dry, here and on your phone"><Reminders phone={phone} /></Section>;
+  const tools = <>
+    <GoingAway st={st} />
+    <NextVillage list={st.v} />
+    <Settling st={st} phone={phone} />
+    <CheapestCp st={st} />
+  </>;
+  const villages = <>
+    <Section id="villages" title={starred.length ? 'Starred villages' : 'Your villages'} line="Next builds, queues to keep full and celebrations">
+        <Villages list={main} extra={extra} phone={phone} />
+      {!starred.length && st.v.length > 1 && <Text fz="xs" c="dimmed" mt="sm">Star the villages you want to focus on; the others are then folded away.</Text>}
+    </Section>
+    {rest.length > 0 && <Section id="rest" title={`Other villages (${rest.length})`}><Villages list={rest} extra={extra} phone={phone} /></Section>}
+  </>;
   return (
-    <Stack gap="md" p="md" maw={1200} mx="auto">
-      <Group gap="sm" align="baseline"><Title order={2}>Dashboard</Title><Text fz="sm" c="dimmed">your villages from the Village builder · kept in this browser only</Text></Group>
-      {!saved ? (
+    <Stack gap="md" p={phone ? 'sm' : 'md'} maw={1200} mx="auto">
+      <Group gap="sm" align="baseline"><Title order={2}>Dashboard</Title>{!phone && <Text fz="sm" c="dimmed">your villages from the Village builder · kept in this browser{sync ? ' and, encrypted, on your connected devices' : ' only'}</Text>}</Group>
+      {phone && sync?.err && <Text fz="sm" c="orange">Not up to date: {sync.err}.</Text>}
+      {!saved ? phone ? <NoVillagesPhone /> : (
         <Alert icon={<IconConfetti size={18} />} title="No villages yet">
           <Text fz="sm" mb="sm">Plan your villages in the Village builder: pick a tribe and a role, and set what is built. They then show up here.</Text>
           <Button size="xs" onClick={() => openBuilder()}>Open the Village builder</Button>
@@ -220,16 +250,8 @@ export function DashboardTab() {
       ) : <>
         <Summary all={st.v} />
         <Accordion multiple variant="separated" value={SECTIONS.filter(k => !closed.includes(k))} onChange={v => setClosed(SECTIONS.filter(k => !v.includes(k)))}>
-          <Section id="remind" title="Reminders" line="When a celebration ends, a building is done or a troop queue runs dry, here and on your phone"><Reminders /></Section>
-          <GoingAway st={st} />
-          <NextVillage list={st.v} />
-          <Settling st={st} />
-          <CheapestCp st={st} />
-          <Section id="villages" title={starred.length ? 'Starred villages' : 'Your villages'} line="Next builds, queues to keep full and celebrations">
-              <Villages list={main} extra={extra} />
-            {!starred.length && st.v.length > 1 && <Text fz="xs" c="dimmed" mt="sm">Star the villages you want to focus on; the others are then folded away.</Text>}
-          </Section>
-          {rest.length > 0 && <Section id="rest" title={`Other villages (${rest.length})`}><Villages list={rest} extra={extra} /></Section>}
+          {/* on the phone the villages come first and the settings last */}
+          {phone ? <>{villages}{tools}{remind}</> : <>{remind}{tools}{villages}</>}
         </Accordion>
       </>}
     </Stack>

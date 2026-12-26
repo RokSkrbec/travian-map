@@ -13,15 +13,18 @@ export async function keysOf(secret: string): Promise<Keys> {
   const [room, auth, salt, key] = await Promise.all([bits('room'), bits('auth'), bits('ids'), crypto.subtle.deriveKey(alg('text'), k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])]);
   return { room, auth, salt, key };
 }
-export async function seal(key: CryptoKey, v: unknown, pad = 0): Promise<string> {
-  const iv = crypto.getRandomValues(new Uint8Array(12)), s = enc.encode(JSON.stringify(v));
+const through = async (b: Uint8Array<ArrayBuffer>, s: CompressionStream | DecompressionStream) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer());
+/** pack: compresses it first, for the list */
+export async function seal(key: CryptoKey, v: unknown, pad = 0, pack = false): Promise<string> {
+  const iv = crypto.getRandomValues(new Uint8Array(12)), t = enc.encode(JSON.stringify(v)), s = pack ? await through(t, new CompressionStream('gzip')) : t;
   // spaces at the end keep the length from telling one kind of reminder from another
   const text = new Uint8Array(pad ? Math.ceil((s.length + 1) / pad) * pad : s.length).fill(32); text.set(s);
   const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, text)), out = new Uint8Array(12 + c.length);
   out.set(iv); out.set(c, 12); return b64(out);
 }
 export async function open<T>(key: CryptoKey, s: string): Promise<T> {
-  const b = unb64(s); return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12)))) as T;
+  const b = unb64(s), t = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12)));
+  return JSON.parse(dec.decode(t[0] === 0x1f && t[1] === 0x8b ? await through(t, new DecompressionStream('gzip')) : t)) as T;
 }
 
 // Connecting a phone: the secret is left at the service for a few minutes, locked with a code of 12 characters. The first 4 are where

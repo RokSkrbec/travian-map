@@ -5,3 +5,7 @@ body { overflow: hidden; }
 /* the last village clicked in a table (row or game link) */
 tr.last-row > td { background: var(--mantine-primary-color-light) !important; }
 tr.last-row > td:first-child { box-shadow: inset 3px 0 0 var(--mantine-primary-color-filled); }
+
+/* an iPhone zooms into fields with smaller text when they are tapped */
+@media (pointer: coarse) and (max-width: 950px) { input, select, textarea { font-size: 16px !important; } }
+@media (pointer: coarse) and (max-width: 950px) { .mantine-ActionIcon-root { min-width: 34px; min-height: 34px; } .mantine-Button-root { min-height: 32px; } }

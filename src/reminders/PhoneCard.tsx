@@ -22,12 +22,12 @@ export function PhoneCard() {
   if (s && !s.main) return <Text fz="sm" c="dimmed">This browser is connected as a phone. The list comes from your computer.</Text>;
   return (
     <Stack gap="xs" align="flex-start">
-      <Text fz="sm" c="dimmed">Get reminders on your phone and while TravAtlas is closed. Your timers then also go to the TravAtlas reminder service, encrypted in this browser first: it can see when a reminder is due, not what it says.</Text>
+      <Text fz="sm" c="dimmed">Get reminders on your phone and while TravAtlas is closed. Your timers and what the Dashboard shows then also go to the TravAtlas reminder service, encrypted in this browser first: it can see when a reminder is due, not what it says.</Text>
       {code ? <Group align="center" gap="lg">
         <div role="img" aria-label="QR code with the address for the phone" style={{ width: 150, height: 150, background: '#fff', padding: 6, borderRadius: 6 }} dangerouslySetInnerHTML={{ __html: renderSVG(`${url}#code=${code}`, { border: 1 }) }} />
         <div><Text fz="sm">1. Scan this with the phone, or open <Anchor href={url} target="_blank" fz="sm">{url.replace(/^https?:\/\//, '')}</Anchor></Text>
           <Text fz="sm">2. iPhone: Share → Add to Home Screen, open it from there and type the code.</Text>
-          <Text fz="xl" fw={700} mt={6} style={{ letterSpacing: 1, fontVariantNumeric: 'tabular-nums' }}>{showCode(code)}</Text><Text fz="xs" c="dimmed">For one phone, good for 10 minutes. Don't share it: it shows your timers.</Text></div>
+          <Text fz="xl" fw={700} mt={6} style={{ letterSpacing: 1, fontVariantNumeric: 'tabular-nums' }}>{showCode(code)}</Text><Text fz="xs" c="dimmed">For one phone, good for 10 minutes. Don't share it: it shows your timers and villages.</Text></div>
       </Group> : null}
       <Group gap="xs">
         <Button loading={busy} onClick={add}>{code ? 'New code' : s ? 'Connect another phone' : 'Connect a phone'}</Button>

@@ -56,6 +56,8 @@ export interface BVillage { id: string; name: string; tribe: string; layout: str
   star?: boolean; queue?: Queue[]; fest?: Fest;
   /** when each training queue runs out (ms, 0 = empty); shown on the Dashboard where known */
   train?: Partial<Record<Queue, number>>;
+  /** troops waiting in the hospital to be healed, where known */
+  wounded?: number;
   /** what is being built now, where known: name and when it is done (ms) */
   work?: { n: string; end: number }[] }
 /** a template step: [building, level] · ['f', n] all fields · ['f1', n, type?] one field · ['ft', type, n] all of one type */

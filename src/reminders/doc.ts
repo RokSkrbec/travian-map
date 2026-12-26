@@ -12,17 +12,19 @@ export interface AtkV { id: string; at: number; send: number; title: string; bod
 export interface RemSet { fest: boolean; lead: number; work: boolean; train: boolean }
 export const SET0: RemSet = { fest: true, lead: 0, work: true, train: true };
 export interface Values {
-  vil: { name: string; q: Place[]; th: boolean };
+  vil: { name: string; q: Place[]; th: boolean; hurt?: number };   // hurt: troops to heal, unset = not known
   fest: FestV; work: Work[];
   train: Partial<Record<Place, number>>;   // when each queue runs out, 0 = empty
   atk: AtkV[]; set: RemSet; slot: { slot: number; at: number }; world: string;
 }
-export type Kind = keyof Values;
+/** for the Dashboard on the phone: a village as in the builder without its timers · the villages in order and Apollodorus · the Dashboard's
+ *  own numbers, one entry per storage key */
+export type Kind = keyof Values | 'vd' | 'bld' | 'kv';
 export interface Entry { t: number; v: unknown }
 export type Doc = Record<string, Entry>;
 export const keyOf = (world: string, kind: Kind, vid = '') => `${world}|${kind}|${vid}`;
 export const partsOf = (key: string) => { const [world, kind, ...r] = key.split('|'); return { world, kind: kind as Kind, vid: r.join('|') }; };
-export const valOf = <K extends Kind>(d: Doc, world: string, kind: K, vid = '') => (d[keyOf(world, kind, vid)]?.v ?? null) as Values[K] | null;
+export const valOf = <K extends keyof Values>(d: Doc, world: string, kind: K, vid = '') => (d[keyOf(world, kind, vid)]?.v ?? null) as Values[K] | null;
 export const setOf = (d: Doc, world: string): RemSet => ({ ...SET0, ...valOf(d, world, 'set') });
 export const festOver = (f: FestV) => Math.max(f.end, ...(f.q ?? []).map(x => x.end));
 
@@ -50,7 +52,7 @@ export function itemsOf(d: Doc): Item[] {
   const out: Item[] = [];
   for (const [k, e] of Object.entries(d)) {
     if (e.v == null) continue;
-    const { world, kind, vid } = partsOf(k), set = setOf(d, world), name = valOf(d, world, 'vil', vid)?.name ?? '';
+    const { world, kind, vid } = partsOf(k), set = setOf(d, world), vil = valOf(d, world, 'vil', vid), name = vil?.name ?? '';
     const add = (what: string, end: number, at: number, title: string, body: string, tab: Tab = 'dashboard') => out.push({ id: hash(`${k}#${what}#${end}`), at, title, body, world, tab, end });
     if (kind === 'atk') { for (const a of e.v as AtkV[]) add(a.id, a.send, a.at, a.title, a.body, 'attacks'); continue; }
     if (!name) continue;   // a village that was deleted
@@ -60,7 +62,11 @@ export function itemsOf(d: Doc): Item[] {
     } else if (kind === 'work' && set.work) {
       const l = e.v as Work[], last = Math.max(...l.map(x => x.end));
       l.forEach((x, i) => add(String(i), x.end, x.end, x.n ? `${x.n} is done` : 'Building is done', name + (x.end === last ? ': nothing else is being built' : '')));
-    } else if (kind === 'train' && set.train) for (const [p, end] of Object.entries(e.v as Values['train'])) if (end) add(p, end, end, `${PLACES[p as Place]} queue is empty`, name);
+    } else if (kind === 'train' && set.train) for (const [p, end] of Object.entries(e.v as Values['train'])) {
+      if (!end) continue;
+      if (p !== 'h') add(p, end, end, `${PLACES[p as Place]} queue is empty`, name);
+      else if (vil?.hurt !== 0) add(p, end, end, vil?.hurt ? 'Hospital queue is empty' : 'Healing is done', vil?.hurt ? `${name}: ${vil.hurt} still to heal` : name);   // nobody left to heal: no reminder
+    }
   }
   return out.sort((a, b) => a.at - b.at);
 }
