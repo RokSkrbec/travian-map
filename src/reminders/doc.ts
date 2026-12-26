@@ -26,6 +26,7 @@ export const keyOf = (world: string, kind: Kind, vid = '') => `${world}|${kind}|
 export const partsOf = (key: string) => { const [world, kind, ...r] = key.split('|'); return { world, kind: kind as Kind, vid: r.join('|') }; };
 export const valOf = <K extends keyof Values>(d: Doc, world: string, kind: K, vid = '') => (d[keyOf(world, kind, vid)]?.v ?? null) as Values[K] | null;
 export const setOf = (d: Doc, world: string): RemSet => ({ ...SET0, ...valOf(d, world, 'set') });
+export const healTxt = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'troop' : 'troops'} to heal`;
 export const festOver = (f: FestV) => Math.max(f.end, ...(f.q ?? []).map(x => x.end));
 
 /** the newest entry of each key; the same time on both sides is settled by the text, so every device ends with the same list */
@@ -65,7 +66,7 @@ export function itemsOf(d: Doc): Item[] {
     } else if (kind === 'train' && set.train) for (const [p, end] of Object.entries(e.v as Values['train'])) {
       if (!end) continue;
       if (p !== 'h') add(p, end, end, `${PLACES[p as Place]} queue is empty`, name);
-      else if (vil?.hurt !== 0) add(p, end, end, vil?.hurt ? 'Hospital queue is empty' : 'Healing is done', vil?.hurt ? `${name}: ${vil.hurt} still to heal` : name);   // nobody left to heal: no reminder
+      else if (vil?.hurt !== 0) add(p, end, end, vil?.hurt ? healTxt(vil.hurt) : 'Healing is done', vil?.hurt ? `${name}: the hospital is idle` : name);   // nobody left to heal: no reminder
     }
   }
   return out.sort((a, b) => a.at - b.at);

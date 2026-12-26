@@ -1,20 +1,21 @@
 // The phone app: what needs you now, what comes next, and a way to type in a new time. It loads no map; the list comes from the computer
 // (src/reminders/) and changes made here go back to it.
 import { ActionIcon, Alert, Badge, Box, Button, Card, Drawer, Group, Select, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
-import { IconArrowsExchange, IconBellRinging, IconConfetti, IconHammer, IconLayoutDashboard, IconPlus, IconSettings, IconSwords, type Icon } from '@tabler/icons-react';
+import { IconArrowsExchange, IconBellRinging, IconConfetti, IconFirstAidKit, IconHammer, IconHorse, IconLayoutDashboard, IconPlus, IconSettings, IconSwords, IconWheel, type Icon } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { ago, hms, pad } from '../lib/format';
 import { SERVICE } from '../reminders/config';
 import { readCode, showCode } from '../reminders/crypto';
-import { PLACES, SET0, festOver, keyOf, parseSpan, partsOf, setOf, valOf, type AtkV, type Doc, type FestV, type Place, type RemSet, type Work } from '../reminders/doc';
+import { PLACES, SET0, festOver, healTxt, keyOf, parseSpan, partsOf, setOf, valOf, type AtkV, type Doc, type FestV, type Place, type RemSet, type Work } from '../reminders/doc';
 import { canPush, disablePush, enablePush, installed, isApple, keepHome, permission, pushOn, testPush, worker } from '../reminders/push';
 import { change, disconnect, startSync, sync, useCode as connectCode, useSync } from '../reminders/sync';
 
 const clock = (t: number, now: number) => { const d = new Date(t); return (d.toDateString() === new Date(now).toDateString() ? '' : `${d.toLocaleString('en', { weekday: 'short' })} `) + `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 type RowKind = 'fest' | 'work' | 'train' | 'atk';
-const ICON: Record<RowKind, Icon> = { fest: IconConfetti, work: IconHammer, train: IconSwords, atk: IconArrowsExchange };
+const ICON: Record<Exclude<RowKind, 'train'>, Icon> = { fest: IconConfetti, work: IconHammer, atk: IconArrowsExchange };
+const PLACE_ICON: Record<Place, Icon> = { b: IconSwords, gb: IconSwords, s: IconHorse, gs: IconHorse, w: IconWheel, h: IconFirstAidKit };
 /** one timer · end 0 = has run out, nobody knows when */
-interface Row { id: string; kind: RowKind; key: string; end: number; what: string; where: string; world: string; place?: Place; work?: Work; fest?: FestV }
+interface Row { id: string; kind: RowKind; key: string; end: number; what: string; where: string; world: string; place?: Place; work?: Work; fest?: FestV; hurt?: number }
 
 /** the hospital is only listed while it heals or somebody is waiting */
 function rowsOf(d: Doc, now: number): Row[] {
@@ -25,7 +26,7 @@ function rowsOf(d: Doc, now: number): Row[] {
     if (!vil) continue;
     if (kind === 'fest') { const f = e.v as FestV; out.push({ ...base, id: key, kind, end: festOver(f), what: 'Celebration', fest: f }); }
     if (kind === 'work') (e.v as Work[]).forEach((x, i) => out.push({ ...base, id: key + i, kind, end: x.end, what: x.n || 'Building', work: x }));
-    if (kind === 'train') for (const [p, end] of Object.entries(e.v as Record<Place, number>)) if (p === 'h' ? end > now || !!vil.hurt : end || vil.q.includes(p as Place)) out.push({ ...base, id: key + p, kind, end, what: PLACES[p as Place], place: p as Place });
+    if (kind === 'train') for (const [p, end] of Object.entries(e.v as Record<Place, number>)) if (p === 'h' ? end > now || !!vil.hurt : end || vil.q.includes(p as Place)) out.push({ ...base, id: key + p, kind, end, what: PLACES[p as Place], place: p as Place, hurt: p === 'h' ? vil.hurt : undefined });
   }
   return out.sort((a, b) => a.end - b.end);
 }
@@ -81,13 +82,13 @@ function Timers({ doc, now, ok, err, main }: { doc: Doc; now: number; ok: number
   const worlds = [...new Set(Object.keys(doc).map(k => partsOf(k).world))].filter(w => Object.keys(doc).some(k => k.startsWith(w + '|vil|') && doc[k].v)), many = worlds.length > 1;
   const due = rows.filter(r => r.end <= now && !(r.kind === 'atk' && r.end < now - 30 * 60000)), next = rows.filter(r => r.end > now), slots = worlds.map(w => [w, valOf(doc, w, 'slot')] as const).filter(x => x[1]);
   const turnOn = async () => { setMsg(''); try { const r = await enablePush(true); setPush(r === 'on'); if (r === 'denied') setMsg(isApple() ? 'Notifications are blocked. Allow them under Settings → Notifications → TravAtlas.' : 'Notifications are blocked. Allow them in the browser’s settings for this site.'); } catch (e) { setMsg(e instanceof TypeError ? 'No connection to the service. Try again.' : (e as Error).message); } };
-  const line = (r: Row) => { const I = ICON[r.kind], over = r.end <= now; return (
+  const line = (r: Row) => { const I = r.kind === 'train' ? PLACE_ICON[r.place!] : ICON[r.kind], over = r.end <= now; return (
     <Card key={r.id} withBorder p="sm">
       <Group wrap="nowrap" gap="sm" align="flex-start">
         <Box c={over ? 'orange' : 'dimmed'} mt={2}><I size={20} /></Box>
-        <div style={{ flex: 1, minWidth: 0 }}><Text fw={600} style={{ overflowWrap: 'anywhere' }}>{r.what}{over && { fest: ' ended', work: ' is done', train: ' is empty', atk: '' }[r.kind]}</Text>
-          <Text fz="sm" c="dimmed" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{r.where}{many && <> · {valOf(doc, r.world, 'world') ?? r.world}</>}</Text></div>
-        <div style={{ textAlign: 'right', flexShrink: 0 }}>{over ? <Text fz="sm" c="orange">{r.end ? ago(r.end) : 'empty'}</Text> : <><Text fw={600} style={{ fontVariantNumeric: 'tabular-nums' }}>{hms((r.end - now) / 1000)}</Text><Text fz="xs" c="dimmed">{clock(r.end, now)}</Text></>}</div>
+        <div style={{ flex: 1, minWidth: 0 }}><Text fw={600} style={{ overflowWrap: 'anywhere' }}>{over && r.hurt ? healTxt(r.hurt) : r.what}{over && !r.hurt && { fest: ' ended', work: ' is done', train: ' is empty', atk: '' }[r.kind]}</Text>
+          <Text fz="sm" c="dimmed" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{r.where}{many && <> · {valOf(doc, r.world, 'world') ?? r.world}</>}{!over && !!r.hurt && <> · {healTxt(r.hurt)}</>}</Text></div>
+        <div style={{ textAlign: 'right', flexShrink: 0 }}>{over ? <Text fz="sm" c="orange">{r.end ? ago(r.end) : r.hurt ? 'waiting' : 'empty'}</Text> : <><Text fw={600} style={{ fontVariantNumeric: 'tabular-nums' }}>{hms((r.end - now) / 1000)}</Text><Text fz="xs" c="dimmed">{clock(r.end, now)}</Text></>}</div>
       </Group>
       {r.kind !== 'atk' && (over ? <Group gap={6} mt="sm" ml={32}>
         {r.kind === 'fest' && <Button size="compact-md" variant="light" onClick={() => setRow(doc, r, r.fest!.len)}>Started again ({hms(r.fest!.len / 1000).replace(/:\d\d$/, '')})</Button>}
