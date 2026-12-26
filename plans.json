@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-19T10:49:54.858Z",
+  "updated": "2026-12-26T19:57:03.000Z",
   "alliances": [
     {
       "tag": "BPhxU",
@@ -7,23 +7,24 @@
       "color": "#4f96d9",
       "teams": [],
       "taken": [
-        "Cherusci",
-        "Castra Regina",
-        "Brundisium",
-        "Ravenna",
-        "Syracusae",
-        "Lepcis Magna",
         "Alexandria",
+        "Apollonia Pontica",
+        "Brundisium",
+        "Burgundi",
+        "Byzantinum",
+        "Castra Regina",
+        "Cherusci",
+        "Cimbri",
+        "Lepcis Magna",
         "Paraitonion",
-        "Teutones",
-        "Burgundi"
+        "Philippopolis",
+        "Pisae",
+        "Ravenna",
+        "Samothrace",
+        "Syracusae",
+        "Teutones"
       ],
-      "planned": [
-        {
-          "region": "Pisae",
-          "team": ""
-        }
-      ],
+      "planned": [],
       "notes": ""
     },
     {
@@ -32,13 +33,14 @@
       "color": "#4fa72e",
       "teams": [],
       "taken": [
-        "Durnonovaria",
-        "Treverorum",
-        "Mogontiacum",
         "Argentorate",
+        "Athribis",
+        "Augustodunum",
         "Bagacum",
+        "Durnonovaria",
         "Memphis",
-        "Augustodunum"
+        "Mogontiacum",
+        "Treverorum"
       ],
       "planned": [],
       "notes": ""
@@ -49,20 +51,22 @@
       "color": "#ffffff",
       "teams": [],
       "taken": [
-        "Ancyra",
+        "Ammon",
         "Apollonia",
-        "Bastarnae",
-        "Burgundi",
+        "Athens",
+        "Cyrene",
         "Delphi",
         "Epidaurum",
         "Hyperborea",
         "Iconium",
         "Marcomanni",
         "Mursa",
+        "Sarmatia",
         "Segestica",
         "Tarsus",
         "Thebes",
-        "Vandali"
+        "Ulpiana",
+        "Venedae"
       ],
       "planned": [],
       "notes": ""
@@ -77,18 +81,23 @@
         "Aquileia",
         "Burdigala",
         "Caledonia",
+        "Caralis",
         "Corinium",
         "Eburacum",
         "Emporiae",
         "Hibernia",
+        "Jerusalem",
         "Londinium",
         "Lutetia",
         "Massalia",
         "Mediolanum",
         "Narbo",
         "Nemausus",
+        "Numantia",
         "Olisipo",
         "Pictavium",
+        "Segovia",
+        "Sparta",
         "Tarraco",
         "Tolosa",
         "Tyras"
@@ -102,24 +111,8 @@
       "color": "#cccd02",
       "teams": [],
       "taken": [
-        "Caesarea",
-        "Caralis",
-        "Carthago Nova",
-        "Corduba",
-        "Emerita Augusta",
-        "Girba",
-        "Hippo Regius",
-        "Hispalis",
-        "Jerusalem",
-        "Numantia",
-        "Petra",
-        "Rusadir",
-        "Rusicadae",
         "Saguntum",
-        "Salona",
-        "Segovia",
-        "Theodosia",
-        "Volubilis"
+        "Theodosia"
       ],
       "planned": [],
       "notes": ""
