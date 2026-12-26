@@ -6,7 +6,7 @@ import {
 } from '@mantine/core';
 import { IconArrowDown, IconArrowUp, IconCheck, IconCopy, IconKey, IconRefresh, IconX } from '@tabler/icons-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { gotoRegion, useApp } from '../../app/store';
+import { useApp } from '../../app/store';
 import { useWorld, type WorldIndex } from '../../data/worldIndex';
 import { copyText } from '../../lib/clipboard';
 import { fmt, plural } from '../../lib/format';
@@ -14,7 +14,9 @@ import { defaultColor, swatchCss } from '../../map/colors';
 import {
   discardChanges, editPlan, isDirty, loadPlan, reloadDropping, removeToken, savePlan, saveToken, token, usePlanSync,
 } from './github';
+import { FrontLine } from './FrontLine';
 import type { Plan, PlanAlliance } from './model';
+import { RLink } from './RLink';
 import { useNowTag } from './renames';
 import { dayOf } from '../../lib/days';
 
@@ -141,6 +143,7 @@ export function PlansTab() {
       {ps.loadedText !== null && !plan.alliances.length && (
         <Text c="dimmed">No alliances in the plan yet.{ed ? ' Add one with the box above.' : ' Leaders can add them with Editor access.'}</Text>
       )}
+      {fr.some(([a]) => a.taken.length) && <FrontLine />}
       {fr.length > 0 && <Title order={3}>Friendly alliances</Title>}
       {fr.map(([a, ai]) => <AllianceCard key={a.tag} a={a} ai={ai} ed={ed} idx={idx} regions={regions} />)}
       {en.length > 0 && <Title order={3}>Enemy alliances</Title>}
@@ -175,12 +178,6 @@ function TokenBox({ onClose }: { onClose: () => void }) {
       {note && <Text fz="xs" c="dimmed" mt={6}>{note}</Text>}
     </Card>
   );
-}
-
-function RLink({ rn, arrow }: { rn: string; arrow?: boolean }) {
-  const w = useWorld();
-  if (!rn) return <Text span c="dimmed">—</Text>;
-  return <Anchor component="button" type="button" fz="inherit" title="Show on the map" onClick={() => gotoRegion(w, rn)}>{arrow ? '↗' : rn}</Anchor>;
 }
 
 /** tag: today's tag (for the numbers); self: the tag in the plan (for the clash list) */
