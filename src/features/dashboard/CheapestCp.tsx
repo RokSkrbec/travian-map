@@ -1,9 +1,10 @@
 // What to build for culture points with the resources at hand: the cheapest levels of all villages first, and how much sooner
 // they bring the next village slots.
-import { Button, Card, Checkbox, Group, MultiSelect, NumberInput, Stack, Table, Text, Title } from '@mantine/core';
+import { Button, Checkbox, Group, MultiSelect, NumberInput, Stack, Table, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { useEffect, useMemo, useState } from 'react';
 import { useStored } from '../../data/storage';
+import { Section } from './Section';
 import { useWorld } from '../../data/worldIndex';
 import { fmt, plural } from '../../lib/format';
 import { addRes, sumRes, type Res } from '../builder/cost';
@@ -38,10 +39,8 @@ export function CheapestCp({ st }: { st: BState }) {
         <Button size="compact-xs" variant="default" onClick={() => { edit(v => { v.f = was.f; v.b = was.b; }); notifications.hide(id); }}>Undo</Button></Group>) });
   };
   return (
-    <Card withBorder>
-      <Title order={4}>Cheapest culture points</Title>
-      <Text fz="sm" c="dimmed">What to build with the resources you have, most culture points for the money first.</Text>
-      <Group gap="sm" align="flex-end" mt="sm">
+    <Section id="cheap" title="Cheapest culture points" line="What to build with the resources you have, most culture points for the money first">
+      <Group gap="sm" align="flex-end">
         <NumberInput size="xs" w={160} label="Resources to spend" min={0} step={10000} thousandSeparator="," allowDecimal={false} value={s.budget || ''} onChange={v => { const budget = Math.max(0, Math.round(+v || 0)); setS(o => ({ ...o, budget })); }} />
         {st.v.length > 1 && <MultiSelect size="xs" miw={200} maw={420} label="Villages" placeholder={only.length ? undefined : 'All villages'} clearable data={st.v.map(v => ({ value: v.id, label: v.name }))} value={only} onChange={v => setS(o => ({ ...o, only: v }))} />}
       </Group>
@@ -59,6 +58,6 @@ export function CheapestCp({ st }: { st: BState }) {
         {picks.length > SHOWN && <Button size="compact-xs" variant="subtle" style={{ alignSelf: 'flex-start' }} onClick={() => setFull(x => !x)}>{full ? 'Show fewer' : `Show all ${picks.length}`}</Button>}
         <Text fz="xs" c="dimmed">From the levels in your Village builder, as if everything were built now: building time and storage size are not counted. Costs are Travian's official ones.</Text>
       </Stack>}
-    </Card>
+    </Section>
   );
 }

@@ -1,11 +1,12 @@
 // "Going away?" on the Dashboard: enter how long, and see per village what stops or gets lost before you're back.
-import { Badge, Button, Card, Collapse, Group, NumberInput, Stack, Table, Text, TextInput, Title } from '@mantine/core';
+import { Badge, Button, Collapse, Group, NumberInput, Stack, Table, Text, TextInput } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
 import { readStored, useStored } from '../../data/storage';
 import { useWorld } from '../../data/worldIndex';
-import { ago, fmt, hms, pad } from '../../lib/format';
+import { ago, fmt, hms, pad, plural } from '../../lib/format';
 import type { BVillage, Queue } from '../builder/plan';
 import { editBuilder, type BState } from '../builder/state';
+import { Section } from './Section';
 import { RES_NAMES, type Res4 } from '../recruit/model';
 import { isPlace, loadSupply, placeVillages } from '../recruit/supply';
 import { loadTrade } from '../trade/model';
@@ -51,12 +52,9 @@ export function GoingAway({ st }: { st: BState }) {
   const until = now + a.h * 36e5, r = useMemo(() => goingAway(st.v, stocks, sup, trd, where, speed, now, until), [st, stocks, sup, trd, where, speed, now, until]);
   const u = r.unknown, gaps = u.queues.length + u.stock.length, fine = r.ok.filter(v => !u.stock.includes(v) && !u.crop.includes(v) && !u.queues.some(q => q.v === v)), n = r.list.reduce((k, x) => k + x.issues.length, 0);
   return (
-    <Card withBorder>
-      <Group justify="space-between" align="flex-end" gap="sm">
-        <div><Title order={4}>Going away?</Title><Text fz="sm" c="dimmed">What stops or gets lost before you are back, soonest first.</Text></div>
-        <Group gap={8} align="center"><NumberInput size="xs" w={120} aria-label="Hours away" suffix={a.h === 1 ? ' hour' : ' hours'} min={0.5} max={72} step={1} decimalScale={1} value={a.h} onChange={x => { const h = Math.max(0.5, Math.min(72, +x || 0.5)); setA(o => ({ ...o, h })); }} />
-          <Text fz="sm" c="dimmed">back {when(until, now)}</Text></Group>
-      </Group>
+    <Section id="away" title="Going away?" line={n ? <><b>{plural(r.list.length, 'village')}</b> to look at before you are back ({when(until, now)})</> : 'What stops or gets lost before you are back'}>
+      <Group gap={8} align="center"><NumberInput size="xs" w={120} aria-label="Hours away" suffix={a.h === 1 ? ' hour' : ' hours'} min={0.5} max={72} step={1} decimalScale={1} value={a.h} onChange={x => { const h = Math.max(0.5, Math.min(72, +x || 0.5)); setA(o => ({ ...o, h })); }} />
+        <Text fz="sm" c="dimmed">back {when(until, now)}</Text></Group>
       <Stack gap="md" mt="sm">
         {n === 0 ? <Text fz="sm" c={gaps ? 'dimmed' : 'green'} fw={gaps ? undefined : 600}>{gaps ? 'Nothing found with what is known so far.' : 'All good, nothing runs out before you are back.'}</Text>
           : (full ? r.list : r.list.slice(0, SHOWN)).map(x => <VillageIssues key={x.v.id} x={x} now={now} />)}
@@ -70,7 +68,7 @@ export function GoingAway({ st }: { st: BState }) {
         <Button size="compact-xs" variant="subtle" style={{ alignSelf: 'flex-start' }} aria-expanded={fill} onClick={() => setFill(x => !x)}>{fill ? 'Hide the numbers' : 'Enter queue times and stock'}</Button>
       </Stack>
       <Collapse expanded={fill}>{fill && <Fill st={st} stocks={stocks} setStocks={setStocks} now={now} />}</Collapse>
-    </Card>
+    </Section>
   );
 }
 

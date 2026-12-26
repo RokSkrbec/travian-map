@@ -1,5 +1,5 @@
 // "Settling the next village": the four things it needs side by side, when each is ready, the latest moment to start, and the spot.
-import { Badge, Button, Card, Group, NumberInput, Select, Stack, Text, ThemeIcon, Title } from '@mantine/core';
+import { Badge, Button, Group, NumberInput, Select, Stack, Text, ThemeIcon } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconCheck, IconClock, IconX } from '@tabler/icons-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -18,6 +18,7 @@ import { loadTrade } from '../trade/model';
 import { capOf, freshStock, loadStocks } from './away';
 import { ahead, cpNeed, loadCp, reach } from './cp';
 import { span } from './NextVillage';
+import { Section } from './Section';
 import { SETTLERS, loadSettle, prepare, quickest, readyIn, slotsAt, walkHours } from './settle';
 
 const when = (t: number, now: number) => { if (t <= now + 6e4) return 'now'; const d = new Date(t); return `${d.toDateString() === new Date(now).toDateString() ? 'today' : `${d.getDate()} ${d.toLocaleString('en', { month: 'short' })}`}, ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -63,13 +64,10 @@ export function Settling({ st }: { st: BState }) {
   };
 
   return (
-    <Card withBorder>
-      <Group justify="space-between" align="flex-end" gap="sm">
-        <div><Title order={4}>Settling village {own + 1}</Title>
-          <Text fz="sm">{stuck ? 'No free slot can open in this village: pick another one.' : <>{ready <= 6e4 ? <b>Everything known is ready</b> : <>Settlers can leave <b>{when(now + ready, now)}</b> at the earliest</>}
-            {walk != null && !taken && <>, and arrive {when(now + ready + walk, now)}</>}.</>}</Text></div>
-        {st.v.length > 1 && <Select size="xs" w={210} label="Settlers from" clearable placeholder={`Quickest: ${p.v.name}`} data={all.map(x => ({ value: x.v.id, label: x.v.name }))} value={s.from && p.v.id === s.from ? s.from : null} onChange={x => setS(o => ({ ...o, from: x ?? '' }))} />}
-      </Group>
+    <Section id="settle" title={`Settling village ${own + 1}`}
+      line={stuck ? 'No free slot can open in this village: pick another one' : <>{ready <= 6e4 ? <b>Everything known is ready</b> : <>Settlers can leave <b>{when(now + ready, now)}</b> at the earliest</>}
+            {walk != null && !taken && <>, and arrive {when(now + ready + walk, now)}</>}</>}>
+      {st.v.length > 1 && <Select size="xs" w={210} label="Settlers from" clearable placeholder={`Quickest: ${p.v.name}`} data={all.map(x => ({ value: x.v.id, label: x.v.name }))} value={s.from && p.v.id === s.from ? s.from : null} onChange={x => setS(o => ({ ...o, from: x ?? '' }))} />}
       {start != null && !stuck && work > 0 && ready > 6e4 && <Text fz="sm" mt={4} c={start < now ? 'orange' : undefined}>{start < now ? `Start now: building and training take ${span(work)}, longer than the culture points.` : <>Start {p.buildMs ? `the ${name.toLowerCase()}` : 'training'} by <b>{when(start, now)}</b> to be ready when the culture points are.</>}</Text>}
       <Stack gap="sm" mt="sm">
         <Item state={cpAt != null && cpAt <= now + 6e4 ? 'ok' : 'wait'} title="Culture points" slow={slow === 'cp'}>
@@ -89,6 +87,6 @@ export function Settling({ st }: { st: BState }) {
       </Stack>
       <Group mt="sm" gap="sm"><Button size="xs" variant="default" disabled={stuck || p.left > 0} onClick={founded}>It is founded</Button><Text fz="xs" c="dimmed" style={{ flex: 1, minWidth: 200 }}>Adds it to the Village builder and starts the next checklist. Times assume you build and train without a break.</Text></Group>
       {readyIn(p) === Infinity && all.length > 1 && all.every(x => x.target == null) && <Text fz="xs" c="dimmed" mt={4}>No village has a slot left.</Text>}
-    </Card>
+    </Section>
   );
 }
