@@ -132,6 +132,7 @@ export function PlansTab() {
 
       <Collapse expanded={tokOpen}><TokenBox onClose={() => setTokOpen(false)} /></Collapse>
 
+      <AutoChanges plan={plan} />
       {clash.length > 0 && (
         <Alert color="orange" title="Regions in more than one alliance's plan" p="xs">
           <Stack gap={2}>{clash.map(([rn, l]) => (
@@ -149,6 +150,20 @@ export function PlansTab() {
       {en.length > 0 && <Title order={3}>Enemy alliances</Title>}
       {en.map(([a, ai]) => <AllianceCard key={a.tag} a={a} ai={ai} ed={ed} idx={idx} regions={regions} />)}
     </Stack>
+  );
+}
+
+/** what the nightly job changed: the newest day, older days on request */
+function AutoChanges({ plan }: { plan: Plan }) {
+  const [all, setAll] = useState(false), l = plan.changes ?? [], days = [...new Set(l.map(c => c.day))];
+  return (
+    <Box fz="sm">
+      <Text fz="sm" c="dimmed">Regions are added and removed automatically once a day when they change hands on the map. Changes made here by hand stay until then.</Text>
+      {(all ? days : days.slice(0, 1)).map(d => (
+        <Text key={d} fz="sm"><b>{dayOf(d)}</b>: {l.filter(c => c.day === d).map((c, i) => <span key={c.region}>{i ? ' · ' : ''}<RLink rn={c.region} /> {c.from || 'nobody'} → {c.to || 'nobody'}</span>)}</Text>
+      ))}
+      {days.length > 1 && <Button size="compact-xs" variant="subtle" onClick={() => setAll(o => !o)}>{all ? 'Only the newest' : `Show ${plural(days.length - 1, 'older day')}`}</Button>}
+    </Box>
   );
 }
 
@@ -263,7 +278,7 @@ function AllianceCard({ a, ai, ed, idx, regions }: { a: PlanAlliance; ai: number
       </Group>
 
       {en ? <>
-        <Sec title="Regions they hold" note="prefilled where they have the most population (3+ villages); map.sql can't show real control, so edit as needed" />
+        <Sec title="Regions they hold" note="updated once a day from the map; edit as needed" />
         {a.taken.length ? takenTable : <Text fz="sm" c="dimmed">None listed.</Text>}
         {ed && <Group gap={6} align="flex-end">
           <RegionAdd regions={regions} placeholder="+ Add region they hold…" onPick={rn => edit(x => { if (!x.taken.includes(rn)) x.taken.push(rn); })} />
