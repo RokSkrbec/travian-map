@@ -31,12 +31,7 @@ export const shownQueues = (v: BVillage, now: number): Queue[] => {
   return [...q, ...run];
 };
 
-/** "7:30:12" (h:mm:ss), "7:30" (h:mm) or "7h 30m" → milliseconds; null when it can't be read or isn't between 0 and 7 days */
-export function parseSpan(t: string): number | null {
-  const c = /^\s*(\d{1,3}):([0-5]\d)(?::([0-5]\d))?\s*$/.exec(t), h = /^\s*(?:(\d{1,3})\s*h)?\s*(?:(\d{1,4})\s*m(?:in)?)?\s*$/i.exec(t);
-  const s = c ? +c[1] * 3600 + +c[2] * 60 + +(c[3] ?? 0) : h && (h[1] || h[2]) ? +(h[1] ?? 0) * 3600 + +(h[2] ?? 0) * 60 : 0;
-  return s > 0 && s <= 7 * 86400 ? s * 1000 : null;
-}
+export { parseSpan } from '../../reminders/doc';
 /** sets the timer; the length is remembered from a start, not from a correction while one is running */
 export const setFest = (v: BVillage, ms: number, now: number, next?: { cp: number; len: number }) => {
   const end = now + ms;

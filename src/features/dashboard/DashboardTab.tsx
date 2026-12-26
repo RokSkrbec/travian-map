@@ -1,7 +1,7 @@
 // Dashboard: the villages planned in the Village builder at a glance. Next builds, the queues to keep full and the
 // celebration timers. Everything here edits the same saved villages as the builder.
 import {
-  Accordion, ActionIcon, Alert, Badge, Box, Button, Card, Checkbox, Group, NumberInput, Popover, Select, SimpleGrid, Stack, Switch, Table, Text, TextInput, Title, Tooltip,
+  Accordion, ActionIcon, Alert, Badge, Button, Card, Checkbox, CloseButton, Group, NumberInput, Popover, Select, SimpleGrid, Stack, Switch, Table, Text, TextInput, Title, Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconConfetti, IconPencil, IconStar, IconStarFilled } from '@tabler/icons-react';
@@ -10,7 +10,9 @@ import { set } from '../../app/store';
 import { useWorld } from '../../data/worldIndex';
 import { readStored, useStored } from '../../data/storage';
 import { ago, fmt, hms, pad } from '../../lib/format';
-import { canNotify } from '../attacks/reminders';
+import { testHere } from '../../reminders/local';
+import { PhoneCard } from '../../reminders/PhoneCard';
+import { permission } from '../../reminders/push';
 import { applyStep, cpDay, type BVillage, type Queue, type Role, type Step } from '../builder/plan';
 import { editBuilder, loadBuilder } from '../builder/state';
 import { StepText } from '../builder/StepText';
@@ -136,14 +138,14 @@ function Villages({ list, extra }: { list: BVillage[]; extra: (v: BVillage) => n
       <Table.Thead><Table.Tr><Table.Th w={40} /><Table.Th>Village</Table.Th><Table.Th>Next builds</Table.Th><Table.Th>Keep queued</Table.Th><Table.Th>Celebration</Table.Th><Table.Th ta="right">CP a day</Table.Th></Table.Tr></Table.Thead>
       <Table.Tbody>{list.map(v => (
         <Table.Tr key={v.id} style={{ verticalAlign: 'top' }}>
-          <Table.Td><Star v={v} /></Table.Td><Table.Td><Name v={v} /></Table.Td><Table.Td><Builds v={v} extra={extra(v)} /></Table.Td>
+          <Table.Td><Star v={v} /></Table.Td><Table.Td><Name v={v} /></Table.Td><Table.Td><Works v={v} /><Builds v={v} extra={extra(v)} /></Table.Td>
           <Table.Td maw={300}><Queues v={v} /></Table.Td><Table.Td><Fest v={v} /></Table.Td><Table.Td ta="right">{fmt(cpDay(v))}</Table.Td>
         </Table.Tr>))}</Table.Tbody>
     </Table>
     <Stack gap="sm" hiddenFrom="md">{list.map(v => (
       <Card key={v.id} withBorder p="sm"><Stack gap="xs">
         <Group justify="space-between" wrap="nowrap" align="flex-start"><Name v={v} /><Group gap={4} wrap="nowrap"><Text fz="xs" c="dimmed">{fmt(cpDay(v))} CP a day</Text><Star v={v} /></Group></Group>
-        <Builds v={v} extra={extra(v)} />
+        <Works v={v} /><Builds v={v} extra={extra(v)} />
         <Group gap="xs"><Text fz="xs" c="dimmed" w={80}>Keep queued</Text><Queues v={v} /></Group>
         <Group gap="xs"><Text fz="xs" c="dimmed" w={80}>Celebration</Text><Fest v={v} /></Group>
       </Stack></Card>))}</Stack>
@@ -163,21 +165,44 @@ function Summary({ all }: { all: BVillage[] }) {
   );
 }
 
-function Reminder() {
-  const [d, setD] = useStored('dash', loadDash), [, force] = useState(0), perm = canNotify() ? Notification.permission : 'none';
+function Reminders() {
+  const [d, setD] = useStored('dash', loadDash), [out, setOut] = useState(''), perm = permission();
+  const sw = (k: 'remind' | 'work' | 'train', label: string) => <Switch size="sm" label={label} checked={d[k]} onChange={e => { const on = e.currentTarget.checked; setD(s => ({ ...s, [k]: on })); }} />;
   return (
-    <Group gap="sm" wrap="wrap">
-      <Switch size="sm" label="Remind me when a celebration ends" checked={d.remind} onChange={e => { const remind = e.currentTarget.checked; setD(s => ({ ...s, remind })); }} />
-      {d.remind && <>
-        <Group gap={6}><NumberInput size="xs" w={64} min={0} max={120} aria-label="Minutes before the end" value={d.lead} onChange={x => { const lead = Math.max(0, Math.min(120, Math.round(+x || 0))); setD(s => ({ ...s, lead })); }} /><Text fz="sm">min before</Text></Group>
-        {perm === 'default' && <Button size="xs" variant="default" onClick={() => { Notification.requestPermission().then(() => force(n => n + 1)).catch(() => {}); }}>Turn on notifications</Button>}
-        <Text fz="xs" c="dimmed">{perm === 'granted' ? 'banner, sound and notification' : perm === 'default' ? 'banner and sound' : perm === 'denied' ? 'banner and sound (notifications are blocked for this site)' : 'banner and sound (this browser has no notifications)'} · only while TravAtlas is open</Text>
-      </>}
-    </Group>
+    <Stack gap="sm">
+      <Group gap="sm">{sw('remind', 'Celebration ends')}
+        {d.remind && <Group gap={6}><NumberInput size="xs" w={64} min={0} max={120} aria-label="Minutes before the end" value={d.lead} onChange={x => { const lead = Math.max(0, Math.min(120, Math.round(+x || 0))); setD(s => ({ ...s, lead })); }} /><Text fz="sm">min before</Text></Group>}</Group>
+      {sw('work', 'Building is done')}
+      {sw('train', 'Troop queue is empty')}
+      <Text fz="xs" c="dimmed">Attack sends are ticked in the schedule on the Attacks tab.</Text>
+      <Group gap="xs"><Button variant="default" onClick={() => { testHere().then(setOut); }}>{perm === 'default' ? 'Turn on notifications' : 'Test on this computer'}</Button>
+        <Text fz="xs" c="dimmed">{perm === 'granted' ? 'banner, sound and system notification' : perm === 'denied' ? 'banner and sound only: notifications are blocked for this site' : 'banner and sound'} while TravAtlas is open</Text></Group>
+      {out && <Text fz="xs">{out}</Text>}
+      <PhoneCard />
+    </Stack>
   );
 }
 
-const SECTIONS = ['away', 'slots', 'settle', 'cheap', 'villages', 'rest'];
+/** what is being built now, where known; typed in here or on the phone */
+function Works({ v }: { v: BVillage }) {
+  const now = useNow(), [open, setOpen] = useState(false), [n, setN] = useState(''), [txt, setTxt] = useState(''), ms = parseSpan(txt), l = [...(v.work ?? [])].sort((a, b) => a.end - b.end);
+  const put = (work: NonNullable<BVillage['work']>) => edit(v.id, x => { if (work.length) x.work = work; else delete x.work; });
+  return (
+    <Stack gap={2} mb={6}>
+      {l.map((x, i) => <Group key={i} gap={4} wrap="nowrap"><Text fz="sm">{x.n || 'Building'} {x.end > now ? <Text span fz="xs" c="dimmed" style={{ fontVariantNumeric: 'tabular-nums' }}>{hms((x.end - now) / 1000)} until {dayClock(x.end, now)}</Text> : <Text span fz="xs" c="green">done {ago(x.end)}</Text>}</Text>
+        <CloseButton size="xs" aria-label={`Remove ${x.n || 'the building'} from ${v.name}`} onClick={() => put(l.filter(y => y !== x))} /></Group>)}
+      <Popover opened={open} onChange={setOpen} position="bottom-start" withArrow shadow="md" trapFocus>
+        <Popover.Target><Button size="compact-xs" variant="subtle" color="gray" style={{ alignSelf: 'flex-start' }} onClick={() => { setN(''); setTxt(''); setOpen(o => !o); }}>+ building timer</Button></Popover.Target>
+        <Popover.Dropdown><form onSubmit={e => { e.preventDefault(); if (ms == null) return; put([...l.filter(x => x.end > Date.now()), { n: n.trim(), end: Date.now() + ms }]); setOpen(false); }}>
+          <TextInput size="xs" w={210} label="What" placeholder="Main building 12 (optional)" maxLength={40} value={n} onChange={e => setN(e.currentTarget.value)} />
+          <TextInput size="xs" w={210} mt="xs" label="Time left in the game" placeholder="1:20:00" value={txt} onChange={e => setTxt(e.currentTarget.value)} error={txt.trim() && ms == null ? "can't read this time" : undefined} />
+          <Button size="compact-sm" mt="xs" type="submit" disabled={ms == null}>Save</Button></form></Popover.Dropdown>
+      </Popover>
+    </Stack>
+  );
+}
+
+const SECTIONS = ['remind', 'away', 'slots', 'settle', 'cheap', 'villages', 'rest'];
 
 export function DashboardTab() {
   // the folded sections; only the villages without a star start folded
@@ -195,13 +220,13 @@ export function DashboardTab() {
       ) : <>
         <Summary all={st.v} />
         <Accordion multiple variant="separated" value={SECTIONS.filter(k => !closed.includes(k))} onChange={v => setClosed(SECTIONS.filter(k => !v.includes(k)))}>
+          <Section id="remind" title="Reminders" line="When a celebration ends, a building is done or a troop queue runs dry, here and on your phone"><Reminders /></Section>
           <GoingAway st={st} />
           <NextVillage list={st.v} />
           <Settling st={st} />
           <CheapestCp st={st} />
           <Section id="villages" title={starred.length ? 'Starred villages' : 'Your villages'} line="Next builds, queues to keep full and celebrations">
-            <Box mb="sm"><Reminder /></Box>
-            <Villages list={main} extra={extra} />
+              <Villages list={main} extra={extra} />
             {!starred.length && st.v.length > 1 && <Text fz="xs" c="dimmed" mt="sm">Star the villages you want to focus on; the others are then folded away.</Text>}
           </Section>
           {rest.length > 0 && <Section id="rest" title={`Other villages (${rest.length})`}><Villages list={rest} extra={extra} /></Section>}

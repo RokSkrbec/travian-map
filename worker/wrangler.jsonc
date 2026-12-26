@@ -1,0 +1,10 @@
+{
+  // The reminder service: keeps encrypted timer lists and sends notifications on time. Fits the Workers Free plan.
+  "name": "travatlas-reminders",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "vars": { "ORIGINS": "https://rokskrbec.github.io", "SITE": "https://rokskrbec.github.io/travian-map/" },
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }, { "name": "PAIR", "class_name": "Pair" }, { "name": "VAPID", "class_name": "Vapid" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Pair", "Vapid"] }]
+}

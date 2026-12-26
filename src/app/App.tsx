@@ -10,9 +10,8 @@ import { notifications } from '@mantine/notifications';
 import { lazy, Suspense, use, useEffect, useMemo, useRef, useState } from 'react';
 import { loadWorld, loadWorlds, WORLD, WORLD_GROUPS, worldGroup, worldLabel, type WorldInfo } from '../data/world';
 import { indexWorld, WorldContext, type WorldIndex } from '../data/worldIndex';
-import { useReminders } from '../features/attacks/reminders';
+import { useReminders } from '../reminders/local';
 import { attackLink } from '../features/attacks/state';
-import { useFestReminders } from '../features/dashboard/reminders';
 import { farmsUrlParams, useFarmSettings } from '../features/farms/settings';
 import { usePlanRenames } from '../features/plans/renames';
 import { loadPlan } from '../features/plans/github';
@@ -88,8 +87,7 @@ function Root() {
 function Shell() {
   const w = useWorldStrict(), tab = useApp(s => s.tab);
   const syncTimer = useRef(0);
-  useReminders();   // attack reminders run whichever tab is open
-  useFestReminders();   // so do the celebration reminders
+  useReminders();   // they run whichever tab is open
   usePlanRenames(w);   // plan alliances that were renamed since the plan was written
 
   // the address bar follows the view (debounced), so a reload or a copied link keeps it

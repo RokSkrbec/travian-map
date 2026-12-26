@@ -55,7 +55,9 @@ export interface BVillage { id: string; name: string; tribe: string; layout: str
   /** Dashboard: in focus · queues to keep full (unset = by role) · celebration timer (end, and the length it was started with; ms) */
   star?: boolean; queue?: Queue[]; fest?: Fest;
   /** when each training queue runs out (ms, 0 = empty); shown on the Dashboard where known */
-  train?: Partial<Record<Queue, number>> }
+  train?: Partial<Record<Queue, number>>;
+  /** what is being built now, where known: name and when it is done (ms) */
+  work?: { n: string; end: number }[] }
 /** a template step: [building, level] · ['f', n] all fields · ['f1', n, type?] one field · ['ft', type, n] all of one type */
 type TStep = [string, number] | ['f1', number, number] | ['ft', string, number];
 

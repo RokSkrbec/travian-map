@@ -10,6 +10,7 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     rolldownOptions: {
+      input: ['index.html', 'app.html'],   // the map and tools, and the phone app
       output: {
         // libraries in their own long-lived chunks, so an app update doesn't re-download them
         codeSplitting: {

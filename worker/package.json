@@ -1,0 +1,15 @@
+{
+  "name": "travatlas-reminders",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8799 --var ORIGINS:http://localhost:4186 --var ALLOW_LOCAL:1",
+    "check": "tsc",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260101.0",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.0.0"
+  }
+}

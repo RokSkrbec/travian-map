@@ -18,8 +18,10 @@ import {
   ARTS, BOOTS, CLASH_S, KIND_COL, LETTERS, atkDefault, atkNorm, b64d, earliest, sendKey, sendRows, timesOf, travelSec, unitTxt, unitsOf, vLabel,
   type AttackPlan, type Kind, type SendRow,
 } from './model';
-import { canNotify, remId, remShow } from './reminders';
-import { attackLink, editAtk, editRemind, remLead, replaceAtk, useAttack, useRemind } from './state';
+import { testHere } from '../../reminders/local';
+import { canNotify } from '../../reminders/push';
+import { useSync } from '../../reminders/sync';
+import { attackLink, editAtk, editRemind, remId, remLead, replaceAtk, useAttack, useRemind } from './state';
 
 const useNow = (ms = 1000) => {
   const [now, setNow] = useState(Date.now());
@@ -367,7 +369,7 @@ function Grid({ atk, now }: { atk: AttackPlan; now: number }) {
 function Schedule({ atk, rows, now, srv }: { atk: AttackPlan; rows: SendRow[]; now: number; srv: (ms: number, d?: boolean) => string }) {
   const w = useWorld(), rem = useRemind(), D = atk.mode === 'defence', many = atk.L.length > 1, { local, parse } = timesOf(atk.tz);
   const [preview, setPreview] = useState(''), [testOut, setTestOut] = useState('');
-  const [, force] = useState(0);
+  const [, force] = useState(0), phone = !!useSync();
   const on = new Set(rem.on), lead = remLead(rem), nx = rows.find(r => r.send != null && r.send >= now);
   const landTxt = (id: string) => { const L = parse(atk.L.find(x => x.id === id)?.t ?? ''); return L != null && L > 0 ? srv(L) : 'no time'; };
   if (!rows.length) return <Text fz="sm" c="dimmed" ta="center" py="lg">No sends yet. Click cells in the grid (3) to plan them.</Text>;
@@ -385,7 +387,7 @@ function Schedule({ atk, rows, now, srv }: { atk: AttackPlan; rows: SendRow[]; n
           : perm === 'denied' ? <Text fz="xs" c="orange" title="Allow notifications for this site in the browser's site settings (the icon left of the address)">⚠ notifications blocked in this browser</Text>
             : perm === 'none' ? <Text fz="xs" c="orange">this browser has no notifications: a banner in the page is used</Text>
               : <Button size="xs" onClick={() => Notification.requestPermission().then(() => force(x => x + 1)).catch(() => {})}>Turn on notifications</Button>}
-        <Text fz="xs" c="dimmed">{n ? `${n} ticked` : 'none ticked'} · keep this page open in a tab</Text>
+        <Text fz="xs" c="dimmed">{n ? `${n} ticked` : 'none ticked'} · {phone ? 'also sent to your connected devices' : 'keep this page open in a tab, or connect a phone on the Dashboard'}</Text>
         <Text fz="xs">{mineNext ? (mineNext.send! - lead * 60000 <= now
           ? <Text span c="orange" fw={600} inherit>🔔 reminding now: send at {srv(mineNext.send!, true).slice(11)}</Text>
           : <><b>next reminder {srv(mineNext.send! - lead * 60000, true).slice(11)}</b> <Text span c="dimmed" inherit>in {hms((mineNext.send! - lead * 60000 - now) / 1000)} · for the send at {srv(mineNext.send!, true).slice(11)}</Text></>)
@@ -394,7 +396,7 @@ function Schedule({ atk, rows, now, srv }: { atk: AttackPlan; rows: SendRow[]; n
           data={players.map(p => ({ value: p, label: `${p} (${rows.filter(r => r.A.player === p).length})` }))}
           onChange={p => p && tick(rows.filter(r => r.A.player === p).map(remId), true)} />}
         <Button size="xs" variant="subtle" title="Show a test reminder now: banner, sound and system notification"
-          onClick={() => { setTestOut('Sending a test…'); remShow('Test reminder', `You get a reminder like this ${lead} min before each send you tick.`, 'test', setTestOut); }}>Test</Button>
+          onClick={() => { setTestOut('Sending a test…'); testHere().then(setTestOut); }}>Test</Button>
       </Group>
       {testOut && <Text fz="xs" c="dimmed" mt={4}>{testOut}</Text>}
     </Paper>
