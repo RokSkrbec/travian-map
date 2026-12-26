@@ -16,6 +16,7 @@ import { dayOf } from '../../lib/days';
 import { fmt, xyKey } from '../../lib/format';
 import { parseXY } from '../../lib/xy';
 import { tribeName } from '../../map/colors';
+import { AllianceHealth } from './AllianceHealth';
 import { ADV, ST, idleOf, parseFarmLists, playerIdle, raidOf, type Advice, type FarmLists, type Status } from './model';
 import { NeighbourWatch } from './NeighbourWatch';
 import { setFarm, useFarmSettings } from './settings';
@@ -39,7 +40,7 @@ function dayCols<R extends XYRow>(H: History, from: number): Column<R>[] {
   });
   return out;
 }
-const CARDS = ['watch', 'farms', 'mine', 'changes'];
+const CARDS = ['watch', 'health', 'farms', 'mine', 'changes'];
 export function FarmsTab() {
   const w = useWorld(), H = w.h, HL = H.dates.length - 1, s = useFarmSettings();
   const [lists, setLists] = useStored<FarmLists | null>('farmlists', raw => (raw && typeof raw === 'object' && Array.isArray((raw as FarmLists).lists) ? raw as FarmLists : null));
@@ -59,6 +60,7 @@ export function FarmsTab() {
         <Text fz="sm" c="dimmed">{H.dates.length ? historyNote(w) + ` (map.sql is made at midnight UTC; downloaded ${w.updated})` : ''}</Text></Group>
       <Accordion multiple variant="separated" value={CARDS.filter(k => !closed.includes(k))} onChange={v => setClosed(CARDS.filter(k => !v.includes(k)))}>
         <Accordion.Item value="watch"><NeighbourWatch open={!closed.includes('watch')} /></Accordion.Item>
+        <Accordion.Item value="health"><AllianceHealth pl={pl} /></Accordion.Item>
         <Accordion.Item value="farms"><PotentialFarms {...ctx} /></Accordion.Item>
         <Accordion.Item value="mine"><MyFarms {...ctx} lists={lists} setLists={setLists} /></Accordion.Item>
         <Accordion.Item value="changes"><Changes {...ctx} /></Accordion.Item>

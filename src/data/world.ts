@@ -20,14 +20,15 @@ export interface Village {
   vp: number;        // victory points
   id: number; pid: number;
 }
-/** [type, dayIndex, x, y, village, player, alliance, pop, tribe, extra] */
-export type HistEvent = [string, number, number, number, string, string, string, number, number, string | number];
+/** [type, dayIndex, x, y, village, player, alliance, pop, tribe, extra, player id, previous owner's id (conquests, else 0)] */
+export type HistEvent = [string, number, number, number, string, string, string, number, number, string | number, number, number];
 export interface History {
   dates: string[];
   vp: number[][];                   // per village (today's order): population per day, -1 = not there
   pp: Record<string, number[]>;     // per player id: population per day
   pg: Record<string, string>;       // per player id: '1' on days any village grew
   ev: HistEvent[];
+  players: Map<number, [number, string, string]>[];   // per day: player id → population, alliance, name
 }
 /** a slim day as rows: [villageId, x, y, playerId, tribe, pop, village, player, alliance] */
 export type DayRow = [number, number, number, number, number, number, string, string, string];
@@ -159,11 +160,11 @@ function buildHistory(days: (readonly [string, DayRow[]])[], villages: Village[]
     for (const [k, r] of b) {
       const o = a.get(k);
       if ((o && (o[3] !== r[3] || r[5] > o[5])) || (!o && pa.has(r[3]))) { let g = grew.get(r[3]); if (!g) grew.set(r[3], g = new Set()); g.add(i); }
-      if (!o) ev.push(['new', i, r[1], r[2], r[6], r[7], r[8], r[5], r[4], pa.has(r[3]) ? 0 : 1]);
-      else if (o[3] !== r[3]) ev.push(['conq', i, r[1], r[2], r[6], r[7], r[8], r[5], r[4], o[7] + (o[8] ? ` [${o[8]}]` : '')]);
+      if (!o) ev.push(['new', i, r[1], r[2], r[6], r[7], r[8], r[5], r[4], pa.has(r[3]) ? 0 : 1, r[3], 0]);
+      else if (o[3] !== r[3]) ev.push(['conq', i, r[1], r[2], r[6], r[7], r[8], r[5], r[4], o[7] + (o[8] ? ` [${o[8]}]` : ''), r[3], o[3]]);
     }
-    for (const [k, r] of a) if (!b.has(k)) ev.push(['gone', i, r[1], r[2], r[6], r[7], r[8], r[5], r[4], pb.has(r[3]) ? 0 : 1]);
-    for (const [uid, e] of pb) { const o = pa.get(uid); if (o && o[1] !== e[1]) ev.push(['ally', i, 0, 0, '', e[2], e[1], e[0], 0, o[1]]); }
+    for (const [k, r] of a) if (!b.has(k)) ev.push(['gone', i, r[1], r[2], r[6], r[7], r[8], r[5], r[4], pb.has(r[3]) ? 0 : 1, r[3], 0]);
+    for (const [uid, e] of pb) { const o = pa.get(uid); if (o && o[1] !== e[1]) ev.push(['ally', i, 0, 0, '', e[2], e[1], e[0], 0, o[1], uid, 0]); }
   }
   const pp: Record<string, number[]> = {}, pg: Record<string, string> = {};
   for (const uid of players[last].keys()) {
@@ -171,7 +172,7 @@ function buildHistory(days: (readonly [string, DayRow[]])[], villages: Village[]
     pg[uid] = players.map((_, i) => grew.get(uid)?.has(i) ? '1' : '0').join('');
   }
   const vp = villages.map(v => byF.map(d => d.get(v.x + '|' + v.y)?.[5] ?? -1));
-  return { dates: days.map(d => d[0]), vp, pp, pg, ev };
+  return { dates: days.map(d => d[0]), vp, pp, pg, ev, players };
 }
 
 export const historyNote = (w: World) => {
