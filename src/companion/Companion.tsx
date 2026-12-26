@@ -1,7 +1,7 @@
 // The phone app: what needs you now, what comes next, and a way to type in a new time. It loads no map; the list comes from the computer
 // (src/reminders/) and changes made here go back to it.
 import { ActionIcon, Alert, Badge, Box, Button, Card, Drawer, Group, Select, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
-import { IconArrowsExchange, IconBellRinging, IconConfetti, IconHammer, IconLayoutDashboard, IconPlus, IconSettings, IconSwords, type Icon } from '@tabler/icons-react';
+import { IconArrowsExchange, IconBellRinging, IconConfetti, IconFirstAidKit, IconHammer, IconHorse, IconLayoutDashboard, IconPlus, IconSettings, IconSwords, IconWheel, type Icon } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
 import { ago, hms, pad } from '../lib/format';
 import { SERVICE } from '../reminders/config';
@@ -12,7 +12,8 @@ import { change, disconnect, startSync, sync, useCode as connectCode, useSync } 
 
 const clock = (t: number, now: number) => { const d = new Date(t); return (d.toDateString() === new Date(now).toDateString() ? '' : `${d.toLocaleString('en', { weekday: 'short' })} `) + `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 type RowKind = 'fest' | 'work' | 'train' | 'atk';
-const ICON: Record<RowKind, Icon> = { fest: IconConfetti, work: IconHammer, train: IconSwords, atk: IconArrowsExchange };
+const ICON: Record<Exclude<RowKind, 'train'>, Icon> = { fest: IconConfetti, work: IconHammer, atk: IconArrowsExchange };
+const PLACE_ICON: Record<Place, Icon> = { b: IconSwords, gb: IconSwords, s: IconHorse, gs: IconHorse, w: IconWheel, h: IconFirstAidKit };
 /** one timer · end 0 = has run out, nobody knows when */
 interface Row { id: string; kind: RowKind; key: string; end: number; what: string; where: string; world: string; place?: Place; work?: Work; fest?: FestV }
 
@@ -81,7 +82,7 @@ function Timers({ doc, now, ok, err, main }: { doc: Doc; now: number; ok: number
   const worlds = [...new Set(Object.keys(doc).map(k => partsOf(k).world))].filter(w => Object.keys(doc).some(k => k.startsWith(w + '|vil|') && doc[k].v)), many = worlds.length > 1;
   const due = rows.filter(r => r.end <= now && !(r.kind === 'atk' && r.end < now - 30 * 60000)), next = rows.filter(r => r.end > now), slots = worlds.map(w => [w, valOf(doc, w, 'slot')] as const).filter(x => x[1]);
   const turnOn = async () => { setMsg(''); try { const r = await enablePush(true); setPush(r === 'on'); if (r === 'denied') setMsg(isApple() ? 'Notifications are blocked. Allow them under Settings → Notifications → TravAtlas.' : 'Notifications are blocked. Allow them in the browser’s settings for this site.'); } catch (e) { setMsg(e instanceof TypeError ? 'No connection to the service. Try again.' : (e as Error).message); } };
-  const line = (r: Row) => { const I = ICON[r.kind], over = r.end <= now; return (
+  const line = (r: Row) => { const I = r.kind === 'train' ? PLACE_ICON[r.place!] : ICON[r.kind], over = r.end <= now; return (
     <Card key={r.id} withBorder p="sm">
       <Group wrap="nowrap" gap="sm" align="flex-start">
         <Box c={over ? 'orange' : 'dimmed'} mt={2}><I size={20} /></Box>
