@@ -1,7 +1,7 @@
 // Dashboard: the villages planned in the Village builder at a glance. Next builds, the queues to keep full and the
 // celebration timers. Everything here edits the same saved villages as the builder.
 import {
-  Accordion, ActionIcon, Alert, Badge, Button, Card, Checkbox, Group, NumberInput, Popover, Select, SimpleGrid, Stack, Switch, Table, Text, TextInput, Title, Tooltip,
+  Accordion, ActionIcon, Alert, Badge, Box, Button, Card, Checkbox, Group, NumberInput, Popover, Select, SimpleGrid, Stack, Switch, Table, Text, TextInput, Title, Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconConfetti, IconPencil, IconStar, IconStarFilled } from '@tabler/icons-react';
@@ -20,6 +20,7 @@ import { CheapestCp } from './CheapestCp';
 import { GoingAway } from './GoingAway';
 import { NextVillage } from './NextVillage';
 import { loadDash } from './reminders';
+import { Section } from './Section';
 import { Settling } from './Settling';
 
 const ROLE: Record<Role, [string, string]> = { off: ['Offence', 'red'], def: ['Defence', 'blue'], sup: ['Support', 'teal'], cp: ['CP feeder', 'grape'] };
@@ -176,7 +177,11 @@ function Reminder() {
   );
 }
 
+const SECTIONS = ['away', 'slots', 'settle', 'cheap', 'villages', 'rest'];
+
 export function DashboardTab() {
+  // the folded sections; only the villages without a star start folded
+  const [closed, setClosed] = useStored<string[]>('dashcards', raw => (Array.isArray(raw) ? raw : ['rest']));
   const [st] = useStored('builder', loadBuilder), saved = readStored<unknown>('builder', null) != null;
   const extra = (v: BVillage) => extraOf(st, v), starred = st.v.filter(v => v.star), main = starred.length ? starred : st.v, rest = starred.length ? st.v.filter(v => !v.star) : [];
   return (
@@ -189,17 +194,18 @@ export function DashboardTab() {
         </Alert>
       ) : <>
         <Summary all={st.v} />
-        <GoingAway st={st} />
-        <NextVillage list={st.v} />
-        <Settling st={st} />
-        <CheapestCp st={st} />
-        <Reminder />
-        <Card withBorder>
-          <Villages list={main} extra={extra} />
-          {!starred.length && st.v.length > 1 && <Text fz="xs" c="dimmed" mt="sm">Star the villages you want to focus on; the others are then folded away.</Text>}
-        </Card>
-        {rest.length > 0 && <Accordion variant="contained"><Accordion.Item value="rest"><Accordion.Control>Other villages ({rest.length})</Accordion.Control>
-          <Accordion.Panel><Villages list={rest} extra={extra} /></Accordion.Panel></Accordion.Item></Accordion>}
+        <Accordion multiple variant="separated" value={SECTIONS.filter(k => !closed.includes(k))} onChange={v => setClosed(SECTIONS.filter(k => !v.includes(k)))}>
+          <GoingAway st={st} />
+          <NextVillage list={st.v} />
+          <Settling st={st} />
+          <CheapestCp st={st} />
+          <Section id="villages" title={starred.length ? 'Starred villages' : 'Your villages'} line="Next builds, queues to keep full and celebrations">
+            <Box mb="sm"><Reminder /></Box>
+            <Villages list={main} extra={extra} />
+            {!starred.length && st.v.length > 1 && <Text fz="xs" c="dimmed" mt="sm">Star the villages you want to focus on; the others are then folded away.</Text>}
+          </Section>
+          {rest.length > 0 && <Section id="rest" title={`Other villages (${rest.length})`}><Villages list={rest} extra={extra} /></Section>}
+        </Accordion>
       </>}
     </Stack>
   );

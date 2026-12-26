@@ -78,6 +78,7 @@ Paste a village's **Marketplace → Trade routes** page (⌘A / Ctrl+A, copy, pa
 
 The villages planned in the Village builder at a glance, one row each (cards on narrow screens): role, the next 2 builds, the troop queues to keep full, the celebration and about how many culture points a day it gives. Everything is stored with the builder's villages, in this browser only; the app can't read the game, so it shows what you ticked.
 
+- **Sections** fold and unfold with a click on their header, and stay that way; the header keeps the short answer, such as when the next village slot opens.
 - **Star** the villages in focus; once one is starred, the others are folded under "Other villages".
 - **Next builds:** tick a build when it is done and the next one moves up; the message at the top has an Undo. Click a village's name to open it in the builder.
 - **Keep queued:** preset by role from the military buildings that stand (offence: barracks, stable, workshop; defence: barracks, stable); the pencil changes it.

@@ -1,9 +1,10 @@
 // The way to the next village slots: a bar for the nearest one (points now, queued celebrations, what daily points still have to
 // bring) and a timeline with the next three.
-import { ActionIcon, Box, Button, Card, Group, NumberInput, Popover, Stack, Text, Timeline, Title, Tooltip } from '@mantine/core';
+import { ActionIcon, Box, Button, Group, NumberInput, Popover, Stack, Text, Timeline, Tooltip } from '@mantine/core';
 import { useElementSize } from '@mantine/hooks';
 import { IconPencil } from '@tabler/icons-react';
 import { useEffect, useState } from 'react';
+import { Section } from './Section';
 import { useStored } from '../../data/storage';
 import { useWorld } from '../../data/worldIndex';
 import { ago, fmt, pad, plural } from '../../lib/format';
@@ -84,15 +85,12 @@ export function NextVillage({ list }: { list: BVillage[] }) {
   </Group>;
   const key = (color: string, label: string, value: string) => <Group gap={6} wrap="nowrap" align="flex-start"><Box w={10} h={10} mt={4} bg={color} style={{ borderRadius: 2, flexShrink: 0 }} /><Text fz="xs"><b>{value}</b> <Text span c="dimmed" inherit>{label}</Text></Text></Group>;
   return (
-    <Card withBorder>
-      <Group justify="space-between" wrap="nowrap" align="flex-start">
-        <Stack gap={0}><Title order={4}>Next village slots</Title>
-          <Text fz="sm">{!known ? 'Enter your culture points to see when it opens.' : need == null ? `The official list ends at ${MAX_VILLAGES} villages.` : end == null ? `Village ${slot}: no date without culture points per day.`
-            : <>Village {slot} <b>{inTime(end - t)}</b>, {when(end, t)}</>}</Text></Stack>
-        {known && <Popover opened={edit} onChange={setEdit} position="bottom-end" withArrow shadow="md"><Popover.Target><ActionIcon variant="subtle" color="gray" aria-label="Correct the culture points" onClick={() => setEdit(o => !o)}><IconPencil size={16} /></ActionIcon></Popover.Target>
-          <Popover.Dropdown maw={360}>{fields}{s.day != null && <Button size="compact-xs" variant="subtle" mt="xs" onClick={() => change({ day: null })}>Use the builder's {fmt(guess)} a day</Button>}</Popover.Dropdown></Popover>}
-      </Group>
-      {!known ? <Box mt="sm">{fields}</Box> : need != null && <Stack gap="xs" mt="sm">
+    <Section id="slots" title="Next village slots"
+      line={!known ? 'Enter your culture points to see when it opens.' : need == null ? `The official list ends at ${MAX_VILLAGES} villages.` : end == null ? `Village ${slot}: no date without culture points per day.`
+            : <>Village {slot} <b>{inTime(end - t)}</b>, {when(end, t)}</>}
+      right={known && <Popover opened={edit} onChange={setEdit} position="bottom-end" withArrow shadow="md"><Popover.Target><ActionIcon variant="subtle" color="gray" aria-label="Correct the culture points" onClick={() => setEdit(o => !o)}><IconPencil size={16} /></ActionIcon></Popover.Target>
+          <Popover.Dropdown maw={360}>{fields}{s.day != null && <Button size="compact-xs" variant="subtle" mt="xs" onClick={() => change({ day: null })}>Use the builder's {fmt(guess)} a day</Button>}</Popover.Dropdown></Popover>}>
+      {!known ? fields : need != null && <Stack gap="xs">
         <Box role="img" aria-label={`${fmt(Math.round(cp))} of ${fmt(need)} culture points, ${fmt(Math.round(queued))} more from queued celebrations`}>
           <Group gap={2} wrap="nowrap" h={16} style={{ borderRadius: 4, overflow: 'hidden', background: TRACK }}>
             <Box h="100%" w={part(cp - prev)} bg={HAVE} style={{ flexShrink: 0 }} />{queued > 0 && <Box h="100%" w={part(queued)} miw={3} bg={QUEUED} style={{ flexShrink: 0 }} />}
@@ -104,6 +102,6 @@ export function NextVillage({ list }: { list: BVillage[] }) {
         {helm > 0 && <Text fz="xs"><b>Helmet:</b> +{fmt(Math.round(helmDay(s)))} a day on average ({worn} h of +{fmt(helm)}){end != null && end > t && worn > 0 && <>, village {slot} comes {span(sooner(day))} sooner</>}{end != null && end > t && worn < 24 && <>. Worn all day it would be {span(sooner(own + helm))}{worn ? '' : ' sooner'}</>}.</Text>}
         <Text fz="xs" c="dimmed">From {fmt(s.total!)} culture points {t - s.at < 60000 ? 'just now' : ago(s.at)}. A celebration pays when it starts, so running ones are already in. Artworks and new buildings are not, so the later dates tend to be too late.</Text>
       </Stack>}
-    </Card>
+    </Section>
   );
 }
