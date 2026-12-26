@@ -22,7 +22,7 @@ const VP_DAY: Record<string, number> = {
 };
 
 export interface Foe { tag: string; n: number; pop: number }
-export interface Neighbour { name: string; side: 'enemy' | 'friend' | ''; holder: string; pop: number; n: number; share: number; foes: Foe[]; foePop: number }
+export interface Neighbour { name: string; side: 'enemy' | 'friend' | ''; holder: string; pop: number; n: number; share: number; foes: Foe[]; foePop: number; pals: Foe[]; palPop: number }
 export type Risk = 'lost' | 'high' | 'medium' | 'low';
 export const RISK: Record<Risk, [string, string]> = {
   lost: ['No majority', 'grape'], high: ['High', 'red'], medium: ['Medium', 'orange'], low: ['Low', 'green'],
@@ -33,8 +33,8 @@ export interface FrontRow {
   region: string; tag: string; pop: number; share: number;
   /** the holder's villages an enemy has to conquer, biggest first and capitals left out, until the majority is gone; null = conquering them all is not enough */
   breakAt: number | null;
-  villages: number; inside: Foe[]; insidePop: number;
-  around: Neighbour[]; enemyRegions: number; enemyRegionPop: number; nextPop: number;
+  villages: number; inside: Foe[]; insidePop: number; pals: Foe[]; palPop: number;
+  around: Neighbour[]; enemyRegions: number; enemyRegionPop: number; nextPop: number; nextPals: number;
   /** enemy population inside and next door for each 1 of the holder's */
   pressure: number; thin: boolean; exposed: boolean; risk: Risk;
   vp: number | null; vpGuess: boolean;
@@ -56,21 +56,21 @@ function shareIn(by: Map<string, number>, tag: string) {
 
 export function frontLine(w: WorldIndex, plan: Plan): FrontRow[] {
   const canon = (t: string) => w.allyCanon(t), holder = new Map<number, { tag: string; side: 'enemy' | 'friend' }>();
-  const enemies = new Set<string>();
+  const enemies = new Set<string>(), friends = new Set<string>();
   for (const a of plan.alliances) {
     const tag = canon(a.tag), side = a.kind === 'enemy' ? 'enemy' : 'friend';
-    if (side === 'enemy') enemies.add(tag);
+    (side === 'enemy' ? enemies : friends).add(tag);
     for (const rn of a.taken) { const r = w.nameIdx.get(rn); if (r != null && !holder.has(r)) holder.set(r, { tag, side }); }
   }
   const pops = w.regStats.map(s => new Map([...s.by].map(([t, x]) => [t, x.pop])));
-  const foesIn = (r: number): Foe[] => [...w.regStats[r].by].filter(([t]) => enemies.has(t)).map(([tag, x]) => ({ tag, n: x.n, pop: x.pop })).sort((a, b) => b.pop - a.pop);
+  const inRegion = (r: number, who: Set<string>): Foe[] => [...w.regStats[r].by].filter(([t]) => who.has(t)).map(([tag, x]) => ({ tag, n: x.n, pop: x.pop })).sort((a, b) => b.pop - a.pop);
   const sum = (l: { pop: number }[]) => l.reduce((s, x) => s + x.pop, 0);
   const mine = new Map<string, Village[]>();
   for (const v of w.villages) if (v.r >= 0) { const k = v.r + '|' + v.ally, l = mine.get(k); if (l) l.push(v); else mine.set(k, [v]); }
   const borders = bordersOf(w);
 
   return [...holder].filter(([, h]) => h.side === 'friend').map(([r, { tag }]) => {
-    const share = shareIn(pops[r], tag), own = mine.get(r + '|' + tag) ?? [], inside = foesIn(r), insidePop = sum(inside), pop = sum(own);
+    const share = shareIn(pops[r], tag), own = mine.get(r + '|' + tag) ?? [], inside = inRegion(r, enemies), insidePop = sum(inside), pals = inRegion(r, friends), pop = sum(own);
     // the strongest enemy there (or a newcomer) conquers the biggest villages one by one
     let breakAt: number | null = share > 0.5 ? null : 0;
     if (breakAt == null) {
@@ -81,13 +81,13 @@ export function frontLine(w: WorldIndex, plan: Plan): FrontRow[] {
       }
     }
     const around = [...borders[r]].map((o): Neighbour => {
-      const h = holder.get(o), foes = foesIn(o), st = h && w.regStats[o].by.get(h.tag);
-      return { name: w.names[o], side: h?.side ?? '', holder: h?.tag ?? '', pop: st?.pop ?? 0, n: st?.n ?? 0, share: h ? shareIn(pops[o], h.tag) : 0, foes, foePop: sum(foes) };
+      const h = holder.get(o), foes = inRegion(o, enemies), pals = inRegion(o, friends), st = h && w.regStats[o].by.get(h.tag);
+      return { name: w.names[o], side: h?.side ?? '', holder: h?.tag ?? '', pop: st?.pop ?? 0, n: st?.n ?? 0, share: h ? shareIn(pops[o], h.tag) : 0, foes, foePop: sum(foes), pals, palPop: sum(pals) };
     }).sort((a, b) => +(b.side === 'enemy') - +(a.side === 'enemy') || b.foePop - a.foePop);
     const en = around.filter(o => o.side === 'enemy'), nextPop = around.reduce((s, o) => s + o.foePop, 0), pressure = pop ? (insidePop + nextPop) / pop : 0;
     const thin = breakAt != null && breakAt <= THIN, exposed = pressure >= NEAR, vp = VP_DAY[w.names[r]];
     return {
-      region: w.names[r], tag, pop, share, breakAt, villages: own.length, inside, insidePop, around, enemyRegions: en.length, enemyRegionPop: sum(en), nextPop, pressure, thin, exposed,
+      region: w.names[r], tag, pop, share, breakAt, villages: own.length, inside, insidePop, pals, palPop: sum(pals), around, enemyRegions: en.length, enemyRegionPop: sum(en), nextPop, nextPals: around.reduce((s, o) => s + o.palPop, 0), pressure, thin, exposed,
       risk: breakAt === 0 ? 'lost' : thin && exposed ? 'high' : thin || exposed ? 'medium' : 'low', vp: vp == null ? null : Math.abs(vp), vpGuess: vp < 0,
     };
   });

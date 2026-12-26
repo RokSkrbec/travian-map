@@ -1,11 +1,13 @@
 // Front line: the regions friendly alliances hold, the easiest to lose first, with the enemies in and around each.
-import { Badge, Box, Card, Group, SegmentedControl, Table, Text, Title } from '@mantine/core';
+import { Accordion, Badge, Box, Group, SegmentedControl, Table, Text } from '@mantine/core';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useApp } from '../../app/store';
 import { DataTable, type Column, type Sort } from '../../components/DataTable';
+import { useStored } from '../../data/storage';
 import { useWorld } from '../../data/worldIndex';
 import { fmt, plural } from '../../lib/format';
+import { Section } from '../dashboard/Section';
 import { CopyBtn, Tag } from '../farms/shared';
 import { frontLine, NEAR, RISK, THIN, type Foe, type FrontRow, type Risk } from './front';
 import { RLink } from './RLink';
@@ -20,6 +22,7 @@ export function FrontLine() {
   const w = useWorld(), plan = useApp(s => s.plan), renVer = useApp(s => s.renVer);
   const all = useMemo(() => frontLine(w, plan), [w, plan, renVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tag, setTag] = useState(''), [open, setOpen] = useState(''), [sort, setSort] = useState<Sort>({ key: 'risk', dir: 1 });
+  const [folded, setFolded] = useStored<boolean>('front-folded', raw => raw === true);
   const tags = [...new Set(all.map(r => r.tag))], pick = tags.includes(tag) ? tag : '', rows = pick ? all.filter(r => r.tag === pick) : all;
   const high = rows.filter(r => r.risk === 'high' || r.risk === 'lost'), vpOf = (l: FrontRow[]) => l.reduce((s, r) => s + (r.vp ?? 0), 0);
 
@@ -34,26 +37,25 @@ export function FrontLine() {
       tip: 'How many of our villages the strongest enemy there has to conquer until our majority is gone, if they take the biggest ones first. Capitals are left out.' },
     { key: 'enemyRegions', title: 'Enemy regions', num: true, render: r => `${r.enemyRegions} of ${r.around.length}`, text: r => String(r.enemyRegions), tip: 'Bordering regions held by an enemy, of all bordering regions' },
     { key: 'enemyRegionPop', title: 'Their pop', num: true, tip: 'Population the holders have in those enemy regions' },
-    { key: 'insidePop', title: 'Enemies inside', num: true, tip: 'Enemy population in the region itself', render: r => (r.insidePop ? <span title={foeText(r.inside)}>{fmt(r.insidePop)}</span> : '') },
-    { key: 'nextPop', title: 'Enemies next door', num: true, tip: 'Enemy population in all bordering regions, also those nobody or a friend holds' },
-    { key: 'pressure', title: 'Pressure', num: true, tip: 'Enemy population inside and next door compared with ours in the region', render: r => <Text span fz="xs" fw={r.exposed ? 700 : undefined}>{r.pressure.toFixed(1)}×</Text>, text: r => r.pressure.toFixed(1) },
+    { key: 'palPop', title: 'Friends inside', num: true, tip: 'Population of all friendly alliances in the region, the holder included', render: r => <span title={foeText(r.pals)}>{fmt(r.palPop)}</span> },
+    { key: 'insidePop', title: 'Enemies inside', num: true, tip: 'Enemy population in the region itself', render: r => <span title={foeText(r.inside)}>{fmt(r.insidePop)}</span> },
+    { key: 'nextPals', title: 'Friends next door', num: true, tip: 'Population of all friendly alliances in all bordering regions, whoever holds those' },
+    { key: 'nextPop', title: 'Enemies next door', num: true, tip: 'Enemy population in all bordering regions, whoever holds those' },
+    { key: 'pressure', title: 'Pressure', num: true, tip: "Enemies inside + enemies next door, divided by the holder's own population in the region. 4× means four enemies nearby for each of ours. Friends next door are not counted.", render: r => <Text span fz="xs" fw={r.exposed ? 700 : undefined}>{r.pressure.toFixed(1)}×</Text>, text: r => r.pressure.toFixed(1) },
   ];
 
   return (
-    <Card withBorder padding="md">
-      <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-        <Group gap="sm" align="baseline"><Title order={3}>Front line</Title><Text fz="sm" c="dimmed">where our regions are easiest to lose</Text></Group>
-        <Group gap={6}>
-          {tags.length > 1 && <SegmentedControl size="xs" value={pick} onChange={setTag} data={[{ value: '', label: 'All' }, ...tags]} />}
-          <CopyBtn cols={cols} rows={rows} />
-        </Group>
-      </Group>
-      <Text fz="sm" my={6}><b>{plural(rows.length, 'region')}</b> held, worth about {fmt(vpOf(rows))} victory points a day. {high.length
-        ? <><b>{high.length} at high risk</b> ({fmt(vpOf(high))} a day).</> : 'None at high risk.'}</Text>
+    <Accordion multiple variant="separated" value={folded ? [] : ['front']} onChange={v => setFolded(!v.includes('front'))}>
+      <Section id="front" title="Front line" right={<>
+        {tags.length > 1 && <SegmentedControl size="xs" value={pick} onChange={setTag} data={[{ value: '', label: 'All' }, ...tags]} />}
+        <CopyBtn cols={cols} rows={rows} />
+      </>} line={<><b>{plural(rows.length, 'region')}</b> held, worth about {fmt(vpOf(rows))} victory points a day. {high.length
+        ? <><b>{high.length} at high risk</b> ({fmt(vpOf(high))} a day).</> : 'None at high risk.'}</>}>
       <DataTable rows={rows} cols={cols} sort={sort} onSort={setSort} rowKey={r => r.region} maxHeight="none" onRowClick={r => setOpen(o => (o === r.region ? '' : r.region))}
         detail={r => open === r.region && <Around r={r} />} />
       <Text fz="xs" c="dimmed" mt={6}>Click a row for its neighbours. map.sql only shows population: troops, artefacts and who is really active are not in here. Regions come from the plans below.</Text>
-    </Card>
+      </Section>
+    </Accordion>
   );
 }
 
@@ -64,13 +66,14 @@ function Around({ r }: { r: FrontRow }) {
     <Box px="sm" py={6}>
       <Text fz="xs" mb={4}>Enemies inside {r.region}: {r.inside.length ? r.inside.map(f => `${f.tag} (${plural(f.n, 'village')}, ${fmt(f.pop)} pop)`).join(', ') : 'none'}</Text>
       <Table fz="xs" verticalSpacing={3} withTableBorder tabularNums w="auto">
-        <Table.Thead><Table.Tr><Table.Th>Borders</Table.Th><Table.Th>Held by</Table.Th><Table.Th ta="right">Villages</Table.Th><Table.Th ta="right">Pop</Table.Th><Table.Th ta="right">Share</Table.Th><Table.Th>All enemies there</Table.Th></Table.Tr></Table.Thead>
+        <Table.Thead><Table.Tr><Table.Th>Borders</Table.Th><Table.Th>Held by</Table.Th><Table.Th ta="right">Villages</Table.Th><Table.Th ta="right">Pop</Table.Th><Table.Th ta="right">Share</Table.Th><Table.Th>All friends there</Table.Th><Table.Th>All enemies there</Table.Th></Table.Tr></Table.Thead>
         <Table.Tbody>{r.around.map(o => (
           <Table.Tr key={o.name}>
             <Table.Td><RLink rn={o.name} /></Table.Td>
             <Table.Td>{o.holder ? <Group gap={6} wrap="nowrap"><Box w={10} h={10} bd="1px solid var(--mantine-color-default-border)" style={{ background: color(o.holder), borderRadius: 2 }} />{o.holder}<Badge size="xs" variant="light" color={o.side === 'enemy' ? 'red' : 'green'}>{o.side}</Badge></Group>
               : <Text span c="dimmed" fz="xs">not in the plans</Text>}</Table.Td>
             <Table.Td ta="right">{o.holder ? o.n : ''}</Table.Td><Table.Td ta="right">{o.holder ? fmt(o.pop) : ''}</Table.Td><Table.Td ta="right">{o.holder ? pct(o.share) : ''}</Table.Td>
+            <Table.Td>{foeText(o.pals) || <Text span c="dimmed" fz="xs">none</Text>}</Table.Td>
             <Table.Td>{foeText(o.foes) || <Text span c="dimmed" fz="xs">none</Text>}</Table.Td>
           </Table.Tr>
         ))}</Table.Tbody>
