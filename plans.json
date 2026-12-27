@@ -37,9 +37,14 @@
         "Athribis",
         "Augustodunum",
         "Bagacum",
+        "Corduba",
         "Durnonovaria",
+        "Hippo Regius",
+        "Hispalis",
+        "Lilybaeum",
         "Memphis",
         "Mogontiacum",
+        "Petra",
         "Treverorum"
       ],
       "planned": [],
@@ -111,11 +116,49 @@
       "color": "#cccd02",
       "teams": [],
       "taken": [
-        "Saguntum",
         "Theodosia"
       ],
       "planned": [],
       "notes": ""
+    }
+  ],
+  "auto": "2026-12-27",
+  "changes": [
+    {
+      "day": "2026-12-27",
+      "region": "Corduba",
+      "from": "",
+      "to": "BU-UN"
+    },
+    {
+      "day": "2026-12-27",
+      "region": "Hippo Regius",
+      "from": "",
+      "to": "BU-UN"
+    },
+    {
+      "day": "2026-12-27",
+      "region": "Hispalis",
+      "from": "",
+      "to": "BU-UN"
+    },
+    {
+      "day": "2026-12-27",
+      "region": "Lilybaeum",
+      "from": "",
+      "to": "BU-UN"
+    },
+    {
+      "day": "2026-12-27",
+      "region": "Petra",
+      "from": "",
+      "to": "BU-UN"
+    },
+    {
+      "day": "2026-12-27",
+      "region": "Saguntum",
+      "from": "C&D",
+      "to": ""
     }
   ]
 }
