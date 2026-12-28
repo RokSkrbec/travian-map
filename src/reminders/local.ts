@@ -24,7 +24,7 @@ function beep() {
 const MAC = /Mac/.test(navigator.platform);
 /** a test: banner, sound and system notification now; returns what happened to the last one, in words */
 export async function testHere(): Promise<string> {
-  notifications.show({ id: 'test', title: '🔔 Test reminder', message: 'Reminders look like this while TravAtlas is open.', color: 'orange', withBorder: true, autoClose: 8000 }); beep();
+  notifications.show({ id: 'test', position: 'top-right', title: '🔔 Test reminder', message: 'Reminders look like this while TravAtlas is open.', color: 'orange', withBorder: true, autoClose: 8000 }); beep();
   if (!canNotify()) return 'This browser has no system notifications; the banner and sound are used.';
   if (Notification.permission === 'default') await Notification.requestPermission();
   if (Notification.permission !== 'granted') return 'System notifications are blocked for this site. Allow them with the icon left of the address; until then only the banner and sound are used.';
@@ -45,7 +45,7 @@ export const claim = (l: Item[], now: number) => navigator.locks.request(TOLD, (
 let oldTitle = '';
 function announce(l: Item[]) {
   for (const i of l) {
-    notifications.show({ id: i.id, title: '🔔 ' + i.title, message: i.body, autoClose: false, color: 'orange', withBorder: true, style: { whiteSpace: 'pre-line', cursor: 'pointer' }, onClick: () => set({ tab: i.tab }) });
+    notifications.show({ id: i.id, position: 'top-right', title: '🔔 ' + i.title, message: i.body, autoClose: false, color: 'orange', withBorder: true, style: { whiteSpace: 'pre-line', cursor: 'pointer' }, onClick: () => set({ tab: i.tab }) });
     show(i).catch(() => {});
   }
   beep();
