@@ -37,6 +37,7 @@
         "Athribis",
         "Augustodunum",
         "Bagacum",
+        "Carthago",
         "Corduba",
         "Durnonovaria",
         "Hippo Regius",
@@ -101,6 +102,8 @@
         "Numantia",
         "Olisipo",
         "Pictavium",
+        "Rusicadae",
+        "Saguntum",
         "Segovia",
         "Sparta",
         "Tarraco",
@@ -115,15 +118,37 @@
       "kind": "enemy",
       "color": "#cccd02",
       "teams": [],
-      "taken": [
-        "Theodosia"
-      ],
+      "taken": [],
       "planned": [],
       "notes": ""
     }
   ],
-  "auto": "2026-12-27",
+  "auto": "2026-12-28",
   "changes": [
+    {
+      "day": "2026-12-28",
+      "region": "Carthago",
+      "from": "",
+      "to": "BU-UN"
+    },
+    {
+      "day": "2026-12-28",
+      "region": "Rusicadae",
+      "from": "",
+      "to": "NnFn"
+    },
+    {
+      "day": "2026-12-28",
+      "region": "Saguntum",
+      "from": "",
+      "to": "NnFn"
+    },
+    {
+      "day": "2026-12-28",
+      "region": "Theodosia",
+      "from": "NMB",
+      "to": ""
+    },
     {
       "day": "2026-12-27",
       "region": "Corduba",
