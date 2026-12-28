@@ -9,3 +9,7 @@ tr.last-row > td:first-child { box-shadow: inset 3px 0 0 var(--mantine-primary-c
 /* an iPhone zooms into fields with smaller text when they are tapped */
 @media (pointer: coarse) and (max-width: 950px) { input, select, textarea { font-size: 16px !important; } }
 @media (pointer: coarse) and (max-width: 950px) { .mantine-ActionIcon-root { min-width: 34px; min-height: 34px; } .mantine-Button-root { min-height: 32px; } }
+
+/* "Clear all" sits in the corner, the reminder popups below it */
+.clear-reminders { position: fixed; top: var(--mantine-spacing-md); right: var(--mantine-spacing-md); z-index: 401; box-shadow: var(--mantine-shadow-md); }
+body:has(.clear-reminders) .mantine-Notifications-root[data-position='top-right'] { top: calc(var(--mantine-spacing-md) + 40px); }
