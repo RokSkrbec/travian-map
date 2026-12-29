@@ -18,7 +18,7 @@ const ALL = Object.keys(FLAGS) as Flag[];
 const pct = (n: number | null) => (n == null ? '' : `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}%`);
 const Signed = ({ n, text }: { n: number | null; text: string }) => <Text span fz="xs" c={!n ? 'dimmed' : n > 0 ? 'green' : 'red'}>{text}</Text>;
 const growth = (m: Member) => (m.was && m.pop ? (100 * (m.pop - m.was)) / m.was : null);
-const events = (m: Member) => [m.move, m.founded && `founded ${m.founded}`, m.took && `conquered ${m.took}`, m.taken && `lost ${m.taken} to ${m.to.join(', ')}`, m.passed && `passed ${m.passed} to ${m.passedTo.join(', ')} inside the alliance`, m.gone && m.move !== 'account gone' && `${m.gone} vanished`].filter(Boolean).join(' · ');
+const events = (m: Member) => [m.move, ...m.pun.map(p => `${p.likely ? 'likely punished' : `all ${p.v.length} villages lost population`} on ${dayOf(p.day)} (−${Math.round(100 * p.typ)}% per village)`), m.founded && `founded ${m.founded}`, m.took && `conquered ${m.took}`, m.taken && `lost ${m.taken} to ${m.to.join(', ')}`, m.passed && `passed ${m.passed} to ${m.passedTo.join(', ')} inside the alliance`, m.gone && m.move !== 'account gone' && `${m.gone} vanished`].filter(Boolean).join(' · ');
 
 export function AllianceHealth({ pl }: { pl: ReturnType<typeof playerIdle> }) {
   const w = useWorld(), H = w.h, HL = H.dates.length - 1, lastRow = useApp(x => x.lastRow), renVer = useApp(x => x.renVer);
@@ -34,6 +34,7 @@ export function AllianceHealth({ pl }: { pl: ReturnType<typeof playerIdle> }) {
     { key: 'grow', title: 'Growth', num: true, tip: 'Population change of today’s members; players joining or leaving don’t change it', value: a => a.grow ?? -1e9, render: a => <Signed n={a.grow} text={pct(a.grow)} />, text: a => pct(a.grow) },
     { key: 'idle', title: 'Not growing', num: true, tip: `Members without growth for ${IDLE_DAYS} days or more; sorted by their share`, value: a => a.idle / a.members, render: a => `${a.idle} (${Math.round((100 * a.idle) / a.members)}%)`, text: a => String(a.idle) },
     { key: 'joined', title: 'Joined', num: true }, { key: 'left', title: 'Left', num: true, tip: 'Deleted accounts included' },
+    { key: 'pun', title: 'Punished', num: true, tip: 'Members, and players who left since, whose villages nearly all lost about the same share of population on one day; see Punishments below', render: a => (a.pun ? <Signed n={-1} text={fmt(a.pun)} /> : 0) },
     { key: 'won', title: 'Conquered', num: true, tip: 'Villages taken from players outside the alliance' }, { key: 'lost', title: 'Lost', num: true, tip: 'Villages conquered by players outside the alliance', render: a => (a.lost ? <Signed n={-1} text={fmt(a.lost)} /> : 0) },
   ];
   const rows = only ? members.filter(m => m.flags.includes(only)) : members;
