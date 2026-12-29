@@ -14,7 +14,6 @@
         "Byzantinum",
         "Castra Regina",
         "Cherusci",
-        "Cimbri",
         "Lepcis Magna",
         "Paraitonion",
         "Philippopolis",
@@ -58,11 +57,13 @@
       "teams": [],
       "taken": [
         "Ammon",
+        "Ancyra",
         "Apollonia",
         "Athens",
         "Cyrene",
         "Delphi",
         "Epidaurum",
+        "Gherla",
         "Hyperborea",
         "Iconium",
         "Marcomanni",
@@ -104,6 +105,7 @@
         "Pictavium",
         "Rusicadae",
         "Saguntum",
+        "Salona",
         "Segovia",
         "Sparta",
         "Tarraco",
@@ -123,8 +125,32 @@
       "notes": ""
     }
   ],
-  "auto": "2026-12-28",
+  "auto": "2026-12-29",
   "changes": [
+    {
+      "day": "2026-12-29",
+      "region": "Ancyra",
+      "from": "",
+      "to": "NEFES"
+    },
+    {
+      "day": "2026-12-29",
+      "region": "Cimbri",
+      "from": "BPhxU",
+      "to": ""
+    },
+    {
+      "day": "2026-12-29",
+      "region": "Gherla",
+      "from": "",
+      "to": "NEFES"
+    },
+    {
+      "day": "2026-12-29",
+      "region": "Salona",
+      "from": "",
+      "to": "NnFn"
+    },
     {
       "day": "2026-12-28",
       "region": "Carthago",
