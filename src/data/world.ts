@@ -1,6 +1,7 @@
 // Loading a game world from the public data repo (travatlas-data): the world list, today's villages,
 // the last days of history and alliance renames. Everything here comes from public map.sql files.
 import { dayOf } from '../lib/days';
+import { punishedOn, type Punish } from './punish';
 
 const DATA_URL = 'https://rokskrbec.github.io/travatlas-data/';
 export const HOME_WORLD = 'rog.x2.europe';
@@ -28,6 +29,7 @@ export interface History {
   pp: Record<string, number[]>;     // per player id: population per day
   pg: Record<string, string>;       // per player id: '1' on days any village grew
   ev: HistEvent[];
+  pun: Punish[];                    // players who were probably punished
   players: Map<number, [number, string, string]>[];   // per day: player id → population, alliance, name
 }
 /** a slim day as rows: [villageId, x, y, playerId, tribe, pop, village, player, alliance] */
@@ -171,8 +173,9 @@ function buildHistory(days: (readonly [string, DayRow[]])[], villages: Village[]
     pp[uid] = players.map(p => p.get(uid)?.[0] ?? -1);
     pg[uid] = players.map((_, i) => grew.get(uid)?.has(i) ? '1' : '0').join('');
   }
+  const pun = days.slice(1).flatMap(([d, rows], i) => punishedOn(days[i][1], rows, d));
   const vp = villages.map(v => byF.map(d => d.get(v.x + '|' + v.y)?.[5] ?? -1));
-  return { dates: days.map(d => d[0]), vp, pp, pg, ev, players };
+  return { dates: days.map(d => d[0]), vp, pp, pg, ev, pun, players };
 }
 
 export const historyNote = (w: World) => {
