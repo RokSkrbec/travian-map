@@ -1,7 +1,7 @@
 // System notifications. They go through the service worker (public/sw.js), which also shows the ones the reminder service sends while
 // TravAtlas is closed. No "stay on screen" option: Chrome on a Mac sends those through a helper app with a permission of its own, and
 // Android has no notifications without a service worker at all.
-import type { Tab } from '../app/store';
+import type { Page } from '../app/pages';
 import { SERVICE } from './config';
 import { b64, unb64 } from './crypto';
 import { call, roomKeys, syncState } from './sync';
@@ -26,7 +26,7 @@ function keep(k: string, v: unknown) {
 export const keepKey = (key: CryptoKey) => keep('key', key);
 export const keepHome = (home: 'app' | 'web') => keep('home', home);
 
-export async function show(x: { id: string; title: string; body: string; world?: string; tab?: Tab }) {
+export async function show(x: { id: string; title: string; body: string; world?: string; tab?: Page }) {
   if (permission() !== 'granted') return false;
   const r = await worker();
   await r.showNotification(x.title, { body: x.body, tag: x.id, icon: './icon-192.png', badge: './badge-96.png', data: { world: x.world, tab: x.tab } });
@@ -56,6 +56,6 @@ export async function disablePush() {
 /** sends a test through the service to every connected device; returns how many it went to */
 export async function testPush() {
   const s = syncState(); if (!s) return 0; const k = await roomKeys(s.secret), { seal } = await import('./crypto');
-  const r = await call(`/room/${k.room}/test`, 'POST', { c: await seal(k.key, { id: 'test', title: 'Test reminder', body: 'Reminders reach this device.', tab: 'dashboard' }, 256) }, k.auth);
+  const r = await call(`/room/${k.room}/test`, 'POST', { c: await seal(k.key, { id: 'test', title: 'Test reminder', body: 'Reminders reach this device.', tab: 'home' }, 256) }, k.auth);
   if (r.status !== 200) throw new Error(`the service answered ${r.status}`); return r.data.sent as number;
 }

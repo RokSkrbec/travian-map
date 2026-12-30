@@ -56,7 +56,7 @@ export function CheapestCp({ st }: { st: BState }) {
               </Table.Tr>))}</Table.Tbody>
           </Table>
         {picks.length > SHOWN && <Button size="compact-xs" variant="subtle" style={{ alignSelf: 'flex-start' }} onClick={() => setFull(x => !x)}>{full ? 'Show fewer' : `Show all ${picks.length}`}</Button>}
-        <Text fz="xs" c="dimmed">From the levels in your Village builder, as if everything were built now: building time and storage size are not counted. Costs are Travian's official ones.</Text>
+        <Text fz="xs" c="dimmed">From the levels in your build plans, as if everything were built now: building time and storage size are not counted. Costs are Travian's official ones.</Text>
       </Stack>}
     </Section>
   );

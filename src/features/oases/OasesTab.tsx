@@ -117,7 +117,7 @@ export function OasesTab() {
             <Popover.Dropdown>
               <Group gap={4} mb={6}>
                 <Button size="compact-xs" variant="default" onClick={() => setReg([])}>All</Button>
-                <Button size="compact-xs" variant="default" title="Use the regions highlighted on the Map tab" onClick={() => setReg(highlighted.map(r => w.names[r]))}>Map highlights</Button>
+                <Button size="compact-xs" variant="default" title="Use the regions highlighted on the map" onClick={() => setReg(highlighted.map(r => w.names[r]))}>Map highlights</Button>
               </Group>
               <RegionChecklist value={reg} onChange={setReg} counts={counts} />
             </Popover.Dropdown>

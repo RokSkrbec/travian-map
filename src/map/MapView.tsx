@@ -1,4 +1,4 @@
-// The Map tab: sidebar with filters, the map, and a right-hand panel (players & villages or alliance plans).
+// The map: sidebar with filters, the map, and a right-hand panel (players & villages or alliance plans).
 import { Box, Button, Group, Text } from '@mantine/core';
 import { IconListDetails, IconMap2 } from '@tabler/icons-react';
 import { useMemo } from 'react';

@@ -1,0 +1,34 @@
+// Every page of the app and the tree in the sidebar: areas, the pages in them, and pages that share one entry as tabs.
+import { IconBuildingCastle, IconHome, IconMap2, IconSettings, IconShieldHalf, IconWorld, type Icon } from '@tabler/icons-react';
+
+export const PAGES = {
+  home: 'Home', map: 'Map',
+  build: 'Build plans', troops: 'Troops', supply: 'Supply and crop', trade: 'Trade routes', away: 'Going away', culture: 'Culture and settling',
+  plans: 'Region plans', front: 'Front line', members: 'Members', attacks: 'Attack timing',
+  farms: 'Farm finder', farmlists: 'My farm lists', oases: 'Oases', neighbours: 'Neighbour watch', punish: 'Punishments', changes: 'All changes',
+  reminders: 'Phone and reminders', backup: 'Backup',
+} as const;
+export type Page = keyof typeof PAGES;
+
+/** one entry in the tree; with several pages they are tabs on top of the page */
+export interface Entry { label: string; pages: Page[] }
+export interface Area { id: string; label: string; icon: Icon; page?: Page; entries?: Entry[] }
+const one = (p: Page): Entry => ({ label: PAGES[p], pages: [p] });
+export const TREE: Area[] = [
+  { id: 'home', label: 'Home', icon: IconHome, page: 'home' },
+  { id: 'map', label: 'Map', icon: IconMap2, page: 'map' },
+  { id: 'villages', label: 'My villages', icon: IconBuildingCastle, entries: [one('build'), one('troops'), { label: 'Resources', pages: ['supply', 'trade', 'away'] }, one('culture')] },
+  { id: 'alliance', label: 'Alliance', icon: IconShieldHalf, entries: [one('plans'), one('front'), one('members'), one('attacks')] },
+  { id: 'world', label: 'World', icon: IconWorld, entries: [{ label: 'Farms', pages: ['farms', 'farmlists'] }, one('oases'), one('neighbours'), one('punish'), one('changes')] },
+  { id: 'settings', label: 'Settings', icon: IconSettings, entries: [one('reminders'), one('backup')] },
+];
+export const areaOf = (p: Page) => TREE.find(a => a.page === p || a.entries?.some(e => e.pages.includes(p)))!;
+export const entryOf = (p: Page) => areaOf(p).entries?.find(e => e.pages.includes(p));
+
+/** names in links and notifications from before the pages were arranged in a tree */
+const OLD: Record<string, Page> = { dashboard: 'home', builder: 'build', recruit: 'troops' };
+/** the page a link's #name stands for; what follows a "=" belongs to the page */
+export function pageOf(hash: string): Page | null {
+  const n = hash.replace(/^#/, '').split('=')[0];
+  return Object.hasOwn(PAGES, n) ? n as Page : Object.hasOwn(OLD, n) ? OLD[n] : null;
+}

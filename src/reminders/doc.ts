@@ -1,6 +1,6 @@
 // The list of timers the reminders come from. It is what the computer and the phone keep in step: small entries, each with the time it
 // was changed, so the newest change of an entry wins. Entry keys: "<world>|<kind>|<village or empty>".
-import type { Tab } from '../app/store';
+import type { Page } from '../app/pages';
 
 export type Place = 'b' | 's' | 'w' | 'gb' | 'gs' | 'h';
 export const PLACES: Record<Place, string> = { b: 'Barracks', s: 'Stable', w: 'Workshop', gb: 'Great barracks', gs: 'Great stable', h: 'Hospital' };
@@ -39,7 +39,7 @@ export function merge(a: Doc, b: Doc): Doc {
 export const prune = (d: Doc, now: number): Doc => Object.fromEntries(Object.entries(d).filter(([, e]) => e.v != null || e.t > now - 30 * 864e5));
 
 /** one reminder. id: the same on every device, so a notification that arrives twice replaces itself */
-export interface Item { id: string; at: number; title: string; body: string; world: string; tab: Tab; end: number }
+export interface Item { id: string; at: number; title: string; body: string; world: string; tab: Page; end: number }
 /** short text hash (cyrb53) */
 export function hash(s: string) {
   let a = 0xdeadbeef, b = 0x41c6ce57;
@@ -54,7 +54,7 @@ export function itemsOf(d: Doc): Item[] {
   for (const [k, e] of Object.entries(d)) {
     if (e.v == null) continue;
     const { world, kind, vid } = partsOf(k), set = setOf(d, world), vil = valOf(d, world, 'vil', vid), name = vil?.name ?? '';
-    const add = (what: string, end: number, at: number, title: string, body: string, tab: Tab = 'dashboard') => out.push({ id: hash(`${k}#${what}#${end}`), at, title, body, world, tab, end });
+    const add = (what: string, end: number, at: number, title: string, body: string, tab: Page = 'home') => out.push({ id: hash(`${k}#${what}#${end}`), at, title, body, world, tab, end });
     if (kind === 'atk') { for (const a of e.v as AtkV[]) add(a.id, a.send, a.at, a.title, a.body, 'attacks'); continue; }
     if (!name) continue;   // a village that was deleted
     if (kind === 'fest' && set.fest) {

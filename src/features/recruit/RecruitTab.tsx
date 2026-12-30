@@ -5,6 +5,7 @@ import {
 } from '@mantine/core';
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
+import { Page } from '../../components/Page';
 import { useStored } from '../../data/storage';
 import { useWorld } from '../../data/worldIndex';
 import { fmt, hms } from '../../lib/format';
@@ -12,8 +13,6 @@ import {
   ARTIFACTS, HELMETS, PERIODS, PLACE_NAME, RES_NAMES, costMult, normSettings, placesFor, tribeOf, unitTime,
   type Place, type RecruitSettings, type Res4,
 } from './model';
-import { SupplyPlanner } from './SupplyPlanner';
-import { loadSupply } from './supply';
 
 const RES_COL = ['#a0703c', '#c0603a', '#8a8f99', '#d8b43a'];
 interface Calc { time: number | null; n: number; res: Res4; up: number }
@@ -26,19 +25,9 @@ function rebalance(rows: RecruitSettings['rows'], place: Place) {
   return rows.map(r => (r.place === place ? { ...r, share: each + (left-- > 0 ? 1 : 0) } : r));
 }
 
-export function RecruitTab() {
-  const [s, setS] = useStored('supply', loadSupply), all = s.view === 'all';
-  return (
-    <Stack gap="md" p="md" maw={1500} mx="auto">
-      <Group gap="sm" align="center">
-        <Title order={2}>Troop recruitment</Title>
-        <SegmentedControl size="xs" aria-label="View" value={s.view} onChange={v => setS(o => ({ ...o, view: v as typeof s.view }))} data={[{ value: 'one', label: 'Troop planner' }, { value: 'all', label: 'Supply my villages' }]} />
-        <Text fz="sm" c="dimmed">{all ? 'can your villages pay for training without a break, and what to send where' : 'how many troops your buildings train in a period, and what it costs'} · kept in this browser only</Text>
-      </Group>
-      {all ? <SupplyPlanner s={s} setS={setS} /> : <Planner />}
-    </Stack>
-  );
-}
+export const TroopsPage = () => (
+  <Page title="Troops" note="how many troops your buildings train in a period, and what it costs · kept in this browser only" maw={1500}><Stack gap="md"><Planner /></Stack></Page>
+);
 
 function Planner() {
   const w = useWorld(), speed = w.info.speed || 1;

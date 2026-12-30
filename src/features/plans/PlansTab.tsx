@@ -14,7 +14,6 @@ import { defaultColor, swatchCss } from '../../map/colors';
 import {
   discardChanges, editPlan, isDirty, loadPlan, reloadDropping, removeToken, savePlan, saveToken, token, usePlanSync,
 } from './github';
-import { FrontLine } from './FrontLine';
 import type { Plan, PlanAlliance } from './model';
 import { RLink } from './RLink';
 import { useNowTag } from './renames';
@@ -93,7 +92,7 @@ export function PlansTab() {
     <Stack gap="md" p="md" maw={1400} mx="auto">
       <Group justify="space-between" align="flex-end" wrap="wrap">
         <Group gap="sm" align="baseline">
-          <Title order={2}>Alliance plans</Title>
+          <Title order={2}>Region plans</Title>
           {ps.loadedText !== null && <Text fz="sm" c="dimmed">
             {plan.updated ? `Last saved ${plan.updated.replace('T', ' ').slice(0, 16)} UTC` : 'Nothing saved yet'}
             {dirty && <Text span c="orange" inherit> · unsaved changes</Text>}{!ed && ' · view only'}
@@ -144,7 +143,6 @@ export function PlansTab() {
       {ps.loadedText !== null && !plan.alliances.length && (
         <Text c="dimmed">No alliances in the plan yet.{ed ? ' Add one with the box above.' : ' Leaders can add them with Editor access.'}</Text>
       )}
-      {fr.some(([a]) => a.taken.length) && <FrontLine />}
       {fr.length > 0 && <Title order={3}>Friendly alliances</Title>}
       {fr.map(([a, ai]) => <AllianceCard key={a.tag} a={a} ai={ai} ed={ed} idx={idx} regions={regions} />)}
       {en.length > 0 && <Title order={3}>Enemy alliances</Title>}

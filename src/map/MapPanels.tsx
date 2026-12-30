@@ -126,8 +126,8 @@ export function PlansPanel() {
   let lastKind = '';
   return (
     <PanelShell title="Alliance plans" onClose={() => set({ panel: '' })}
-      head={<Text fz="xs" c="dimmed">Ticked alliances are coloured on the map. Click a region to go to it. Edit plans in the Alliance plans tab.</Text>}>
-      {!plan.alliances.length && <Text fz="sm" c="dimmed" mt="sm">No alliance plans yet. Add them in the Alliance plans tab.</Text>}
+      head={<Text fz="xs" c="dimmed">Ticked alliances are coloured on the map. Click a region to go to it. Edit plans under Alliance, Region plans.</Text>}>
+      {!plan.alliances.length && <Text fz="sm" c="dimmed" mt="sm">No alliance plans yet. Add them under Alliance, Region plans.</Text>}
       <Stack gap="sm">
         {order.map(a => {
           const now = w.allyCanon(a.tag), fate = w.fates.get(a.tag), info = w.allyByTag.get(now), en = a.kind === 'enemy', head = a.kind !== lastKind; lastKind = a.kind;

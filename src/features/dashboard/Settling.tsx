@@ -59,7 +59,7 @@ export function Settling({ st, phone }: { st: BState; phone: boolean }) {
     editBuilder(b => { b.v.push(v); });
     setS(o => ({ ...o, from: '', xy: null, used: { ...o.used, [id]: (o.used[id] ?? 0) + 1 }, settlers: { ...o.settlers, [id]: 0 } }));
     notifications.show({ id: 'founded', autoClose: 10000, color: 'green', message: (
-      <Group justify="space-between" wrap="nowrap"><Text fz="sm">{v.name} is in the Village builder. Give it its real name there.</Text>
+      <Group justify="space-between" wrap="nowrap"><Text fz="sm">{v.name} is in the build plans. Give it its real name there.</Text>
         <Button size="compact-xs" variant="default" onClick={() => { editBuilder(b => { b.v = b.v.filter(x => x.id !== v.id); }); writeStored('settle', was); notifications.hide('founded'); }}>Undo</Button></Group>) });
   };
 
@@ -85,7 +85,7 @@ export function Settling({ st, phone }: { st: BState; phone: boolean }) {
             : `No village at ${spot.x}|${spot.y} on the latest map${day ? ` (file of ${day})` : ''}${far == null ? '' : `, ${far.toFixed(1)} fields away, ${hms(walk! / 1000)} on foot`}. The map can't tell whether it is an oasis.`}</Text>
           <Group gap="xs" mt={4}><XYInput value={s.xy} onChange={xy => setS(o => ({ ...o, xy }))} />{spot && !phone && <Button size="compact-xs" variant="subtle" onClick={() => gotoXY(w, spot.x, spot.y)}>Show on map</Button>}</Group></Item>
       </Stack>
-      <Group mt="sm" gap="sm"><Button size="xs" variant="default" disabled={stuck || p.left > 0} onClick={founded}>It is founded</Button><Text fz="xs" c="dimmed" style={{ flex: 1, minWidth: 200 }}>Adds it to the Village builder and starts the next checklist. Times assume you build and train without a break.</Text></Group>
+      <Group mt="sm" gap="sm"><Button size="xs" variant="default" disabled={stuck || p.left > 0} onClick={founded}>It is founded</Button><Text fz="xs" c="dimmed" style={{ flex: 1, minWidth: 200 }}>Adds it to the build plans and starts the next checklist. Times assume you build and train without a break.</Text></Group>
       {readyIn(p) === Infinity && all.length > 1 && all.every(x => x.target == null) && <Text fz="xs" c="dimmed" mt={4}>No village has a slot left.</Text>}
     </Section>
   );

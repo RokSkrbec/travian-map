@@ -33,7 +33,6 @@ export interface VSupply { units?: Partial<Record<Place, string>>; great?: Parti
   /** when the crop production was read or typed in: troops trained since then eat on top of it */
   at?: number }
 export interface SupplySettings {
-  view: 'one' | 'all';
   v: Record<string, VSupply>;
   gold: boolean;                                  // the +25% production bonuses are on
   routes: boolean;                                // count the saved trade routes
@@ -44,7 +43,7 @@ export interface SupplySettings {
 }
 export const loadSupply = (raw: unknown): SupplySettings => {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Partial<SupplySettings>;
-  return { view: 'one', gold: false, routes: true, art: 1, artAt: '', ally: 0, days: 7, ...o, v: o.v ?? {}, helm: { at: '', inf: 0, cav: 0, ...o.helm } };
+  return { gold: false, routes: true, art: 1, artAt: '', ally: 0, days: 7, ...o, v: o.v ?? {}, helm: { at: '', inf: 0, cav: 0, ...o.helm } };
 };
 
 export const levelOf = (v: BVillage, p: Place, s: VSupply) => (p === 'gb' || p === 'gs' ? s.great?.[p] ?? 20 : +v.b[BLDG[p]] || 0);

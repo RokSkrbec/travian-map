@@ -98,7 +98,7 @@ export function AttacksTab() {
   const showOnMap = () => {
     editAtk(p => { p.map = 1; });
     const keys = [...atk.t, ...atk.a].map(p => xyKey(p[0], p[1]));
-    set({ tab: 'map', ...(keys.length ? { viewReq: { kind: 'fit', keys } } : {}) });
+    set({ page: 'map', ...(keys.length ? { viewReq: { kind: 'fit', keys } } : {}) });
   };
 
   const ok = atk.s.length > 0 && [...new Set(atk.s.map(s => s.l))].every(id => (landOf(id) ?? NaN) > 0);
@@ -106,16 +106,16 @@ export function AttacksTab() {
     <Stack gap="md" p="md" maw={1500} mx="auto">
       <Group justify="space-between" wrap="wrap">
         <Group gap="md">
-          <Title order={2}>Attacks</Title>
+          <Title order={2}>Attack timing</Title>
           <SegmentedControl size="xs" value={atk.mode} onChange={v => editAtk(p => { p.mode = v === 'defence' ? 'defence' : 'attack'; })}
             data={[{ value: 'attack', label: 'Attack' }, { value: 'defence', label: 'Defence' }]} title="Attack: hits and fakes landing at one time. Defence: support arriving before a time" />
         </Group>
         <Group gap={8} wrap="wrap">
-          <Switch size="xs" label="Lines on map" checked={!!atk.map} onChange={e => { const on = e.currentTarget.checked; editAtk(p => { p.map = on ? 1 : 0; }); }} title="Draw this plan's sends as arrows on the Map tab" />
+          <Switch size="xs" label="Lines on map" checked={!!atk.map} onChange={e => { const on = e.currentTarget.checked; editAtk(p => { p.map = on ? 1 : 0; }); }} title="Draw this plan's sends as arrows on the map" />
           {many && <Select size="xs" w={170} allowDeselect={false} value={atk.ml || 'all'} title="Which landing's sends to draw on the map"
             data={[{ value: 'all', label: 'all landings' }, ...atk.L.map(x => ({ value: x.id, label: `landing ${x.id} only` }))]}
             onChange={v => editAtk(p => { p.ml = v === 'all' || !v ? '' : v; p.map = 1; })} />}
-          <Button size="xs" variant="default" leftSection={<IconMap size={14} />} onClick={showOnMap} title="Open the Map tab zoomed to this plan">Show on map</Button>
+          <Button size="xs" variant="default" leftSection={<IconMap size={14} />} onClick={showOnMap} title="Open the map zoomed to this plan">Show on map</Button>
           <Button size="xs" leftSection={<IconLink size={14} />} onClick={() => copyText(attackLink(), 'Plan link copied')} title="A link that contains the whole plan: targets, villages, settings, sends and landing time">Copy plan link</Button>
           <Button size="xs" variant="subtle" color="red" onClick={newPlan} title="Start over (plan links you shared keep working)">New plan</Button>
         </Group>
@@ -387,7 +387,7 @@ function Schedule({ atk, rows, now, srv }: { atk: AttackPlan; rows: SendRow[]; n
           : perm === 'denied' ? <Text fz="xs" c="orange" title="Allow notifications for this site in the browser's site settings (the icon left of the address)">⚠ notifications blocked in this browser</Text>
             : perm === 'none' ? <Text fz="xs" c="orange">this browser has no notifications: a banner in the page is used</Text>
               : <Button size="xs" onClick={() => Notification.requestPermission().then(() => force(x => x + 1)).catch(() => {})}>Turn on notifications</Button>}
-        <Text fz="xs" c="dimmed">{n ? `${n} ticked` : 'none ticked'} · {phone ? 'also sent to your connected devices' : 'keep this page open in a tab, or connect a phone on the Dashboard'}</Text>
+        <Text fz="xs" c="dimmed">{n ? `${n} ticked` : 'none ticked'} · {phone ? 'also sent to your connected devices' : 'keep this page open in a tab, or connect a phone in Settings'}</Text>
         <Text fz="xs">{mineNext ? (mineNext.send! - lead * 60000 <= now
           ? <Text span c="orange" fw={600} inherit>🔔 reminding now: send at {srv(mineNext.send!, true).slice(11)}</Text>
           : <><b>next reminder {srv(mineNext.send! - lead * 60000, true).slice(11)}</b> <Text span c="dimmed" inherit>in {hms((mineNext.send! - lead * 60000 - now) / 1000)} · for the send at {srv(mineNext.send!, true).slice(11)}</Text></>)

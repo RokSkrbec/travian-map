@@ -3,6 +3,7 @@ import { ActionIcon, Alert, Badge, Button, Card, Checkbox, Collapse, Group, Numb
 import { IconPencil, IconTruckDelivery } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { set } from '../../app/store';
+import { Page } from '../../components/Page';
 import { readStored, useStored } from '../../data/storage';
 import { useWorld } from '../../data/worldIndex';
 import { fmt, hms } from '../../lib/format';
@@ -12,7 +13,7 @@ import { queuesOf } from '../dashboard/model';
 import { loadTrade } from '../trade/model';
 import { ARTIFACTS, HELMETS, PLACE_NAME, RES_NAMES, tribeOf, type Place, type Res4 } from './model';
 import { CropCard } from './CropCard';
-import { covered, isPlace, kindOf, planSupply, type QueueCost, type Send, type SupplySettings, type VPlan, type VSupply } from './supply';
+import { covered, isPlace, kindOf, planSupply, type QueueCost, type Send, loadSupply, type SupplySettings, type VPlan, type VSupply } from './supply';
 
 const RES_COL = ['#a0703c', '#c0603a', '#8a8f99', '#d8b43a'];
 const PLACES = Object.keys(PLACE_NAME) as Place[];
@@ -22,7 +23,16 @@ const pct = (x: number) => `${Math.floor(x * 100 + 1e-9)}%`;
 const helmets = HELMETS.map(h => ({ value: String(h), label: h ? `${h}% faster` : 'None' }));
 const shortOf = (r: Res4) => RES_NAMES.flatMap((n, k) => (r[k] <= -1 ? [`${n0(-r[k])} ${n.toLowerCase()}`] : []));
 
-export function SupplyPlanner({ s, setS }: { s: SupplySettings; setS: (f: (o: SupplySettings) => SupplySettings) => void }) {
+export function SupplyPage() {
+  const [s, setS] = useStored('supply', loadSupply);
+  return (
+    <Page title="Supply and crop" note="can your villages pay for training without a break, and what to send where · kept in this browser only" maw={1500}>
+      <Stack gap="md"><SupplyPlanner s={s} setS={setS} /></Stack>
+    </Page>
+  );
+}
+
+function SupplyPlanner({ s, setS }: { s: SupplySettings; setS: (f: (o: SupplySettings) => SupplySettings) => void }) {
   const w = useWorld(), speed = w.info.speed || 1, [st] = useStored('builder', loadBuilder), [trd] = useStored('trade', loadTrade), [more, setMore] = useState(false);
   const pid = readStored<{ pid?: number } | null>('watch', null)?.pid;
   const plan = useMemo(() => planSupply(st.v, s, w.villages, trd, speed, pid), [st, s, w, trd, speed, pid]);
@@ -31,8 +41,8 @@ export function SupplyPlanner({ s, setS }: { s: SupplySettings; setS: (f: (o: Su
 
   if (readStored<unknown>('builder', null) == null) return (
     <Alert title="No villages yet">
-      <Text fz="sm" mb="sm">This view works with the villages in the Village builder: their role, military buildings and resource fields. Add them there first.</Text>
-      <Button size="xs" onClick={() => set({ tab: 'builder' })}>Open the Village builder</Button>
+      <Text fz="sm" mb="sm">This view works with the villages in the build plans: their role, military buildings and resource fields. Add them there first.</Text>
+      <Button size="xs" onClick={() => set({ page: 'build' })}>Open the build plans</Button>
     </Alert>
   );
   const training = plan.list.filter(p => p.queues.length), rest = plan.list.filter(p => !p.queues.length), names = st.v.map(v => ({ value: v.id, label: v.name }));
@@ -41,7 +51,7 @@ export function SupplyPlanner({ s, setS }: { s: SupplySettings; setS: (f: (o: Su
     <Card withBorder>
       <Group gap="lg" wrap="wrap">
         <Switch size="sm" label="+25% production bonus is on" checked={s.gold} onChange={e => up({ gold: e.currentTarget.checked })} title="The gold bonus, for all four resources. Only changes the estimates, not what you typed in" />
-        <Switch size="sm" label="Count my trade routes" checked={s.routes && hasRoutes} disabled={!hasRoutes} onChange={e => up({ routes: e.currentTarget.checked })} title={hasRoutes ? 'The routes saved in the Trade routes tab that are switched on' : 'No routes are saved in the Trade routes tab'} />
+        <Switch size="sm" label="Count my trade routes" checked={s.routes && hasRoutes} disabled={!hasRoutes} onChange={e => up({ routes: e.currentTarget.checked })} title={hasRoutes ? 'The routes saved under Trade routes that are switched on' : 'No routes are saved under Trade routes'} />
         <Button size="compact-sm" variant="subtle" onClick={() => setMore(x => !x)} aria-expanded={more}>{more ? 'Hide' : 'Helmet, artifact, alliance bonus'}</Button>
       </Group>
       <Collapse expanded={more}>
@@ -58,14 +68,14 @@ export function SupplyPlanner({ s, setS }: { s: SupplySettings; setS: (f: (o: Su
       </Collapse>
     </Card>
 
-    {!training.length ? <Alert title="No queues to keep full">Pick them with the pencil on a village below. Offence and defence villages get theirs on their own once their military buildings are set in the Village builder.</Alert> : <>
+    {!training.length ? <Alert title="No queues to keep full">Pick them with the pencil on a village below. Offence and defence villages get theirs on their own once their military buildings are set in the build plans.</Alert> : <>
       <Account plan={plan} />
       <Sends plan={plan} training={training} hasRoutes={hasRoutes && s.routes} />
     </>}
     <CropCard plans={plan.list} s={s} speed={speed} setDays={days => up({ days })} />
     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">{[...training, ...rest].map(p => <VillageCard key={p.v.id} p={p} s={s.v[p.v.id] ?? {}} edit={f => edit(p.v.id, f)} />)}</SimpleGrid>
     <Text fz="xs" c="dimmed">
-      Grey production numbers are estimates from the levels in the Village builder; they leave out oases and the hero, and the crop your troops eat. Type in the numbers from the game to replace them, crop as the game shows it.
+      Grey production numbers are estimates from the levels in the build plans; they leave out oases and the hero, and the crop your troops eat. Type in the numbers from the game to replace them, crop as the game shows it.
       A village with only an estimate for crop is never asked to send crop. Buildings, celebrations and the hospital are not counted, so leave something over for them.
     </Text>
   </>;
@@ -106,7 +116,7 @@ function Sends({ plan, training, hasRoutes }: { plan: ReturnType<typeof planSupp
             <Table.Td ta="right" title={`${x.dist.toFixed(1)} fields`}>{hms(x.t * 3600)}</Table.Td><Table.Td ta="right" title={`${fmt(x.from.cap)} per merchant`}>{x.merchants} of {x.from.merchants}</Table.Td></Table.Tr>))}</Table.Tbody>
       </Table></Table.ScrollContainer>}
       {still.length > 0 && <Text fz="sm" mt="xs"><Text span inherit fw={600} c="red">Still short per hour: </Text>{still.map(p => `${p.v.name} (${shortOf(p.after).join(', ')})`).join(' · ')}.{plan.noRoom ? ' Some villages have more to give, but not enough free merchants: a higher marketplace or trade office helps.' : ''}</Text>}
-      {plan.lost.length > 0 && <Text fz="sm" c="dimmed" mt="xs">Not found on the map by name, so left out of the sends: {plan.lost.join(', ')}. The name in the Village builder has to match the game; pasting the village in the Trade routes tab also works.</Text>}
+      {plan.lost.length > 0 && <Text fz="sm" c="dimmed" mt="xs">Not found on the map by name, so left out of the sends: {plan.lost.join(', ')}. The name in the build plan has to match the game; pasting the village under Trade routes also works.</Text>}
     </Card>
   );
 }
@@ -124,7 +134,7 @@ function VillageCard({ p, s, edit }: { p: VPlan; s: VSupply; edit: (f: (v: VSupp
           {p.queues.length > 0 && <Badge variant="light" tt="none" miw="max-content" color={!short.length ? 'green' : fixed ? 'blue' : 'red'} leftSection={fixed ? <IconTruckDelivery size={12} /> : undefined}>{!short.length ? 'Pays for itself' : fixed ? 'Fine with the sends' : 'Short'}</Badge>}
           <Popover position="bottom-end" withArrow shadow="md">
             <Popover.Target><ActionIcon size="sm" variant="subtle" color="gray" aria-label={`Choose the queues for ${p.v.name}`}><IconPencil size={14} /></ActionIcon></Popover.Target>
-            <Popover.Dropdown><Checkbox.Group label="Keep these queues full" description="Also changes the Dashboard" value={q.filter(isPlace)} onChange={pick}>
+            <Popover.Dropdown><Checkbox.Group label="Keep these queues full" description="Also changes Home" value={q.filter(isPlace)} onChange={pick}>
               <Stack gap={6} mt={6}>{PLACES.map(x => <Checkbox key={x} size="xs" value={x} label={PLACE_NAME[x]} />)}</Stack></Checkbox.Group></Popover.Dropdown>
           </Popover>
         </Group>

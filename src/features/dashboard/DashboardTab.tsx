@@ -1,7 +1,7 @@
-// Dashboard: the villages planned in the Village builder at a glance. Next builds, the queues to keep full and the
+// Home, the Dashboard: the planned villages at a glance. Next builds, the queues to keep full and the
 // celebration timers. Everything here edits the same saved villages as the builder.
 import {
-  Accordion, ActionIcon, Alert, Badge, Button, Card, Checkbox, CloseButton, Group, NumberInput, Popover, Select, SimpleGrid, Stack, Switch, Table, Text, TextInput, Title, Tooltip,
+  ActionIcon, Alert, Badge, Button, Card, Checkbox, CloseButton, Group, NumberInput, Popover, Select, SimpleGrid, Stack, Table, Text, TextInput, Title, Tooltip,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconConfetti, IconPencil, IconStar, IconStarFilled } from '@tabler/icons-react';
@@ -10,9 +10,6 @@ import { set } from '../../app/store';
 import { useWorld } from '../../data/worldIndex';
 import { readStored, useStored } from '../../data/storage';
 import { ago, fmt, hms, pad } from '../../lib/format';
-import { testHere } from '../../reminders/local';
-import { PhoneCard } from '../../reminders/PhoneCard';
-import { permission } from '../../reminders/push';
 import { useSync } from '../../reminders/sync';
 import { applyStep, cpDay, type BVillage, type Queue, type Role, type Step } from '../builder/plan';
 import { editBuilder, loadBuilder } from '../builder/state';
@@ -22,14 +19,15 @@ import { GREAT_FROM, festOf, loadCp, type FestKind } from './cp';
 import { CheapestCp } from './CheapestCp';
 import { GoingAway } from './GoingAway';
 import { NextVillage } from './NextVillage';
-import { loadDash } from './reminders';
-import { Section } from './Section';
+import { ExampleDashboard, ExampleNote } from './Example';
+import { RemindersSection } from './RemindersSection';
+import { Cards, Section, SectionLook } from './Section';
 import { Settling } from './Settling';
 
 const ROLE: Record<Role, [string, string]> = { off: ['Offence', 'red'], def: ['Defence', 'blue'], sup: ['Support', 'teal'], cp: ['CP feeder', 'grape'] };
 const QUEUES = Object.keys(QUEUE_NAME) as Queue[];
 const edit = (id: string, f: (v: BVillage) => void) => editBuilder(s => { const v = s.v.find(x => x.id === id); if (v) f(v); });
-const openBuilder = (id?: string) => { if (id) editBuilder(s => { s.cur = id; }); set({ tab: 'builder' }); };
+const openBuilder = (id?: string) => { if (id) editBuilder(s => { s.cur = id; }); set({ page: 'build' }); };
 const clock = (ms: number) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 /** "14:20" today, "26 Dec 14:20" on another day */
 const dayClock = (ms: number, now: number) => { const d = new Date(ms); return (d.toDateString() === new Date(now).toDateString() ? '' : `${d.getDate()} ${d.toLocaleString('en', { month: 'short' })} `) + clock(ms); };
@@ -129,7 +127,7 @@ const Star = ({ v }: { v: BVillage }) => (
 );
 const Name = ({ v, plain }: { v: BVillage; plain?: boolean }) => (
   <Stack gap={2} align="flex-start">
-    {plain ? <Text fw={600}>{v.name}</Text> : <Button variant="transparent" size="compact-sm" px={0} title="Open in the Village builder" onClick={() => openBuilder(v.id)}>{v.name}</Button>}
+    {plain ? <Text fw={600}>{v.name}</Text> : <Button variant="transparent" size="compact-sm" px={0} title="Open the build plan" onClick={() => openBuilder(v.id)}>{v.name}</Button>}
     <Group gap={4}><Badge size="xs" variant="light" color={ROLE[v.role][1]} tt="none">{ROLE[v.role][0]}</Badge>{v.cap && <Badge size="xs" variant="outline" color="gray" tt="none">capital</Badge>}</Group>
   </Stack>
 );
@@ -168,25 +166,6 @@ function Summary({ all }: { all: BVillage[] }) {
   );
 }
 
-function Reminders({ phone }: { phone: boolean }) {
-  const [d, setD] = useStored('dash', loadDash), [out, setOut] = useState(''), perm = permission();
-  const sw = (k: 'remind' | 'work' | 'train', label: string) => <Switch size="sm" label={label} checked={d[k]} onChange={e => { const on = e.currentTarget.checked; setD(s => ({ ...s, [k]: on })); }} />;
-  return (
-    <Stack gap="sm">
-      <Group gap="sm">{sw('remind', 'Celebration ends')}
-        {d.remind && <Group gap={6}><NumberInput size="xs" w={64} min={0} max={120} aria-label="Minutes before the end" value={d.lead} onChange={x => { const lead = Math.max(0, Math.min(120, Math.round(+x || 0))); setD(s => ({ ...s, lead })); }} /><Text fz="sm">min before</Text></Group>}</Group>
-      {sw('work', 'Building is done')}
-      {sw('train', 'Troop queue is empty')}
-      <Text fz="xs" c="dimmed">Attack sends are ticked in the schedule on the Attacks tab{phone ? ' on the computer' : ''}.</Text>
-      {phone ? <Text fz="sm" c="dimmed">Notifications for this phone are turned on and tested under Timers.</Text> : <>
-      <Group gap="xs"><Button variant="default" onClick={() => { testHere().then(setOut); }}>{perm === 'default' ? 'Turn on notifications' : 'Test on this computer'}</Button>
-        <Text fz="xs" c="dimmed">{perm === 'granted' ? 'banner, sound and system notification' : perm === 'denied' ? 'banner and sound only: notifications are blocked for this site' : 'banner and sound'} while TravAtlas is open</Text></Group>
-      {out && <Text fz="xs">{out}</Text>}
-      <PhoneCard /></>}
-    </Stack>
-  );
-}
-
 /** what is being built now, where known; typed in here or on the phone */
 function Works({ v }: { v: BVillage }) {
   const now = useNow(), [open, setOpen] = useState(false), [n, setN] = useState(''), [txt, setTxt] = useState(''), ms = parseSpan(txt), l = [...(v.work ?? [])].sort((a, b) => a.end - b.end);
@@ -206,30 +185,26 @@ function Works({ v }: { v: BVillage }) {
   );
 }
 
-const SECTIONS = ['remind', 'away', 'slots', 'settle', 'cheap', 'villages', 'rest'];
-
 /** the phone has nothing to show before it is connected: villages are planned on the computer */
 function NoVillagesPhone() {
   const s = useSync();
   return (
     <Alert icon={<IconConfetti size={18} />} title={s ? 'No villages here yet' : 'Connect this phone'}>
-      <Text fz="sm" mb="sm">{s ? 'Open TravAtlas once on the computer you connected from; your villages for this world then come here by themselves.' : 'The Dashboard shows the villages you planned in TravAtlas on a computer. There, open Dashboard, Reminders, Connect a phone, and type the code here.'}</Text>
+      <Text fz="sm" mb="sm">{s ? 'Open TravAtlas once on the computer you connected from; your villages for this world then come here by themselves.' : 'The Dashboard shows the villages you planned in TravAtlas on a computer. There, open Settings, Phone and reminders, Connect a phone, and type the code here.'}</Text>
       <Button component="a" href="./app.html" size="sm">{s ? 'Back to the timers' : 'Enter the code'}</Button>
     </Alert>
   );
 }
 
 export function DashboardTab({ phone }: { phone: boolean }) {
-  // the folded sections; only the villages without a star start folded
-  const sync = useSync(), [closed, setClosed] = useStored<string[]>('dashcards', raw => (Array.isArray(raw) ? raw : phone ? SECTIONS.filter(k => k !== 'villages') : ['rest']));
-  const [st] = useStored('builder', loadBuilder), saved = readStored<unknown>('builder', null) != null;
+  const sync = useSync(), [st] = useStored('builder', loadBuilder), saved = readStored<unknown>('builder', null) != null;
   const extra = (v: BVillage) => extraOf(st, v), starred = st.v.filter(v => v.star), main = starred.length ? starred : st.v, rest = starred.length ? st.v.filter(v => !v.star) : [];
-  const remind = <Section id="remind" title="Reminders" line="When a celebration ends, a building is done or a troop queue runs dry, here and on your phone"><Reminders phone={phone} /></Section>;
   const tools = <>
     <GoingAway st={st} />
     <NextVillage list={st.v} />
     <Settling st={st} phone={phone} />
     <CheapestCp st={st} />
+    <RemindersSection phone={phone} />
   </>;
   const villages = <>
     <Section id="villages" title={starred.length ? 'Starred villages' : 'Your villages'} line="Next builds, queues to keep full and celebrations">
@@ -240,19 +215,15 @@ export function DashboardTab({ phone }: { phone: boolean }) {
   </>;
   return (
     <Stack gap="md" p={phone ? 'sm' : 'md'} maw={1200} mx="auto">
-      <Group gap="sm" align="baseline"><Title order={2}>Dashboard</Title>{!phone && <Text fz="sm" c="dimmed">your villages from the Village builder · kept in this browser{sync ? ' and, encrypted, on your connected devices' : ' only'}</Text>}</Group>
+      <Group gap="sm" align="baseline"><Title order={2}>{phone ? 'Dashboard' : 'Home'}</Title>{!phone && saved && <Text fz="sm" c="dimmed">your villages from the build plans · kept in this browser{sync ? ' and, encrypted, on your connected devices' : ' only'}</Text>}</Group>
       {phone && sync?.err && <Text fz="sm" c="orange">Not up to date: {sync.err}.</Text>}
-      {!saved ? phone ? <NoVillagesPhone /> : (
-        <Alert icon={<IconConfetti size={18} />} title="No villages yet">
-          <Text fz="sm" mb="sm">Plan your villages in the Village builder: pick a tribe and a role, and set what is built. They then show up here.</Text>
-          <Button size="xs" onClick={() => openBuilder()}>Open the Village builder</Button>
-        </Alert>
-      ) : <>
+      {!saved ? <>{phone ? <NoVillagesPhone /> : <ExampleNote />}<ExampleDashboard phone={phone} /></> : <>
         <Summary all={st.v} />
-        <Accordion multiple variant="separated" value={SECTIONS.filter(k => !closed.includes(k))} onChange={v => setClosed(SECTIONS.filter(k => !v.includes(k)))}>
-          {/* on the phone the villages come first and the settings last */}
-          {phone ? <>{villages}{tools}{remind}</> : <>{remind}{tools}{villages}</>}
-        </Accordion>
+        {/* the phone has no other pages, so everything unfolds here */}
+        {phone ? <Cards>{villages}{tools}</Cards> : <>
+          <Cards>{villages}</Cards>
+          <Card withBorder p={0}><SectionLook look="line">{tools}</SectionLook></Card>
+        </>}
       </>}
     </Stack>
   );
