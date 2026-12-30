@@ -132,7 +132,7 @@ export function AttacksTab() {
         </Card>
         <Card withBorder>
           <Step n={2} done={atk.a.length > 0} title={D ? 'Supporting villages' : 'Attacking villages'} note="the unit sets the speed: the slowest one is picked when you add a village" />
-          <VillagePicker mode="many" onAdd={addSources} />
+          <VillagePicker mode="many" mine onAdd={addSources} />
           <Senders atk={atk} />
         </Card>
       </SimpleGrid>

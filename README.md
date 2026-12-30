@@ -15,9 +15,19 @@ The menu on the left is a tree; the button at the top left folds it to icons, an
 - **My villages**: Build plans, Troops, Resources (Supply and crop, Trade routes, Going away), Culture and settling
 - **Alliance**: Region plans, Front line, Members, Attack timing (Region plans and Front line only on worlds with plans)
 - **World**: Farms (Farm finder, My farm lists), Oases, Neighbour watch, Punishments, All changes
-- **Settings**: Phone and reminders, Backup
+- **Settings**: My account, Phone and reminders, Backup
 
 Every page has its own address (`#supply`, `#members` …), and the browser's Back button returns to the page before. Links from before the menu (`#dashboard`, `#builder`, `#recruit`, map links without a name) still work.
+
+## My account
+
+Set once per game world, under Settings, and used by every tool:
+
+- **Your player**, picked by name or by one village's coordinates. Alliance, tribe and villages then come from the map and follow it every day. Neighbour watch watches these villages, Members opens your alliance, the farm finder measures from a village you pick, and Attack timing and Oases start at your villages.
+- **Your villages:** add a build plan for all of them, or one by one, and set each one's role. The map has no building levels, so a new plan starts empty.
+- **Bonuses:** the +25% production bonus, the hero's training helmets, the Trainer's Talent artifact and the alliance recruitment level. Supply and crop and Going away count with them, and Troops does too unless you switch it to its own numbers to compare.
+
+It stays in this browser, like all personal data; a connected phone gets it encrypted.
 
 ## How it updates
 
@@ -51,8 +61,8 @@ The page keeps its settings in the address bar: map position and zoom (`v=x,y,zo
 
 The data repo keeps a slim daily copy of each world's `map.sql` (village, owner, population) for 30 days, in `<world>/days/YYYY-MM-DD.json`. These pages use the last 8 days:
 
-- **Neighbour watch**: what changed around your villages since your last visit (or in the last 1–7 days): new, conquered and vanished villages, players who stopped growing for 2 days or started again, population drops and alliance changes (renames are left out). Pick one of your villages once and all villages of that player are watched, new ones included; choose one, several or all of them and how many fields around them count (15 by default). Your player and the last visit are remembered in this browser only.
-- **Members** (under Alliance): all alliances side by side over the last 1–7 days: population growth of today's members (joining and leaving doesn't change it), members without growth for 2 days or more, players who joined and left, and villages conquered from or lost to outsiders. Click an alliance for its members, each marked as lost villages, punished (see below), pop drop (a village lost 10% or more), not growing, left, joined or growing, with what happened to them. Starts with your own alliance once Neighbour watch knows your player. Renamed alliances count as the same one, and villages passed on inside an alliance are not counted as lost.
+- **Neighbour watch**: what changed around your villages since your last visit (or in the last 1–7 days): new, conquered and vanished villages, players who stopped growing for 2 days or started again, population drops and alliance changes (renames are left out). Pick your player once (see My account) and all of their villages are watched, new ones included; choose one, several or all of them and how many fields around them count (15 by default). Your player and the last visit are remembered in this browser only.
+- **Members** (under Alliance): all alliances side by side over the last 1–7 days: population growth of today's members (joining and leaving doesn't change it), members without growth for 2 days or more, players who joined and left, and villages conquered from or lost to outsiders. Click an alliance for its members, each marked as lost villages, punished (see below), pop drop (a village lost 10% or more), not growing, left, joined or growing, with what happened to them. Starts with your own alliance once My account knows your player. Renamed alliances count as the same one, and villages passed on inside an alliance are not counted as lost.
 - **Punishments**: players of the whole server whose villages all lost population between two daily snapshots. A punishment for breaking the rules takes about the same share from every village, so even losses are marked as likely and uneven ones (attacks, demolishing) as possible. One village may already have been rebuilt past its old size; players with a single village are left out. Covers the last days, or every saved day on request.
 - **Farm finder**: villages of players none of whose villages has grown for N days and who haven't founded or conquered a village (or, optionally, judged by just the village's population; total population isn't used because catapult and conquest losses would hide growth), with distance from your coordinates, filters for distance, population and alliance (friendly plan alliances are left out by default), and a copyable list. Active players almost always grow every day, so no growth usually means inactive. It can't see troops or hidden resources.
 - **My farm lists**: paste the rally point's Farm List page (select all, copy) and the page reads every list. The page text has no coordinates, so each target is matched to the village with that name at that distance from the list's own village (taken from the village list on the same page). Each target gets a status: inactive, growing, new owner, gone, or not found (oases, renamed villages). The page also reads each target's last raid (troops, time, loot) and shows how full the raid came back (loot ÷ troops × carry per unit, with carry read from the best raid in the paste), a fill rate per list, and advice: more troops (came back full), fewer (under 30%), empty (check or remove), remove (gone or new owner), with a suggested number of troops. Paste again after a raid round to refresh it. The farm finder and All changes get a Farm list column, and the farm finder an "in / not in my farm lists" filter. The lists stay in that browser only (localStorage) and the pasted text isn't kept.

@@ -17,6 +17,7 @@ import { dayOf } from '../../lib/days';
 import { fmt, xyKey } from '../../lib/format';
 import { parseXY } from '../../lib/xy';
 import { tribeName } from '../../map/colors';
+import { useAccount } from '../account/account';
 import { ADV, ST, idleOf, parseFarmLists, playerIdle, raidOf, type Advice, type FarmLists, type Status } from './model';
 import { setFarm, useFarmSettings } from './settings';
 import { CopyBtn, Tag, distCol, markXY, openRow, xyCol, type XYRow } from './shared';
@@ -93,6 +94,7 @@ function PotentialFarms({ w, H, HL, s, from, pl, flAt }: Ctx) {
     ...dayCols<FarmRow>(H, HL - minIdle),
     { key: 'pn', title: 'Vill.', tip: "Player's villages", num: true }, { key: 'ppop', title: 'Pl. pop', tip: 'Player population', num: true },
   ];
+  const mine = useAccount().villages;
   const sel = (label: string, key: keyof Ctx['s'], data: { value: string; label: string }[], width: number, tip?: string) => (
     <Select label={label} w={width} allowDeselect={false} value={s[key]} data={data} onChange={v => v && setFarm({ [key]: v })} title={tip} comboboxProps={{ withinPortal: true }} />
   );
@@ -100,6 +102,7 @@ function PotentialFarms({ w, H, HL, s, from, pl, flAt }: Ctx) {
     <Page title="Farm finder" note={<>players whose population hasn't grown · {historyNote(w)}</>} right={<CopyBtn cols={cols} rows={rows} />}>
       <Group gap="sm" align="flex-end" wrap="wrap" mb="sm">
         <Stack gap={2}><Text fz="xs" fw={500}>From</Text><XYInput value={from} onChange={xy => setFarm({ fFrom: xy ? xyKey(xy.x, xy.y) : '' })} /></Stack>
+        {mine.length > 0 && <Select label="or my village" w={170} searchable clearable placeholder="Pick one" data={mine.map(v => ({ value: xyKey(v.x, v.y), label: v.name }))} value={mine.some(v => xyKey(v.x, v.y) === s.fFrom) ? s.fFrom : null} onChange={v => setFarm({ fFrom: v ?? '' })} />}
         {sel('No growth for', 'fIdle', [1, 2, 3, 4, 5, 7].map(n => ({ value: String(n), label: `${n}+ day${n > 1 ? 's' : ''}` })), 110)}
         {sel('Judged by', 'fJudge', [{ value: 'player', label: 'player (any village grew)' }, { value: 'village', label: 'village pop' }], 200,
           "Player: the player counts as growing when any of their villages grew, or they founded or conquered a village (losses from catapults or conquest don't hide that). Village: just that village's population.")}

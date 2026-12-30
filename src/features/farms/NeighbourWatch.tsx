@@ -1,15 +1,15 @@
-// Neighbour watch: what happened around your villages since your last visit. Pick your player once; the villages follow the map.
+// Neighbour watch: what happened around your villages since your last visit. The player comes from My account.
 import { Badge, Button, Group, MultiSelect, NumberInput, Select, Text, UnstyledButton } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
-import { useApp } from '../../app/store';
+import { setPage, useApp } from '../../app/store';
 import { Page } from '../../components/Page';
 import { DataTable, type Column, type Sort } from '../../components/DataTable';
-import { VillagePicker } from '../../components/VillagePicker';
+import { PlayerPicker } from '../../components/PlayerPicker';
 import { useStored } from '../../data/storage';
 import { useWorld } from '../../data/worldIndex';
 import { dayOf } from '../../lib/days';
 import { plural, xyKey } from '../../lib/format';
-import type { XY } from '../../lib/xy';
+import { setPlayer, useAccount } from '../account/account';
 import { CopyBtn, Tag, distCol, markXY, openRow, xyCol } from './shared';
 import { KINDS, changesNear, type Change, type Kind } from './watch';
 
@@ -21,8 +21,8 @@ const ALL = Object.keys(KINDS) as Kind[];
 
 export function NeighbourWatch() {
   const w = useWorld(), H = w.h, HL = H.dates.length - 1, today = H.dates[HL] ?? '', lastRow = useApp(x => x.lastRow), renVer = useApp(x => x.renVer);
-  const [s, setS] = useStored('watch', load), [at, setAt] = useState<XY | null>(null), [sort, setSort] = useState<Sort>({ key: 'day', dir: -1 });
-  const own = useMemo(() => (s.pid == null ? [] : w.villages.filter(v => v.pid === s.pid).sort((a, b) => b.pop - a.pop)), [w, s.pid]);
+  const [s, setS] = useStored('watch', load), [sort, setSort] = useState<Sort>({ key: 'day', dir: -1 });
+  const own = useAccount().villages;
   const on = own.filter(v => s.on.includes(v.id)), mine = on.length ? on : own, ids = mine.map(v => v.id).join();
   // a visit counts once there is something new to see, so a reload on the same day keeps the list
   useEffect(() => { if (own.length && today > s.seen) setS(o => (today > o.seen ? { ...o, prev: o.seen, seen: today } : o)); }, [own.length, today, s.seen, setS]);
@@ -45,9 +45,8 @@ export function NeighbourWatch() {
   return (
     <Page title="Neighbour watch" note="what changed around your villages" right={own.length > 0 && <CopyBtn cols={cols} rows={rows} />}>
       {HL < 1 ? <Text fz="sm" c="dimmed">Day-to-day changes appear after the next nightly update.</Text> : !own.length ? <>
-        <Text fz="sm" mb="xs">{s.pid == null ? 'Pick one of your villages, by name or coordinates. All villages of its owner are then watched, new ones included; you can narrow it down afterwards. Kept in this browser only.' : 'Your player has no villages on this map any more. Pick one of your villages again.'}</Text>
-        <VillagePicker mode="pick" onPick={setAt} />
-        <Button size="xs" mt="sm" disabled={!at || !w.villageAt(at.x, at.y)} onClick={() => { const v = at && w.villageAt(at.x, at.y); if (v) setS(o => ({ ...o, pid: v.pid, on: [] })); }}>Watch this player's villages</Button>
+        <Text fz="sm" mb="xs">{s.pid == null ? 'Pick your player. All of your villages are then watched, new ones included; you can narrow it down afterwards. The other tools use the same player, see My account.' : 'Your player has no villages on this map any more. Pick your player again.'}</Text>
+        <PlayerPicker onPick={setPlayer} />
       </> : <>
         <Group gap="sm" align="flex-end" mb="sm">
           <MultiSelect label="Villages" miw={220} maw={520} clearable searchable placeholder={on.length ? undefined : own.length > 1 ? `All ${own.length} villages` : own[0].name} nothingFoundMessage="Nothing found"
@@ -55,7 +54,7 @@ export function NeighbourWatch() {
           <NumberInput label="Fields around" w={110} min={1} max={100} allowDecimal={false} value={s.r} onChange={v => { const r = Math.round(+v || 0); if (r > 0) setS(o => ({ ...o, r: Math.min(100, r) })); }} />
           <Select label="Since" w={250} allowDeselect={false} value={s.since} onChange={v => v && setS(o => ({ ...o, since: v }))}
             data={[{ value: 'visit', label: 'my last visit' }, ...Array.from({ length: HL }, (_, i) => ({ value: String(i + 1), label: `end of ${dayOf(H.dates[HL - 1 - i])} (${plural(i + 1, 'day')})` }))]} />
-          <Button variant="subtle" size="xs" mb={3} onClick={() => setS(o => ({ ...o, pid: null, on: [] }))}>Change player</Button>
+          <Button variant="subtle" size="xs" mb={3} onClick={() => setPage('account')}>Change player</Button>
         </Group>
         <Group gap={6} mb="sm">{ALL.map(k => { const shown = !s.off.includes(k); return (
           <UnstyledButton key={k} aria-pressed={shown} title={`${KINDS[k][2]}. Click to ${shown ? 'hide' : 'show'}.`} onClick={() => setS(o => ({ ...o, off: shown ? [...o.off, k] : o.off.filter(x => x !== k) }))}>

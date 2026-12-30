@@ -180,7 +180,7 @@ function AddVillageDialog({ opened, onClose, onAdd, counts, known }: {
   return (
     <Modal opened={opened} onClose={onClose} title="Add a village" size="lg">
       <Text fw={600} fz="sm" mb={6}>1. Village you raid from</Text>
-      <VillagePicker mode="pick" onPick={setXY} />
+      <VillagePicker mode="pick" mine onPick={setXY} />
       <Text fz="xs" mt={6} c={xy ? undefined : 'orange'}>{xy ? <>Chosen: <b>{w.villageAt(xy.x, xy.y)?.name ?? '?'}</b> ({xy.x}|{xy.y}){own && ` in ${own}`}
         {isKnown && <Text span c="orange" inherit> · already in your list: its regions will be replaced</Text>}</> : 'Pick a village or type x|y'}</Text>
       <Text fw={600} fz="sm" mt="md" mb={6}>2. Its regions <Text span fz="xs" c="dimmed" fw={400}>only oases in these are listed · none = all · its own region is ticked for you</Text></Text>

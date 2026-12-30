@@ -18,8 +18,8 @@ export const ExampleNote = () => (
   <Paper p="md" radius="md" style={{ background: 'color-mix(in srgb, var(--mantine-color-yellow-5) 14%, var(--mantine-color-body))', border: '1px solid var(--mantine-color-yellow-6)' }}>
     <Group justify="space-between" gap="md">
       <Box style={{ flex: '1 1 380px' }}><Title order={3} fz="lg">This is an example, not your account</Title>
-        <Text fz="sm" mt={4}>The villages, times and numbers below are made up to show what your dashboard will look like. Add your first village and the example disappears.</Text></Box>
-      <Group gap="xs"><Button size="sm" onClick={() => setPage('build')}>Add my villages</Button><Button size="sm" variant="default" onClick={() => setPage('map')}>Open the map</Button></Group>
+        <Text fz="sm" mt={4}>The villages, times and numbers below are made up to show what your dashboard will look like. Pick your player and add your villages, and the example disappears.</Text></Box>
+      <Group gap="xs"><Button size="sm" onClick={() => setPage('account')}>Set up my account</Button><Button size="sm" variant="default" onClick={() => setPage('map')}>Open the map</Button></Group>
     </Group>
   </Paper>
 );

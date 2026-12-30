@@ -6,7 +6,7 @@ export const PAGES = {
   build: 'Build plans', troops: 'Troops', supply: 'Supply and crop', trade: 'Trade routes', away: 'Going away', culture: 'Culture and settling',
   plans: 'Region plans', front: 'Front line', members: 'Members', attacks: 'Attack timing',
   farms: 'Farm finder', farmlists: 'My farm lists', oases: 'Oases', neighbours: 'Neighbour watch', punish: 'Punishments', changes: 'All changes',
-  reminders: 'Phone and reminders', backup: 'Backup',
+  account: 'My account', reminders: 'Phone and reminders', backup: 'Backup',
 } as const;
 export type Page = keyof typeof PAGES;
 
@@ -20,7 +20,7 @@ export const TREE: Area[] = [
   { id: 'villages', label: 'My villages', icon: IconBuildingCastle, entries: [one('build'), one('troops'), { label: 'Resources', pages: ['supply', 'trade', 'away'] }, one('culture')] },
   { id: 'alliance', label: 'Alliance', icon: IconShieldHalf, entries: [one('plans'), one('front'), one('members'), one('attacks')] },
   { id: 'world', label: 'World', icon: IconWorld, entries: [{ label: 'Farms', pages: ['farms', 'farmlists'] }, one('oases'), one('neighbours'), one('punish'), one('changes')] },
-  { id: 'settings', label: 'Settings', icon: IconSettings, entries: [one('reminders'), one('backup')] },
+  { id: 'settings', label: 'Settings', icon: IconSettings, entries: [one('account'), one('reminders'), one('backup')] },
 ];
 export const areaOf = (p: Page) => TREE.find(a => a.page === p || a.entries?.some(e => e.pages.includes(p)))!;
 export const entryOf = (p: Page) => areaOf(p).entries?.find(e => e.pages.includes(p));

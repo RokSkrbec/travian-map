@@ -1,7 +1,8 @@
 // "Going away?" on the Dashboard: enter how long, and see per village what stops or gets lost before you're back.
 import { Badge, Button, Collapse, Group, NumberInput, Stack, Table, Text, TextInput } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
-import { readStored, useStored } from '../../data/storage';
+import { useStored } from '../../data/storage';
+import { useAccount } from '../account/account';
 import { useWorld } from '../../data/worldIndex';
 import { ago, fmt, hms, pad, plural } from '../../lib/format';
 import type { BVillage, Queue } from '../builder/plan';
@@ -48,7 +49,7 @@ export function GoingAway({ st }: { st: BState }) {
   const [now, setNow] = useState(Date.now), [full, setFull] = useState(false), [fill, setFill] = useState(false);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
   useEffect(() => { setNow(Date.now()); }, [st, stocks]);   // a number typed just now is never from the future
-  const pid = readStored<{ pid?: number } | null>('watch', null)?.pid, where = useMemo(() => placeVillages(st.v, w.villages, trd, pid), [st, w, trd, pid]);
+  const pid = useAccount().pid ?? undefined, where = useMemo(() => placeVillages(st.v, w.villages, trd, pid), [st, w, trd, pid]);
   const until = now + a.h * 36e5, r = useMemo(() => goingAway(st.v, stocks, sup, trd, where, speed, now, until), [st, stocks, sup, trd, where, speed, now, until]);
   const u = r.unknown, gaps = u.queues.length + u.stock.length, fine = r.ok.filter(v => !u.stock.includes(v) && !u.crop.includes(v) && !u.queues.some(q => q.v === v)), n = r.list.reduce((k, x) => k + x.issues.length, 0);
   return (

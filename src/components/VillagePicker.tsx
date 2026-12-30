@@ -5,17 +5,19 @@ import { IconPlus } from '@tabler/icons-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { Village } from '../data/world';
 import { useWorld } from '../data/worldIndex';
+import { useAccount } from '../features/account/account';
 import type { XY } from '../lib/xy';
 import { XYInput } from './XYInput';
 
-type Props =
+/** mine: starts at your own player (from My account) */
+type Props = { mine?: boolean } & (
   | { mode: 'many'; onAdd: (list: XY[]) => void }
-  | { mode: 'pick'; onPick: (xy: XY | null) => void };
+  | { mode: 'pick'; onPick: (xy: XY | null) => void });
 
 const ANY = '*', NONE = '-';
 
 export function VillagePicker(props: Props) {
-  const w = useWorld();
+  const w = useWorld(), acc = useAccount(), me = props.mine ? acc.name : '';
   const players = useMemo(() => {
     const m = new Map<string, { ally: string; vs: Village[] }>();
     for (const v of w.villages) { let p = m.get(v.player); if (!p) m.set(v.player, p = { ally: v.ally, vs: [] }); p.vs.push(v); }
@@ -34,8 +36,8 @@ export function VillagePicker(props: Props) {
   const vilData = useMemo(() => (player ? players.get(player)?.vs ?? [] : [])
     .map(v => ({ value: `${v.x}|${v.y}`, label: `${v.name} (${v.x}|${v.y}) ${v.pop}` })), [players, player]);
 
-  // a new alliance picks its first player, a new player their biggest village
-  useEffect(() => { setPlayer(playerData[0]?.value ?? null); }, [playerData]);
+  // a new alliance picks its first player (or you), a new player their biggest village
+  useEffect(() => { setPlayer((playerData.find(p => p.value === me) ?? playerData[0])?.value ?? null); }, [playerData, me]);
   useEffect(() => { setVil(vilData[0]?.value ?? null); }, [vilData]);
 
   const chosen = (): XY | null => xy ?? (vil ? { x: +vil.split('|')[0], y: +vil.split('|')[1] } : null);

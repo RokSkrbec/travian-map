@@ -6,9 +6,13 @@ import {
 import { IconPlus, IconTrash } from '@tabler/icons-react';
 import { useState } from 'react';
 import { Page } from '../../components/Page';
+import { setPage } from '../../app/store';
 import { useStored } from '../../data/storage';
 import { useWorld } from '../../data/worldIndex';
 import { fmt, hms } from '../../lib/format';
+import { bonusText, useAccount } from '../account/account';
+import { loadBuilder } from '../builder/state';
+import { loadSupply } from './supply';
 import {
   ARTIFACTS, HELMETS, PERIODS, PLACE_NAME, RES_NAMES, costMult, normSettings, placesFor, tribeOf, unitTime,
   type Place, type RecruitSettings, type Res4,
@@ -31,7 +35,9 @@ export const TroopsPage = () => (
 
 function Planner() {
   const w = useWorld(), speed = w.info.speed || 1;
-  const [s, setS] = useStored('recruit', normSettings);
+  const me = useAccount(), [acc] = useStored('supply', loadSupply), [plans] = useStored('builder', loadBuilder);
+  const [saved, setS] = useStored('recruit', raw => normSettings(raw ?? { tribe: me.tribe }));
+  const s: RecruitSettings = saved.own ? { ...saved, helmInf: acc.helm.at ? acc.helm.inf : 0, helmCav: acc.helm.at ? acc.helm.cav : 0, art: acc.art, ally: acc.ally } : saved;
   const [pick, setPick] = useState<string | null>(null);
   const set = (p: Partial<RecruitSettings>) => setS(o => ({ ...o, ...p }));
   const setLv = (k: Place, v: number) => setS(o => ({ ...o, lv: { ...o.lv, [k]: v } }));
@@ -93,16 +99,20 @@ function Planner() {
             {s.gs && lvInput('gs', 'Great stable')}
           </Stack>
         </Group>
-        <Group gap="sm" align="flex-end" wrap="wrap" mt="sm">
-          <Select label="Helmet (barracks)" w={170} allowDeselect={false} value={String(s.helmInf)} onChange={v => set({ helmInf: +(v ?? 0) })}
-            data={HELMETS.map(h => ({ value: String(h), label: h ? `${h}% faster` : 'None' }))} title="Hero helmet for the barracks: infantry trains 10–30% faster, depending on the helmet" />
-          <Select label="Helmet (stable)" w={170} allowDeselect={false} value={String(s.helmCav)} onChange={v => set({ helmCav: +(v ?? 0) })}
-            data={HELMETS.map(h => ({ value: String(h), label: h ? `${h}% faster` : 'None' }))} title="Hero helmet for the stable: cavalry trains 10–30% faster, depending on the helmet" />
-          <Select label="Trainer's Talent artifact" w={260} allowDeselect={false} value={String(s.art)} onChange={v => set({ art: +(v ?? 1) })}
-            data={ARTIFACTS.map(a => ({ value: String(a.v), label: a.label }))} title="Faster troop training: the small artifact halves training time in its village, the large one cuts it to ¾ in all villages, the unique one halves it in all villages" />
-          <Select label="Alliance recruitment" w={170} allowDeselect={false} value={String(s.ally)} onChange={v => set({ ally: +(v ?? 0) })}
-            data={[0, 1, 2, 3, 4, 5].map(l => ({ value: String(l), label: l ? `Level ${l} (${2 * l}% faster)` : 'None' }))} title="The alliance's Recruitment bonus, 2% faster training per level" />
+        <Group gap="sm" mt="md">
+          <Switch size="sm" label="Use the bonuses of my account" checked={s.own} onChange={e => set({ own: e.currentTarget.checked })} title="Off: pick other helmets, artifacts and alliance levels here, to compare" />
+          {s.own && <><Text fz="sm">{bonusText(acc, id => plans.v.find(v => v.id === id)?.name)}</Text><Button size="compact-sm" variant="subtle" onClick={() => setPage('account')}>Change in My account</Button></>}
         </Group>
+        {!s.own && <Group gap="sm" align="flex-end" wrap="wrap" mt="sm">
+            <Select label="Helmet (barracks)" w={170} allowDeselect={false} value={String(s.helmInf)} onChange={v => set({ helmInf: +(v ?? 0) })}
+              data={HELMETS.map(h => ({ value: String(h), label: h ? `${h}% faster` : 'None' }))} title="Hero helmet for the barracks: infantry trains 10–30% faster, depending on the helmet" />
+            <Select label="Helmet (stable)" w={170} allowDeselect={false} value={String(s.helmCav)} onChange={v => set({ helmCav: +(v ?? 0) })}
+              data={HELMETS.map(h => ({ value: String(h), label: h ? `${h}% faster` : 'None' }))} title="Hero helmet for the stable: cavalry trains 10–30% faster, depending on the helmet" />
+            <Select label="Trainer's Talent artifact" w={260} allowDeselect={false} value={String(s.art)} onChange={v => set({ art: +(v ?? 1) })}
+              data={ARTIFACTS.map(a => ({ value: String(a.v), label: a.label }))} title="Faster troop training: the small artifact halves training time in its village, the large one cuts it to ¾ in all villages, the unique one halves it in all villages" />
+            <Select label="Alliance recruitment" w={170} allowDeselect={false} value={String(s.ally)} onChange={v => set({ ally: +(v ?? 0) })}
+              data={[0, 1, 2, 3, 4, 5].map(l => ({ value: String(l), label: l ? `Level ${l} (${2 * l}% faster)` : 'None' }))} title="The alliance's Recruitment bonus, 2% faster training per level" />
+          </Group>}
         <Text fz="xs" c="dimmed" mt="sm">
           Training time = base time ÷ server speed × 0.9<sup>level − 1</sup> × helmet × artifact × alliance bonus. The great barracks and great stable train at the speed of their own level, in their own queue, at 3× the cost.
         </Text>
