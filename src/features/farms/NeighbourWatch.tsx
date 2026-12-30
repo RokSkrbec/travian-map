@@ -11,6 +11,7 @@ import { dayOf } from '../../lib/days';
 import { plural, xyKey } from '../../lib/format';
 import { setPlayer, useAccount } from '../account/account';
 import { CopyBtn, Tag, distCol, markXY, openRow, xyCol } from './shared';
+import { linked } from '../player/PlayerLink';
 import { KINDS, changesNear, type Change, type Kind } from './watch';
 
 /** pid: your player · on: village ids to watch, empty = all · r: fields around them · since: 'visit' or a number of days
@@ -34,7 +35,7 @@ export function NeighbourWatch() {
     { key: 'day', title: 'Day', descFirst: true, value: c => c.day, render: c => dayOf(H.dates[c.day]), text: c => dayOf(H.dates[c.day]) },
     { key: 'kind', title: 'What', value: c => KINDS[c.kind][0], render: c => <Tag c={KINDS[c.kind][1]} tip={KINDS[c.kind][2]}>{KINDS[c.kind][0]}</Tag> },
     { key: 'note', title: 'Details' },
-    { key: 'player', title: 'Player', cut: true }, { key: 'ally', title: 'Alliance', cut: true },
+    linked<Change>({ key: 'player', title: 'Player', cut: true }), { key: 'ally', title: 'Alliance', cut: true },
     { key: 'vname', title: 'Village', cut: true, tip: 'For a change of the player: their village nearest to you', render: c => <>{c.vname}{(c.n ?? 1) > 1 && <Text span fz="xs" c="dimmed"> +{c.n! - 1} more here</Text>}</> },
     xyCol<Change>(w), { ...distCol<Change>('Fields from the nearest of the watched villages') },
     ...(mine.length > 1 ? [{ key: 'near', title: 'Near', cut: true, tip: 'The nearest of the watched villages', value: (c: Change) => c.near.name }] : []),

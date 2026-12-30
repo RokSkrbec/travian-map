@@ -9,6 +9,7 @@ import { useStored } from '../../data/storage';
 import { useWorld, type WorldIndex } from '../../data/worldIndex';
 import { dayOf } from '../../lib/days';
 import { fmt, plural, xyKey } from '../../lib/format';
+import { linked } from '../player/PlayerLink';
 import { CopyBtn, Tag, markXY, openRow } from './shared';
 
 /** ally: '' = all · all: every saved day, not only the ones the app loads anyway · even: only the likely ones */
@@ -45,7 +46,7 @@ export function Punishments() {
 
   const cols: Column<Punish>[] = [
     { key: 'day', title: 'Day', descFirst: true, tip: 'The loss happened during this day', render: p => dayOf(p.day) },
-    { key: 'name', title: 'Player', cut: true }, { key: 'ally', title: 'Alliance', cut: true, tip: 'On the day before' },
+    linked<Punish>({ key: 'name', title: 'Player', cut: true }), { key: 'ally', title: 'Alliance', cut: true, tip: 'On the day before' },
     { key: 'likely', title: 'Punished?', value: p => (p.likely ? 0 : 1), text: p => kind(p)[0], render: p => <Tag c={kind(p)[1]} tip={kind(p)[2]}>{kind(p)[0]}</Tag> },
     { key: 'typ', title: 'Loss per village', num: true, tip: 'The middle of the villages’ losses. A little rebuilding before midnight makes it smaller than the punishment was', render: p => lost(p.typ), text: p => lost(p.typ) },
     { key: 'n', title: 'Villages', num: true, tip: 'Villages that lost population, of those held on both days', value: p => p.v.length, render: p => { const d = p.v.filter(v => v.loss > 0).length; return d === p.v.length ? `all ${d}` : `${d} of ${p.v.length}`; }, text: p => `${p.v.filter(v => v.loss > 0).length}/${p.v.length}` },

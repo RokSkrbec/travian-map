@@ -7,6 +7,7 @@ import {
 import { IconBell, IconBolt, IconCopy, IconLink, IconMap, IconPlus, IconX } from '@tabler/icons-react';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { set } from '../../app/store';
+import { PlayerLink } from '../player/PlayerLink';
 import { VillagePicker } from '../../components/VillagePicker';
 import { useWorld, type WorldIndex } from '../../data/worldIndex';
 import { askConfirm } from '../../lib/confirm';
@@ -205,7 +206,7 @@ function Targets({ atk }: { atk: AttackPlan }) {
           <Table.Tr key={k}>
             {!D && <Table.Td><KindBadge k={t[2]} title="Planned kind for new sends: click to switch" onClick={() => editAtk(p => { p.t[i][2] = p.t[i][2] === 'real' ? 'fake' : 'real'; })} /></Table.Td>}
             <Table.Td><Two a={L.name} b={<Anchor href={`${w.info.url}/position_details.php?x=${t[0]}&y=${t[1]}`} target="_blank" rel="noopener" fz="xs">{t[0]}|{t[1]} ↗</Anchor>} /></Table.Td>
-            <Table.Td><Two a={L.player || '—'} b={L.ally || 'no alliance'} /></Table.Td>
+            <Table.Td><Two a={L.player ? <PlayerLink name={L.player} /> : '—'} b={L.ally || 'no alliance'} /></Table.Td>
             <Table.Td ta="right">{L.pop || ''}</Table.Td>
             <Table.Td ta="right"><KindCounts list={ss} D={D} /></Table.Td>
             <Table.Td><ActionIcon size="sm" variant="subtle" color="red" title="Remove this target and its sends"
@@ -240,7 +241,7 @@ function Senders({ atk }: { atk: AttackPlan }) {
           <Fragment key={key}>
             <Table.Tr>
               <Table.Td><Two a={L.name} b={`${a[0]}|${a[1]}`} /></Table.Td>
-              <Table.Td><Two a={L.player} b={tribeName(L.tribe)} /></Table.Td>
+              <Table.Td><Two a={<PlayerLink name={L.player} />} b={tribeName(L.tribe)} /></Table.Td>
               <Table.Td><Select size="xs" w={190} allowDeselect={false} value={String(a[2])} comboboxProps={{ withinPortal: true }}
                 data={unitsOf(L.tribe).map((u, j) => ({ value: String(j), label: `${u[0]} (${u[1]})` }))} onChange={v => setF(i, 2, +(v ?? 0))} /></Table.Td>
               <Table.Td><UnstyledButton onClick={toggle} title={isOpen ? 'Close' : 'Set Tournament Square, hero, boots and artifact'}>

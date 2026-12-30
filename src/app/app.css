@@ -22,3 +22,9 @@ body:has(.clear-reminders) .mantine-Notifications-root[data-position='top-right'
 /* a tool on Home: its answer in one line */
 .home-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; padding: 12px 16px; }
 .home-line + .home-line { border-top: 1px solid var(--mantine-color-default-border); }
+
+/* a player's name in a table opens the player panel */
+.player-link { font: inherit; text-align: inherit; text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-color: var(--mantine-color-dimmed); }
+.player-link:hover { color: var(--mantine-primary-color-light-color); text-decoration-style: solid; }
+.search-hit { border-radius: var(--mantine-radius-sm); }
+.search-hit[aria-selected='true'] { background: var(--mantine-primary-color-light); }

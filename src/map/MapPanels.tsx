@@ -9,6 +9,7 @@ import { DataTable, tableTsv, type Column, type Sort } from '../components/DataT
 import type { Village } from '../data/world';
 import { useWorld } from '../data/worldIndex';
 import type { PlanAlliance } from '../features/plans/model';
+import { linked } from '../features/player/PlayerLink';
 import { copyText } from '../lib/clipboard';
 import { fmt, xyKey } from '../lib/format';
 import { OV_ST, TRIBES, shadeCss, swatchCss, type OvStatus } from './colors';
@@ -53,7 +54,7 @@ export function ResultsPanel() {
   const villages = useMemo(() => data.visible.filter(v => !query || `${v.name} ${v.player} ${v.ally} ${v.x}|${v.y}`.toLowerCase().includes(query)), [data.visible, query]);
 
   const pCols: Column<PlayerRow>[] = [
-    { key: 'name', title: 'Player', cut: true },
+    linked<PlayerRow>({ key: 'name', title: 'Player', cut: true }),
     { key: 'ally', title: 'Alliance', cut: true },
     { key: 'tribe', title: 'Tribe', render: p => <Group gap={3} wrap="nowrap">{p.tribes.map(t => <ColorSwatch key={t} color={TRIBES[t]?.[1] ?? '#fff'} size={8} />)}{p.tribe}</Group> },
     { key: 'n', title: 'Vill.', num: true },
@@ -63,7 +64,7 @@ export function ResultsPanel() {
   const vCols: Column<Village>[] = [
     { key: 'name', title: 'Village', cut: true, render: v => <Group gap={4} wrap="nowrap"><ColorSwatch color={data.colorOf(v)} size={8} /><span>{v.name}</span></Group> },
     { key: 'xy', title: 'x|y', value: v => v.x * 1000 + v.y, render: v => `${v.x}|${v.y}`, text: v => `${v.x}|${v.y}` },
-    { key: 'player', title: 'Player', cut: true },
+    linked<Village>({ key: 'player', title: 'Player', cut: true }),
     { key: 'ally', title: 'Alliance' },
     { key: 'region', title: 'Region', value: v => (v.r >= 0 ? w.names[v.r] : ''), cut: true },
     { key: 'type', title: 'Type', value: v => TYPE_NAME[vType(v)] },
@@ -85,7 +86,7 @@ export function ResultsPanel() {
       </Group>
       <TextInput size="xs" placeholder="Search this list…" value={q} onChange={e => setQ(e.currentTarget.value)} leftSection={<IconSearch size={14} />} />
       <Text fz="xs" c="dimmed">{isP
-        ? `${fmt(players.length)} players · ${fmt(players.reduce((s, p) => s + p.n, 0))} villages · ${fmt(players.reduce((s, p) => s + p.pop, 0))} population. Click a player to show their villages on the map.`
+        ? `${fmt(players.length)} players · ${fmt(players.reduce((s, p) => s + p.n, 0))} villages · ${fmt(players.reduce((s, p) => s + p.pop, 0))} population. Click a row to show the player's villages on the map, the name for more about them.`
         : `${fmt(villages.length)} villages of ${fmt(nPl)} players. Click a village to jump to it.`}</Text>
     </>}>
       {isP

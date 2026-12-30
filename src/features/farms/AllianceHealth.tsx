@@ -5,6 +5,7 @@ import { useApp } from '../../app/store';
 import { Page } from '../../components/Page';
 import { DataTable, type Column, type Sort } from '../../components/DataTable';
 import { useStored } from '../../data/storage';
+import { linked } from '../player/PlayerLink';
 import { useAccount } from '../account/account';
 import { useWorld } from '../../data/worldIndex';
 import { dayOf } from '../../lib/days';
@@ -42,7 +43,7 @@ export function AllianceHealth() {
   ];
   const rows = only ? members.filter(m => m.flags.includes(only)) : members;
   const mCols: Column<Member>[] = [
-    { key: 'name', title: 'Player', cut: true },
+    linked<Member>({ key: 'name', title: 'Player', cut: true }),
     { key: 'flags', title: 'State', value: m => ALL.indexOf(m.flags[0]), text: m => m.flags.map(f => FLAGS[f][0]).join(', '), render: m => <Group gap={4} wrap="nowrap">{m.flags.map(f => <Tag key={f} c={FLAGS[f][1]} tip={FLAGS[f][2]}>{FLAGS[f][0]}</Tag>)}</Group> },
     { key: 'n', title: 'Villages', num: true }, { key: 'pop', title: 'Pop', num: true },
     { key: 'grow', title: 'Growth', num: true, tip: 'Change of the player’s whole population, conquests and losses included', value: m => growth(m) ?? -1e9, render: m => { const g = growth(m); return <Signed n={g} text={g == null ? '' : `${pct(g)} (${m.pop < m.was! ? '−' : '+'}${fmt(Math.abs(m.pop - m.was!))})`} />; }, text: m => pct(growth(m)) },
@@ -72,7 +73,7 @@ export function AllianceHealth() {
             <UnstyledButton key={f} aria-pressed={only === f} title={`${FLAGS[f][2]}. Click to ${only === f ? 'show everyone' : 'show only these'}.`} onClick={() => setOnly(only === f ? null : f)}>
               <Badge size="lg" radius="sm" variant={only === f ? 'filled' : 'light'} color={FLAGS[f][1]} style={{ cursor: 'pointer', textTransform: 'none' }}>{FLAGS[f][0]} <b>{n}</b></Badge>
             </UnstyledButton>); })}</Group>
-          <Text fz="xs" c="dimmed" mb={6}>Click a player to see their biggest village on the map. A fully built account stops growing too, so ask before you call someone inactive.</Text>
+          <Text fz="xs" c="dimmed" mb={6}>Click a row to see the player’s biggest village on the map, the name for more about them. A fully built account stops growing too, so ask before you call someone inactive.</Text>
           <DataTable key={one.tag} rows={rows} cols={mCols} sort={mSort} onSort={setMSort} rowKey={m => String(m.pid)} onRowClick={m => openRow(w)(at(m))} onRowMark={m => markXY(at(m))} active={m => !!m.big && lastRow === xyKey(m.big.x, m.big.y)} empty="Nobody." />
         </>}
       </>}

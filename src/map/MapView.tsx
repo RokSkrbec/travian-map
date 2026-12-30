@@ -32,7 +32,7 @@ export function MapView({ onDrawn }: { onDrawn: () => void }) {
             </Group>
           )}
           <Text pos="absolute" bottom={8} left={10} fz={11} c="dimmed" style={{ pointerEvents: 'none', zIndex: 3, textShadow: '0 0 3px var(--mantine-color-body)' }}>
-            Scroll to zoom · drag to pan · click a region to highlight it · hover a village for details · gold ring = victory points (zoomed in)
+            Scroll to zoom · drag to pan · click a region to highlight it · hover a village for details, click it (zoomed in) for its player · gold ring = victory points (zoomed in)
           </Text>
         </Box>
         {panel && (
