@@ -69,7 +69,7 @@ function Connect() {
         <Text mt={4}>An iPhone only allows notifications from there. Tap Share, then Add to Home Screen, open TravAtlas from the new icon and type the code{code ? ':' : ' from your computer.'}</Text>
         {code && <Text fz={24} fw={700} mt="xs" style={{ letterSpacing: 1 }}>{showCode(code)}</Text>}
       </Card> : <form onSubmit={e => { e.preventDefault(); void go(); }}><Stack gap="sm">
-        <Text fz="sm" c="dimmed">On your computer open TravAtlas, Dashboard, Reminders, and choose Connect a phone.</Text>
+        <Text fz="sm" c="dimmed">On your computer open TravAtlas, Settings, Phone and reminders, and choose Connect a phone.</Text>
         <TextInput size="lg" label="Code from the computer" placeholder="ABCD-EFGH-JKLM" autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} value={t} onChange={e => setT(e.currentTarget.value)} error={msg || undefined} />
         <Button size="lg" type="submit" loading={busy} disabled={!code}>Connect</Button></Stack></form>}
     </Stack>
@@ -107,7 +107,7 @@ function Timers({ doc, now, ok, err, main }: { doc: Doc; now: number; ok: number
         {msg && <Text fz="sm" mt="xs">{msg}</Text>}</Alert>}
       {err && <Text fz="sm" c="orange">Not up to date: {err}.{ok ? ` Last updated ${ago(ok)}.` : ''}</Text>}
       {due.length > 0 && <section><Title order={4} mb="xs">Needs you now <Badge color="orange" variant="light">{due.length}</Badge></Title><Stack gap="xs">{due.map(line)}</Stack></section>}
-      <section><Title order={4} mb="xs">Coming up</Title>{next.length ? <Stack gap="xs">{next.map(line)}</Stack> : <Text c="dimmed">{worlds.length ? 'No timer is running. Add one with +, or on the computer.' : 'No villages yet. Open TravAtlas on the computer you connected from, with your villages in the Village builder.'}</Text>}</section>
+      <section><Title order={4} mb="xs">Coming up</Title>{next.length ? <Stack gap="xs">{next.map(line)}</Stack> : <Text c="dimmed">{worlds.length ? 'No timer is running. Add one with +, or on the computer.' : 'No villages yet. Open TravAtlas on the computer you connected from, with your villages in the build plans.'}</Text>}</section>
       {slots.map(([w, x]) => <Text key={w} fz="sm" c="dimmed">Village {x!.slot} can be founded {x!.at <= now ? 'now' : `from ${new Date(x!.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${clock(x!.at, x!.at)}`}{many && ` · ${valOf(doc, w, 'world') ?? w}`}</Text>)}
       <Edit key={edit === 'new' ? 'new' : edit?.id ?? ''} doc={doc} row={edit} now={now} onClose={() => setEdit(null)} />
       <Drawer opened={cog} onClose={() => setCog(false)} position="bottom" size="auto" title="Settings"><Settings doc={doc} worlds={worlds} push={!!push} setPush={setPush} main={main} many={many} /></Drawer>

@@ -7,7 +7,7 @@ import { IconSearch } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
-  CMP, DEFAULTS, DISPLAY, VTYPES, requestView, resetFilters, set, setTab, toggleRegion, useApp, type CmpType, type DisplayKey, type VType,
+  CMP, DEFAULTS, DISPLAY, VTYPES, requestView, resetFilters, set, setPage, toggleRegion, useApp, type CmpType, type DisplayKey, type VType,
 } from '../app/store';
 import { useStored } from '../data/storage';
 import { useWorld } from '../data/worldIndex';
@@ -156,7 +156,7 @@ function RegionsPanel() {
 
 function OverlayPanel() {
   const { plan, ovOff } = useApp(useShallow(x => ({ plan: x.plan, ovOff: x.ovOff })));
-  if (!plan.alliances.length) return <Text fz="xs">No alliance plans yet. Add them in the <Anchor fz="xs" onClick={() => setTab('plans')}>Alliance plans</Anchor> tab.</Text>;
+  if (!plan.alliances.length) return <Text fz="xs">No alliance plans yet. Add them in the <Anchor fz="xs" onClick={() => setPage('plans')}>Region plans</Anchor>.</Text>;
   const toggle = (tag: string, on: boolean) => set({ ovOff: on ? ovOff.filter(t => t !== tag) : [...ovOff, tag] });
   const group = (kind: 'friend' | 'enemy') => plan.alliances.filter(a => a.kind === kind);
   return (
@@ -184,7 +184,7 @@ function OverlayPanel() {
         <Button size="compact-xs" variant="default" onClick={() => set({ ovOff: [] })}>All</Button>
         <Button size="compact-xs" variant="default" onClick={() => set({ ovOff: plan.alliances.map(a => a.tag) })}>None</Button>
       </Group>
-      <Text fz="xs" c="dimmed">Each alliance has its own colour (set in the Alliance plans tab): taken = its colour, settling now = darker, planned next = lighter. Enemy regions are in the enemy's colour, hatched. Wide stripes = a region in several shown plans. Other regions turn grey.</Text>
+      <Text fz="xs" c="dimmed">Each alliance has its own colour (set under Alliance, Region plans): taken = its colour, settling now = darker, planned next = lighter. Enemy regions are in the enemy's colour, hatched. Wide stripes = a region in several shown plans. Other regions turn grey.</Text>
     </Stack>
   );
 }
@@ -198,7 +198,7 @@ function DisplayPanel() {
         <Switch key={k} size="xs" label={DISPLAY[k]} checked={display[k]} onChange={e => set({ display: { ...display, [k]: e.currentTarget.checked } })} />
       ))}
       <Switch size="xs" label="Trade routes & merchants" checked={!!trade.map} onChange={e => { const on = e.currentTarget.checked; setTrade(t => ({ ...t, map: on ? 1 : 0 })); }}
-        title="Routes pasted in the Trade routes tab, with the merchants on the road now. Hover a merchant for its load and arrival" />
+        title="Routes pasted under Trade routes, with the merchants on the road now. Hover a merchant for its load and arrival" />
       <Group gap={8} mt={4}><Text fz="xs">Colour villages by</Text>
         <SegmentedControl size="xs" value={colorBy} onChange={v => set({ colorBy: v as 'tribe' | 'ally' })} data={[{ value: 'tribe', label: 'Tribe' }, { value: 'ally', label: 'Alliance' }]} /></Group>
     </Stack>

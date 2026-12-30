@@ -1,7 +1,8 @@
 // Neighbour watch: what happened around your villages since your last visit. Pick your player once; the villages follow the map.
-import { Accordion, Badge, Button, Group, MultiSelect, NumberInput, Select, Text, UnstyledButton } from '@mantine/core';
+import { Badge, Button, Group, MultiSelect, NumberInput, Select, Text, UnstyledButton } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../app/store';
+import { Page } from '../../components/Page';
 import { DataTable, type Column, type Sort } from '../../components/DataTable';
 import { VillagePicker } from '../../components/VillagePicker';
 import { useStored } from '../../data/storage';
@@ -9,7 +10,7 @@ import { useWorld } from '../../data/worldIndex';
 import { dayOf } from '../../lib/days';
 import { plural, xyKey } from '../../lib/format';
 import type { XY } from '../../lib/xy';
-import { CopyBtn, Head, Tag, distCol, markXY, openRow, xyCol } from './shared';
+import { CopyBtn, Tag, distCol, markXY, openRow, xyCol } from './shared';
 import { KINDS, changesNear, type Change, type Kind } from './watch';
 
 /** pid: your player · on: village ids to watch, empty = all · r: fields around them · since: 'visit' or a number of days
@@ -18,13 +19,13 @@ interface Watch { pid: number | null; on: number[]; r: number; since: string; se
 const load = (raw: unknown): Watch => ({ pid: null, on: [], r: 15, since: 'visit', seen: '', prev: '', off: [], ...(raw as Partial<Watch> | null) });
 const ALL = Object.keys(KINDS) as Kind[];
 
-export function NeighbourWatch({ open }: { open: boolean }) {
+export function NeighbourWatch() {
   const w = useWorld(), H = w.h, HL = H.dates.length - 1, today = H.dates[HL] ?? '', lastRow = useApp(x => x.lastRow), renVer = useApp(x => x.renVer);
   const [s, setS] = useStored('watch', load), [at, setAt] = useState<XY | null>(null), [sort, setSort] = useState<Sort>({ key: 'day', dir: -1 });
   const own = useMemo(() => (s.pid == null ? [] : w.villages.filter(v => v.pid === s.pid).sort((a, b) => b.pop - a.pop)), [w, s.pid]);
   const on = own.filter(v => s.on.includes(v.id)), mine = on.length ? on : own, ids = mine.map(v => v.id).join();
   // a visit counts once there is something new to see, so a reload on the same day keeps the list
-  useEffect(() => { if (open && own.length && today > s.seen) setS(o => (today > o.seen ? { ...o, prev: o.seen, seen: today } : o)); }, [open, own.length, today, s.seen, setS]);
+  useEffect(() => { if (own.length && today > s.seen) setS(o => (today > o.seen ? { ...o, prev: o.seen, seen: today } : o)); }, [own.length, today, s.seen, setS]);
 
   const visit = s.prev ? H.dates.findLastIndex(d => d <= s.prev) : -1, since = Math.max(0, s.since === 'visit' ? visit : HL - (+s.since || 1));
   const all = useMemo(() => changesNear(w, mine, s.r, since), [w, ids, s.r, since, renVer]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -41,9 +42,8 @@ export function NeighbourWatch({ open }: { open: boolean }) {
   ];
   const from = H.dates[since];
 
-  return <>
-    <Head title="Neighbour watch" note="what changed around your villages" right={own.length > 0 && <CopyBtn cols={cols} rows={rows} />} />
-    <Accordion.Panel>
+  return (
+    <Page title="Neighbour watch" note="what changed around your villages" right={own.length > 0 && <CopyBtn cols={cols} rows={rows} />}>
       {HL < 1 ? <Text fz="sm" c="dimmed">Day-to-day changes appear after the next nightly update.</Text> : !own.length ? <>
         <Text fz="sm" mb="xs">{s.pid == null ? 'Pick one of your villages, by name or coordinates. All villages of its owner are then watched, new ones included; you can narrow it down afterwards. Kept in this browser only.' : 'Your player has no villages on this map any more. Pick one of your villages again.'}</Text>
         <VillagePicker mode="pick" onPick={setAt} />
@@ -65,6 +65,6 @@ export function NeighbourWatch({ open }: { open: boolean }) {
         <DataTable rows={rows} cols={cols} sort={sort} onSort={setSort} rowKey={c => c.key} onRowClick={openRow(w)} onRowMark={markXY} active={c => lastRow === xyKey(c.x, c.y)}
           empty={all.length ? 'Everything that changed is hidden above.' : `Nothing changed within ${plural(s.r, 'field')}.`} />
       </>}
-    </Accordion.Panel>
-  </>;
+    </Page>
+  );
 }

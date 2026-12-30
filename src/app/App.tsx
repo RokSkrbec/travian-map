@@ -1,13 +1,12 @@
-// TravAtlas: the shell (header, world picker, tabs, theme, link) around the map and the tools.
+// TravAtlas: the shell (header, world picker, menu, theme, link) around the map and the tools.
 import {
-  ActionIcon, Alert, AppShell, Box, Button, Center, Group, Image, Loader, MantineProvider, Menu, ScrollArea, Select, Stack, Tabs, Text,
+  ActionIcon, Alert, AppShell, Box, Burger, Button, Center, Group, Image, Loader, MantineProvider, Menu, ScrollArea, Select, Stack, Tabs, Text,
   Tooltip, localStorageColorSchemeManager, useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
 import { IconChevronLeft, IconDownload, IconLink, IconMoon, IconSettings, IconSun, IconUpload } from '@tabler/icons-react';
-import { notifications } from '@mantine/notifications';
-import { lazy, Suspense, use, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, use, useEffect, useMemo, useRef, useState, type ComponentType, type LazyExoticComponent } from 'react';
 import { loadWorld, loadWorlds, WORLD, WORLD_GROUPS, worldGroup, worldLabel, type WorldInfo } from '../data/world';
 import { indexWorld, WorldContext, type WorldIndex } from '../data/worldIndex';
 import { ClearReminders } from '../reminders/ClearReminders';
@@ -21,22 +20,37 @@ import { usePhone } from '../lib/phone';
 import { lastView } from '../map/MapCanvas';
 import { MapView } from '../map/MapView';
 import { theme } from '../theme';
-import { applyBackup, downloadBackup, readBackup } from './backup';
-import { askConfirm } from '../lib/confirm';
-import { initState, persistState, set, TABS, urlQuery, useApp, type Tab } from './store';
+import { NavTree, useMenu } from './NavTree';
+import { entryOf, pageOf, PAGES, type Page } from './pages';
+import { initState, persistState, set, urlQuery, useApp } from './store';
+import { useBackup } from './useBackup';
 
-const DashboardTab = lazy(() => import('../features/dashboard/DashboardTab').then(m => ({ default: m.DashboardTab })));
-const PlansTab = lazy(() => import('../features/plans/PlansTab').then(m => ({ default: m.PlansTab })));
-const FarmsTab = lazy(() => import('../features/farms/FarmsTab').then(m => ({ default: m.FarmsTab })));
-const OasesTab = lazy(() => import('../features/oases/OasesTab').then(m => ({ default: m.OasesTab })));
-const AttacksTab = lazy(() => import('../features/attacks/AttacksTab').then(m => ({ default: m.AttacksTab })));
-const TradeTab = lazy(() => import('../features/trade/TradeTab').then(m => ({ default: m.TradeTab })));
-const BuilderTab = lazy(() => import('../features/builder/BuilderTab').then(m => ({ default: m.BuilderTab })));
-const RecruitTab = lazy(() => import('../features/recruit/RecruitTab').then(m => ({ default: m.RecruitTab })));
-
-const TAB_LABEL: Record<Tab, string> = {
-  map: 'Map', dashboard: 'Dashboard', plans: 'Alliance plans', farms: 'Farms & changes', oases: 'Oasis farm', attacks: 'Attacks', trade: 'Trade routes', builder: 'Village builder', recruit: 'Recruitment',
+const farmPages = () => import('../features/farms/FarmPages');
+const settings = () => import('./SettingsPages');
+const own = () => import('../features/dashboard/OwnPages');
+/** every page but the map, which stays mounted, and Home */
+const VIEW: Record<Exclude<Page, 'map' | 'home'>, LazyExoticComponent<ComponentType>> = {
+  build: lazy(() => import('../features/builder/BuilderTab').then(m => ({ default: m.BuilderTab }))),
+  troops: lazy(() => import('../features/recruit/RecruitTab').then(m => ({ default: m.TroopsPage }))),
+  supply: lazy(() => import('../features/recruit/SupplyPlanner').then(m => ({ default: m.SupplyPage }))),
+  trade: lazy(() => import('../features/trade/TradeTab').then(m => ({ default: m.TradeTab }))),
+  away: lazy(() => own().then(m => ({ default: m.AwayPage }))),
+  culture: lazy(() => own().then(m => ({ default: m.CulturePage }))),
+  plans: lazy(() => import('../features/plans/PlansTab').then(m => ({ default: m.PlansTab }))),
+  front: lazy(() => import('../features/plans/FrontLine').then(m => ({ default: m.FrontLine }))),
+  members: lazy(() => import('../features/farms/AllianceHealth').then(m => ({ default: m.AllianceHealth }))),
+  attacks: lazy(() => import('../features/attacks/AttacksTab').then(m => ({ default: m.AttacksTab }))),
+  farms: lazy(() => farmPages().then(m => ({ default: m.FarmFinder }))),
+  farmlists: lazy(() => farmPages().then(m => ({ default: m.MyFarmLists }))),
+  oases: lazy(() => import('../features/oases/OasesTab').then(m => ({ default: m.OasesTab }))),
+  neighbours: lazy(() => import('../features/farms/NeighbourWatch').then(m => ({ default: m.NeighbourWatch }))),
+  punish: lazy(() => import('../features/farms/Punishments').then(m => ({ default: m.Punishments }))),
+  changes: lazy(() => farmPages().then(m => ({ default: m.AllChanges }))),
+  reminders: lazy(() => settings().then(m => ({ default: m.RemindersPage }))),
+  backup: lazy(() => settings().then(m => ({ default: m.BackupPage }))),
 };
+const Home = lazy(() => import('../features/dashboard/DashboardTab').then(m => ({ default: m.DashboardTab })));
+
 const schemeManager = localStorageColorSchemeManager({ key: 'travian-rog-x2-theme' });
 
 export function App() {
@@ -88,52 +102,52 @@ function Root() {
   return <WorldContext value={world}><Shell phone={phone} /></WorldContext>;
 }
 
-/** phone: only the Dashboard, with a way back to the timers */
+/** phone: only Home, with a way back to the timers */
 function Shell({ phone }: { phone: boolean }) {
-  const w = useWorldStrict(), open = useApp(s => s.tab), tab = phone ? 'dashboard' : open;
-  const syncTimer = useRef(0);
-  useReminders();   // they run whichever tab is open
+  const w = useWorldStrict(), open = useApp(s => s.page), page = phone ? 'home' : open;
+  const [menu, setMenu] = useMenu(), syncTimer = useRef(0), first = useRef(true);
+  useReminders();   // they run whichever page is open
   usePlanRenames(w);   // plan alliances that were renamed since the plan was written
 
   // the address bar follows the view (debounced), so a reload or a copied link keeps it
-  const syncUrl = () => {
-    const qs = urlQuery(w, lastView.current, farmsUrlParams), hash = tab === 'map' ? '' : '#' + tab;
-    const keepHash = tab === 'attacks' && location.hash.startsWith('#attacks=') ? location.hash : hash;
-    const url = location.pathname + (qs ? '?' + qs : '') + keepHash;
-    if (url !== location.pathname + location.search + location.hash) history.replaceState(null, '', url);
+  const address = () => {
+    const qs = urlQuery(w, lastView.current, farmsUrlParams), page = phone ? 'home' : useApp.getState().page;   // as it is now: this also runs from a timer
+    return location.pathname + (qs ? '?' + qs : '') + (page === 'attacks' && location.hash.startsWith('#attacks=') ? location.hash : '#' + page);
   };
+  const syncUrl = () => { const url = address(); if (url !== location.pathname + location.search + location.hash) history.replaceState(null, '', url); };
   const syncSoon = () => { clearTimeout(syncTimer.current); syncTimer.current = window.setTimeout(syncUrl, 250); };
   useEffect(() => { const a = useApp.subscribe(syncSoon), b = useFarmSettings.subscribe(syncSoon); return () => { a(); b(); }; });
-  useEffect(syncSoon, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+  // another page is a step for the browser's Back button, unless the address says it already
   useEffect(() => {
-    const h = () => { const t = location.hash.slice(1).split('=')[0] as Tab; if (TABS.includes(t) && t !== useApp.getState().tab) set({ tab: t }); };
-    window.addEventListener('hashchange', h);
-    return () => window.removeEventListener('hashchange', h);
+    if (first.current || pageOf(location.hash) === page) { first.current = false; syncSoon(); return; }
+    history.pushState(null, '', address());
+  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const h = () => { const p = pageOf(location.hash); if (p && p !== useApp.getState().page) set({ page: p }); };
+    window.addEventListener('popstate', h); window.addEventListener('hashchange', h);
+    return () => { window.removeEventListener('popstate', h); window.removeEventListener('hashchange', h); };
   }, []);
 
   const copyLink = () => {
-    if (tab === 'attacks') { const l = attackLink(); if (l) copyText(l, 'Plan link copied'); return; }
+    if (page === 'attacks') { const l = attackLink(); if (l) copyText(l, 'Plan link copied'); return; }
     syncUrl(); copyText(location.href, 'Link copied');
   };
+  const View = page === 'map' || page === 'home' ? null : VIEW[page], tabs = entryOf(page)?.pages ?? [];
 
   return (
-    <AppShell header={{ height: 52 }} padding={0}>
-      <AppShell.Header><Header phone={phone} onCopy={copyLink} /></AppShell.Header>
+    <AppShell header={{ height: 52 }} navbar={phone ? undefined : { width: menu.wide ? 232 : 57, breakpoint: 0 }} padding={0} transitionDuration={0}>
+      <AppShell.Header><Header phone={phone} onCopy={copyLink} menu={{ wide: menu.wide, toggle: () => setMenu(m => ({ ...m, wide: !m.wide })) }} /></AppShell.Header>
+      {!phone && <AppShell.Navbar aria-label="Main menu"><NavTree menu={menu} setMenu={setMenu} /></AppShell.Navbar>}
       <AppShell.Main h="100dvh" style={{ display: 'flex', flexDirection: 'column' }}>
         {/* the map stays mounted so it keeps its view; the tools mount while open */}
-        {!phone && <Box style={{ flex: 1, minHeight: 0, display: tab === 'map' ? 'block' : 'none' }}><MapView onDrawn={syncSoon} /></Box>}
-        {tab !== 'map' && (
-          <ScrollArea style={{ flex: 1 }} type="auto">
-            <Suspense fallback={<Center p="xl"><Loader /></Center>}>
-              {tab === 'dashboard' && <DashboardTab phone={phone} />}
-              {tab === 'plans' && <PlansTab />}
-              {tab === 'farms' && <FarmsTab />}
-              {tab === 'oases' && <OasesTab />}
-              {tab === 'attacks' && <AttacksTab />}
-              {tab === 'trade' && <TradeTab />}
-              {tab === 'builder' && <BuilderTab />}
-              {tab === 'recruit' && <RecruitTab />}
-            </Suspense>
+        {!phone && <Box style={{ flex: 1, minHeight: 0, display: page === 'map' ? 'block' : 'none' }}><MapView onDrawn={syncSoon} /></Box>}
+        {page !== 'map' && (
+          <ScrollArea key={page} style={{ flex: 1 }} type="auto">
+            {tabs.length > 1 && (
+              <Tabs value={page} onChange={p => p && set({ page: p as Page })} px="md" pt={4}>
+                <Tabs.List>{tabs.map(p => <Tabs.Tab key={p} value={p}>{PAGES[p]}</Tabs.Tab>)}</Tabs.List>
+              </Tabs>)}
+            <Suspense fallback={<Center p="xl"><Loader /></Center>}>{View ? <View /> : <Home phone={phone} />}</Suspense>
           </ScrollArea>
         )}
       </AppShell.Main>
@@ -147,20 +161,15 @@ function useWorldStrict() {
   return w;
 }
 
-function Header({ worlds, onCopy, phone }: { worlds?: WorldInfo[]; onCopy?: () => void; phone: boolean }) {
-  const w = useWorldOrNull(), tab = useApp(s => s.tab);
+function Header({ worlds, onCopy, phone, menu }: { worlds?: WorldInfo[]; onCopy?: () => void; phone: boolean; menu?: { wide: boolean; toggle: () => void } }) {
+  const w = useWorldOrNull(), page = useApp(s => s.page);
   const list = w?.worlds ?? worlds ?? [];
   const data = useMemo(() => WORLD_GROUPS.map(g => ({ group: g, items: list.filter(x => worldGroup(x) === g).map(x => ({ value: x.id, label: worldLabel(x) })) }))
     .filter(g => g.items.length), [list]);
   const pick = (id: string | null) => {
     if (!id || id === WORLD) return;
     try { localStorage.setItem('travatlas-world', id); } catch { /* private mode */ }
-    location.href = location.pathname + '?w=' + encodeURIComponent(id);
-  };
-  const go = (t: string | null) => {
-    if (!t) return;
-    set({ tab: t as Tab });
-    history.replaceState(null, '', location.pathname + location.search + (t === 'map' ? '' : '#' + t));
+    location.href = location.pathname + '?w=' + encodeURIComponent(id) + (w && !phone ? '#' + page : '');
   };
   const worldPick = <Select size="xs" w={phone ? undefined : 230} style={phone ? { flex: 1, minWidth: 0 } : undefined} placeholder="Game world" aria-label="Game world" searchable={!phone} data={data} value={list.some(x => x.id === WORLD) ? WORLD : null}
     onChange={pick} allowDeselect={false} comboboxProps={{ withinPortal: true }} maxDropdownHeight={420} />;
@@ -172,23 +181,16 @@ function Header({ worlds, onCopy, phone }: { worlds?: WorldInfo[]; onCopy?: () =
   );
   return (
     <Group h={52} px="md" gap="md" wrap="nowrap">
+      {menu && <Burger size="sm" ml={-6} aria-label={menu.wide ? 'Fold the menu to icons' : 'Unfold the menu'} aria-expanded={menu.wide} onClick={menu.toggle} />}
       <Group gap={8} wrap="nowrap" renderRoot={p => <a href="./" {...p} />} style={{ textDecoration: 'none', color: 'inherit' }}>
         <Image src="logo.svg" w={26} h={26} alt="" />
         <Text fw={700} fz="lg">TravAtlas</Text>
       </Group>
       {worldPick}
-      {w && (
-        <Tabs value={tab} onChange={go} variant="pills" radius="sm" style={{ flex: 1, minWidth: 0 }}>
-          <Tabs.List style={{ flexWrap: 'nowrap', overflowX: 'auto' }}>
-            {TABS.filter(t => t !== 'plans' || w.plans).map(t => <Tabs.Tab key={t} value={t} fz="sm" py={6} px={10}>{TAB_LABEL[t]}</Tabs.Tab>)}
-          </Tabs.List>
-        </Tabs>
-      )}
       <Group gap={6} ml="auto" wrap="nowrap">
-        <BackupMenu />
         <ThemeToggle />
         {onCopy && (
-          <Tooltip label={tab === 'attacks' ? 'Copy a link to this attack plan' : 'Copy a link to exactly this view: position, zoom, filters, highlighted regions, overlay and open panel'} multiline maw={300}>
+          <Tooltip label={page === 'attacks' ? 'Copy a link to this attack plan' : 'Copy a link to exactly this view: position, zoom, filters, highlighted regions, overlay, open panel and page'} multiline maw={300}>
             <Button size="xs" variant="default" leftSection={<IconLink size={14} />} onClick={onCopy}>Copy link</Button>
           </Tooltip>
         )}
@@ -197,36 +199,20 @@ function Header({ worlds, onCopy, phone }: { worlds?: WorldInfo[]; onCopy?: () =
   );
 }
 
-/** export / import of everything kept in this browser, as a JSON file */
+/** export and import on a phone; the computer has a page for it */
 function BackupMenu() {
-  const file = useRef<HTMLInputElement>(null);
-  const exp = () => { const n = downloadBackup(); notifications.show({ message: `Exported ${n} items`, color: 'green', autoClose: 2500 }); };
-  const imp = async (f: File | undefined) => {
-    if (!f) return;
-    const r = readBackup(await f.text());
-    if ('error' in r) { notifications.show({ title: 'Import failed', message: r.error, color: 'red' }); return; }
-    const when = new Date(r.b.exported).toLocaleString();
-    const ok = await askConfirm(`Import ${r.n} items exported on ${when} (worlds: ${r.worlds.join(', ') || 'none'})? Settings in the file replace the ones in this browser; anything not in the file stays. The page reloads afterwards.`,
-      { title: 'Import settings', ok: 'Import', danger: false });
-    if (!ok) return;
-    if (!applyBackup(r.b)) { notifications.show({ title: 'Import failed', message: 'The browser refused to store the settings (storage full or blocked).', color: 'red' }); return; }
-    location.reload();
-  };
+  const { exp, choose, input } = useBackup();
   return (
     <>
       <Menu position="bottom-end" withinPortal>
-        <Menu.Target>
-          <Tooltip label="Back up or restore your settings"><ActionIcon variant="default" size="md" aria-label="Settings backup"><IconSettings size={16} /></ActionIcon></Tooltip>
-        </Menu.Target>
+        <Menu.Target><ActionIcon variant="default" size="md" aria-label="Settings backup"><IconSettings size={16} /></ActionIcon></Menu.Target>
         <Menu.Dropdown>
           <Menu.Label>Settings kept in this browser</Menu.Label>
           <Menu.Item leftSection={<IconDownload size={14} />} onClick={exp}>Export to a file</Menu.Item>
-          <Menu.Item leftSection={<IconUpload size={14} />} onClick={() => file.current?.click()}>Import from a file…</Menu.Item>
-          <Menu.Divider />
-          <Text fz="xs" c="dimmed" px="sm" pb={6} maw={260}>All worlds: filters, farm lists, oasis data, attack plans, recruitment and more. The Alliance plans GitHub token is left out.</Text>
+          <Menu.Item leftSection={<IconUpload size={14} />} onClick={choose}>Import from a file…</Menu.Item>
         </Menu.Dropdown>
       </Menu>
-      <input ref={file} type="file" accept=".json,application/json" hidden onChange={e => { void imp(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
+      {input}
     </>
   );
 }

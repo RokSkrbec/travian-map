@@ -1,4 +1,4 @@
-// The planned villages, shared by the Village builder and the Dashboard. Kept in this browser under "builder".
+// The planned villages, shared by the build plans and Home. Kept in this browser under "builder".
 import { readStored, writeStored } from '../../data/storage';
 import { newVillage, type BVillage } from './plan';
 

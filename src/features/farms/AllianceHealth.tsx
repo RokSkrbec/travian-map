@@ -1,15 +1,16 @@
 // Alliance health: all alliances side by side, or one of them member by member.
-import { Accordion, Badge, Button, Group, Select, Text, UnstyledButton } from '@mantine/core';
+import { Badge, Button, Group, Select, Text, UnstyledButton } from '@mantine/core';
 import { useMemo, useState } from 'react';
 import { useApp } from '../../app/store';
+import { Page } from '../../components/Page';
 import { DataTable, type Column, type Sort } from '../../components/DataTable';
 import { readStored, useStored } from '../../data/storage';
 import { useWorld } from '../../data/worldIndex';
 import { dayOf } from '../../lib/days';
 import { fmt, plural, xyKey } from '../../lib/format';
 import { FLAGS, IDLE_DAYS, healthOf, type AllyHealth, type Flag, type Member } from './health';
-import type { playerIdle } from './model';
-import { CopyBtn, Head, Tag, markXY, openRow } from './shared';
+import { playerIdle } from './model';
+import { CopyBtn, Tag, markXY, openRow } from './shared';
 
 /** ally: null = not chosen yet (your own when Neighbour watch knows your player), '' = all alliances · days: how far back, 0 = all saved days */
 interface HealthState { ally: string | null; days: number }
@@ -20,8 +21,9 @@ const Signed = ({ n, text }: { n: number | null; text: string }) => <Text span f
 const growth = (m: Member) => (m.was && m.pop ? (100 * (m.pop - m.was)) / m.was : null);
 const events = (m: Member) => [m.move, ...m.pun.map(p => `${p.likely ? 'likely punished' : `all ${p.v.length} villages lost population`} on ${dayOf(p.day)} (−${Math.round(100 * p.typ)}% per village)`), m.founded && `founded ${m.founded}`, m.took && `conquered ${m.took}`, m.taken && `lost ${m.taken} to ${m.to.join(', ')}`, m.passed && `passed ${m.passed} to ${m.passedTo.join(', ')} inside the alliance`, m.gone && m.move !== 'account gone' && `${m.gone} vanished`].filter(Boolean).join(' · ');
 
-export function AllianceHealth({ pl }: { pl: ReturnType<typeof playerIdle> }) {
+export function AllianceHealth() {
   const w = useWorld(), H = w.h, HL = H.dates.length - 1, lastRow = useApp(x => x.lastRow), renVer = useApp(x => x.renVer);
+  const pl = useMemo(() => playerIdle(H, w.villages), [H, w]);
   const [s, setS] = useStored('health', load), [only, setOnly] = useState<Flag | null>(null);
   const [aSort, setASort] = useState<Sort>({ key: 'pop', dir: -1 }), [mSort, setMSort] = useState<Sort>({ key: 'flags', dir: 1 });
   const since = Math.max(0, s.days ? HL - s.days : 0), h = useMemo(() => (HL < 1 ? null : healthOf(w, pl, since)), [w, pl, since, HL, renVer]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -34,7 +36,7 @@ export function AllianceHealth({ pl }: { pl: ReturnType<typeof playerIdle> }) {
     { key: 'grow', title: 'Growth', num: true, tip: 'Population change of today’s members; players joining or leaving don’t change it', value: a => a.grow ?? -1e9, render: a => <Signed n={a.grow} text={pct(a.grow)} />, text: a => pct(a.grow) },
     { key: 'idle', title: 'Not growing', num: true, tip: `Members without growth for ${IDLE_DAYS} days or more; sorted by their share`, value: a => a.idle / a.members, render: a => `${a.idle} (${Math.round((100 * a.idle) / a.members)}%)`, text: a => String(a.idle) },
     { key: 'joined', title: 'Joined', num: true }, { key: 'left', title: 'Left', num: true, tip: 'Deleted accounts included' },
-    { key: 'pun', title: 'Punished', num: true, tip: 'Members, and players who left since, whose villages nearly all lost about the same share of population on one day; see Punishments below', render: a => (a.pun ? <Signed n={-1} text={fmt(a.pun)} /> : 0) },
+    { key: 'pun', title: 'Punished', num: true, tip: 'Members, and players who left since, whose villages nearly all lost about the same share of population on one day; see World, Punishments', render: a => (a.pun ? <Signed n={-1} text={fmt(a.pun)} /> : 0) },
     { key: 'won', title: 'Conquered', num: true, tip: 'Villages taken from players outside the alliance' }, { key: 'lost', title: 'Lost', num: true, tip: 'Villages conquered by players outside the alliance', render: a => (a.lost ? <Signed n={-1} text={fmt(a.lost)} /> : 0) },
   ];
   const rows = only ? members.filter(m => m.flags.includes(only)) : members;
@@ -49,9 +51,8 @@ export function AllianceHealth({ pl }: { pl: ReturnType<typeof playerIdle> }) {
   ];
   const at = (m: Member) => ({ x: m.big?.x, y: m.big?.y });
 
-  return <>
-    <Head title="Alliance health" note="who grows, who stopped, who lost villages" right={h && (one ? <CopyBtn cols={mCols} rows={rows} /> : <CopyBtn cols={aCols} rows={h.allies} />)} />
-    <Accordion.Panel>
+  return (
+    <Page title="Members" note="who grows, who stopped, who lost villages" right={h && (one ? <CopyBtn cols={mCols} rows={rows} /> : <CopyBtn cols={aCols} rows={h.allies} />)}>
       {!h ? <Text fz="sm" c="dimmed">This needs at least two days of history. It appears after the next nightly update.</Text> : <>
         <Group gap="sm" align="flex-end" mb="sm">
           <Select label="Alliance" w={240} searchable clearable placeholder="All alliances" nothingFoundMessage="Nothing found" limit={100} value={one?.tag ?? null} onChange={v => pick(v ?? '')} data={h.allies.map(a => a.tag)} />
@@ -74,6 +75,6 @@ export function AllianceHealth({ pl }: { pl: ReturnType<typeof playerIdle> }) {
           <DataTable key={one.tag} rows={rows} cols={mCols} sort={mSort} onSort={setMSort} rowKey={m => String(m.pid)} onRowClick={m => openRow(w)(at(m))} onRowMark={m => markXY(at(m))} active={m => !!m.big && lastRow === xyKey(m.big.x, m.big.y)} empty="Nobody." />
         </>}
       </>}
-    </Accordion.Panel>
-  </>;
+    </Page>
+  );
 }

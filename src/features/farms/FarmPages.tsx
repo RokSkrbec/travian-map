@@ -1,12 +1,13 @@
-// Farms & changes: potential farms (villages whose owner stopped growing), your pasted farm lists with raid advice,
+// The farm pages: the farm finder (villages whose owner stopped growing), your pasted farm lists with raid advice,
 // and the day-to-day changes in the world, all from the daily map.sql snapshots.
 import {
-  Accordion, Alert, Badge, Button, Collapse, Group, NumberInput, Select, Stack, Text, Textarea, TextInput, Title, UnstyledButton,
+  Alert, Badge, Button, Collapse, Group, NumberInput, Select, Stack, Text, Textarea, TextInput, UnstyledButton,
 } from '@mantine/core';
 import { IconSearch } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useApp } from '../../app/store';
 import { DataTable, type Column, type Sort } from '../../components/DataTable';
+import { Page } from '../../components/Page';
 import { XYInput } from '../../components/XYInput';
 import { useStored } from '../../data/storage';
 import { historyNote, type History } from '../../data/world';
@@ -16,12 +17,9 @@ import { dayOf } from '../../lib/days';
 import { fmt, xyKey } from '../../lib/format';
 import { parseXY } from '../../lib/xy';
 import { tribeName } from '../../map/colors';
-import { AllianceHealth } from './AllianceHealth';
 import { ADV, ST, idleOf, parseFarmLists, playerIdle, raidOf, type Advice, type FarmLists, type Status } from './model';
-import { NeighbourWatch } from './NeighbourWatch';
-import { Punishments } from './Punishments';
 import { setFarm, useFarmSettings } from './settings';
-import { CopyBtn, Head, Tag, distCol, markXY, openRow, xyCol, type XYRow } from './shared';
+import { CopyBtn, Tag, distCol, markXY, openRow, xyCol, type XYRow } from './shared';
 
 const dDelta = (s: number[] | null | undefined, k: number) => (s && k > 0 && s[k] >= 0 && s[k - 1] >= 0 ? s[k] - s[k - 1] : null);
 /** one column per snapshot day: that day's village population, with the change from the day before in () */
@@ -41,35 +39,22 @@ function dayCols<R extends XYRow>(H: History, from: number): Column<R>[] {
   });
   return out;
 }
-const CARDS = ['watch', 'health', 'punish', 'farms', 'mine', 'changes'];
-export function FarmsTab() {
+const loadLists = (raw: unknown) => (raw && typeof raw === 'object' && Array.isArray((raw as FarmLists).lists) ? raw as FarmLists : null);
+/** what the three pages share: the filters, who stopped growing, and which farm lists a village is in */
+function useFarms() {
   const w = useWorld(), H = w.h, HL = H.dates.length - 1, s = useFarmSettings();
-  const [lists, setLists] = useStored<FarmLists | null>('farmlists', raw => (raw && typeof raw === 'object' && Array.isArray((raw as FarmLists).lists) ? raw as FarmLists : null));
-  const [closed, setClosed] = useStored<string[]>('farmcards', raw => (Array.isArray(raw) ? raw : []));
-  const from = parseXY(s.fFrom);
+  const [lists, setLists] = useStored<FarmLists | null>('farmlists', loadLists), from = parseXY(s.fFrom);
   const pl = useMemo(() => playerIdle(H, w.villages), [H, w]);
   const flAt = useMemo(() => {
     const m = new Map<string, string[]>();
     for (const L of lists?.lists ?? []) for (const e of L.e) if (e.x != null) { const k = xyKey(e.x, e.y!), a = m.get(k) ?? []; if (!a.includes(L.name)) a.push(L.name); m.set(k, a); }
     return m;
   }, [lists]);
-  const ctx = { w, H, HL, s, from, pl, flAt };
-
-  return (
-    <Stack gap="md" p="md" maw={1600} mx="auto">
-      <Group gap="sm" align="baseline"><Title order={2}>Farms &amp; changes</Title>
-        <Text fz="sm" c="dimmed">{H.dates.length ? historyNote(w) + ` (map.sql is made at midnight UTC; downloaded ${w.updated})` : ''}</Text></Group>
-      <Accordion multiple variant="separated" value={CARDS.filter(k => !closed.includes(k))} onChange={v => setClosed(CARDS.filter(k => !v.includes(k)))}>
-        <Accordion.Item value="watch"><NeighbourWatch open={!closed.includes('watch')} /></Accordion.Item>
-        <Accordion.Item value="health"><AllianceHealth pl={pl} /></Accordion.Item>
-        <Accordion.Item value="punish"><Punishments open={!closed.includes('punish')} /></Accordion.Item>
-        <Accordion.Item value="farms"><PotentialFarms {...ctx} /></Accordion.Item>
-        <Accordion.Item value="mine"><MyFarms {...ctx} lists={lists} setLists={setLists} /></Accordion.Item>
-        <Accordion.Item value="changes"><Changes {...ctx} /></Accordion.Item>
-      </Accordion>
-    </Stack>
-  );
+  return { ctx: { w, H, HL, s, from, pl, flAt }, lists, setLists };
 }
+export const FarmFinder = () => <PotentialFarms {...useFarms().ctx} />;
+export const AllChanges = () => <Changes {...useFarms().ctx} />;
+export function MyFarmLists() { const { ctx, lists, setLists } = useFarms(); return <MyFarms {...ctx} lists={lists} setLists={setLists} />; }
 type Ctx = { w: WorldIndex; H: History; HL: number; s: ReturnType<typeof useFarmSettings.getState>; from: ReturnType<typeof parseXY>; pl: ReturnType<typeof playerIdle>; flAt: Map<string, string[]> };
 // ----- potential farms -----
 interface FarmRow extends XYRow { dist: number | null; vname: string; x: number; y: number; region: string; player: string; ally: string; tribe: string; pop: number; idle: number; atLeast: boolean; pn: number; ppop: number; fl: string; id: number }
@@ -111,9 +96,8 @@ function PotentialFarms({ w, H, HL, s, from, pl, flAt }: Ctx) {
   const sel = (label: string, key: keyof Ctx['s'], data: { value: string; label: string }[], width: number, tip?: string) => (
     <Select label={label} w={width} allowDeselect={false} value={s[key]} data={data} onChange={v => v && setFarm({ [key]: v })} title={tip} comboboxProps={{ withinPortal: true }} />
   );
-  return <>
-    <Head title="Potential farms" note="players whose population hasn't grown" right={<CopyBtn cols={cols} rows={rows} />} />
-    <Accordion.Panel>
+  return (
+    <Page title="Farm finder" note={<>players whose population hasn't grown · {historyNote(w)}</>} right={<CopyBtn cols={cols} rows={rows} />}>
       <Group gap="sm" align="flex-end" wrap="wrap" mb="sm">
         <Stack gap={2}><Text fz="xs" fw={500}>From</Text><XYInput value={from} onChange={xy => setFarm({ fFrom: xy ? xyKey(xy.x, xy.y) : '' })} /></Stack>
         {sel('No growth for', 'fIdle', [1, 2, 3, 4, 5, 7].map(n => ({ value: String(n), label: `${n}+ day${n > 1 ? 's' : ''}` })), 110)}
@@ -132,8 +116,8 @@ function PotentialFarms({ w, H, HL, s, from, pl, flAt }: Ctx) {
           {!from && <> · enter your coordinates in <b>From</b> to sort by distance</>} · click a row to see it on the map</Text>
         <DataTable rows={rows} cols={cols} sort={sort} onSort={setSort} rowKey={r => String(r.id)} onRowClick={openRow(w)} onRowMark={markXY} active={r => lastRow === xyKey(r.x, r.y)} />
       </>}
-    </Accordion.Panel>
-  </>;
+    </Page>
+  );
 }
 
 // ----- my farms -----
@@ -203,13 +187,12 @@ function MyFarms({ w, H, HL, s, from, pl, lists, setLists }: Ctx & { lists: Farm
       <span key={n}>{i ? ' · ' : ''}{n} <Text span fw={700} c={pct(g) < 30 ? 'red' : undefined} inherit>{pct(g)}%</Text>{g.empty > 0 && <Text span c="dimmed" inherit> {g.empty} empty</Text>}</span>))}</>;
   };
   const cnt: Partial<Record<Status, number>> = {}; for (const r of allRows) cnt[r.st] = (cnt[r.st] ?? 0) + 1;
-  return <>
-    <Head title="My farms" note="from your Travian farm lists · kept in this browser only" right={<>
+  return (
+    <Page title="My farm lists" note="from your Travian farm lists · kept in this browser only" right={<>
       <Button size="xs" onClick={() => setPaste(p => !p)}>Paste farm lists</Button>
       <CopyBtn cols={cols} rows={rows} />
       <Button size="xs" variant="subtle" color="red" disabled={!ls.length} onClick={async () => { if (await askConfirm('Forget the pasted farm lists in this browser?', { ok: 'Forget' })) { setLists(null); setMsg(null); } }}>Clear</Button>
-    </>} />
-    <Accordion.Panel>
+    </>}>
       <Collapse expanded={paste || !ls.length}>
         <Text fz="sm" c="dimmed">In Travian open <b>Rally point → Farm List</b>, press <b>Ctrl/⌘+A</b> then <b>Ctrl/⌘+C</b>, and paste the whole page below. All lists on the page are read. Paste again whenever your lists change; the text itself isn't kept, and nothing is sent anywhere.</Text>
         <Textarea mt={6} autosize minRows={3} maxRows={8} placeholder="Paste the farm list page here…" value={text} onChange={e => setText(e.currentTarget.value)} />
@@ -231,8 +214,8 @@ function MyFarms({ w, H, HL, s, from, pl, lists, setLists }: Ctx & { lists: Farm
           {(Object.keys(ST) as Status[]).filter(k => cnt[k]).map(k => <span key={k}><Tag c={ST[k][1]} tip={ST[k][2]}>{ST[k][0]}</Tag> {cnt[k]} &nbsp;</span>)}{raidSum()}</Text>
         <DataTable rows={rows} cols={cols} sort={sort} onSort={setSort} rowKey={r => r.key} onRowClick={openRow(w)} onRowMark={markXY} active={r => r.x != null && lastRow === xyKey(r.x, r.y!)} />
       </>}
-    </Accordion.Panel>
-  </>;
+    </Page>
+  );
 }
 
 // ----- changes -----
@@ -307,14 +290,13 @@ function Changes({ w, H, HL, s, from, flAt }: Ctx) {
   const note = type === 'new' ? `${new Set(all.new.filter(r => r.extra).map(r => r.player)).size} new players.`
     : type === 'quit' ? `${fmt(all.quit.reduce((n, r) => n + (r.nv ?? 0), 0))} villages. Players whose villages all disappeared from the map and who are gone from it themselves: the account was deleted (or banned). Players conquered out of their last village are not counted. Click a row to see their biggest village on the map.`
       : CNOTE[type];
-  return <>
-    <Head title="Changes" right={<>
+  return (
+    <Page title="All changes" note={historyNote(w)} right={<>
       <Select size="xs" w={210} allowDeselect={false} value={String(since)} comboboxProps={{ withinPortal: true }} onChange={v => v && setFarm({ cSince: v })}
         data={Array.from({ length: Math.max(1, HL) }, (_, i) => i + 1).map(n => ({ value: String(n), label: `since ${H.dates[HL - n] ? `end of ${dayOf(H.dates[HL - n])} ` : ''}(${n} day${n > 1 ? 's' : ''})` }))} />
       <TextInput size="xs" w={200} placeholder="Search…" leftSection={<IconSearch size={14} />} value={s.cQ} onChange={e => setFarm({ cQ: e.currentTarget.value })} />
       <CopyBtn cols={cols} rows={rows} />
-    </>} />
-    <Accordion.Panel>
+    </>}>
       {HL < 1 ? <Text fz="sm" c="dimmed">Day-to-day changes appear after the next nightly update.</Text> : <>
         <Group gap={6} mb="sm">
           {(Object.keys(CTYPES) as CType[]).map(k => (
@@ -329,6 +311,6 @@ function Changes({ w, H, HL, s, from, flAt }: Ctx) {
         <DataTable key={type} rows={rows} cols={cols} sort={sort} onSort={setSort} rowKey={r => r.key} onRowClick={openRow(w)} onRowMark={markXY}
           active={r => r.x != null && lastRow === xyKey(r.x, r.y!)} />
       </>}
-    </Accordion.Panel>
-  </>;
+    </Page>
+  );
 }

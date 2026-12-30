@@ -13,3 +13,12 @@ tr.last-row > td:first-child { box-shadow: inset 3px 0 0 var(--mantine-primary-c
 /* "Clear all" sits in the corner, the reminder popups below it */
 .clear-reminders { position: fixed; top: var(--mantine-spacing-md); right: var(--mantine-spacing-md); z-index: 401; box-shadow: var(--mantine-shadow-md); }
 body:has(.clear-reminders) .mantine-Notifications-root[data-position='top-right'] { top: calc(var(--mantine-spacing-md) + 40px); }
+
+/* the menu */
+.nav-link { border-radius: var(--mantine-radius-sm); }
+.nav-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--mantine-radius-sm); }
+.nav-icon:hover { background: var(--mantine-color-default-hover); }
+.nav-icon[data-active] { background: var(--mantine-primary-color-light); color: var(--mantine-primary-color-light-color); }
+/* a tool on Home: its answer in one line */
+.home-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; padding: 12px 16px; }
+.home-line + .home-line { border-top: 1px solid var(--mantine-color-default-border); }

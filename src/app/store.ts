@@ -1,4 +1,4 @@
-// App-wide state: the open tab, the map's settings and filters, the plan and requests to move the map.
+// App-wide state: the open page, the map's settings and filters, the plan and requests to move the map.
 // Settings that were saved before are saved under the same keys; a link with map settings replaces them.
 import { create } from 'zustand';
 import { readStored, writeStored } from '../data/storage';
@@ -6,9 +6,7 @@ import type { Village } from '../data/world';
 import type { WorldIndex } from '../data/worldIndex';
 import { TRIBES } from '../map/colors';
 import { EMPTY_PLAN, type Plan } from '../features/plans/model';
-
-export const TABS = ['map', 'dashboard', 'plans', 'farms', 'oases', 'attacks', 'trade', 'builder', 'recruit'] as const;
-export type Tab = typeof TABS[number];
+import { pageOf, type Page } from './pages';
 
 export const DISPLAY = { labels: 'Region names', borders: 'Borders', grid: 'Grid every 50', tiles: 'Tile grid when zoomed in',
   villages: 'Show villages', colors: 'Region colours', mute: 'Mute region colours under villages' } as const;
@@ -32,7 +30,7 @@ export type ViewRequest =
   | { kind: 'view'; x: number; y: number; z: number };
 
 export interface MapState {
-  tab: Tab;
+  page: Page;
   display: Record<DisplayKey, boolean>;
   types: Record<VType, boolean>;
   tribes: number[];          // shown tribes
@@ -61,7 +59,7 @@ export const DEFAULTS = {
 };
 
 export const useApp = create<MapState>()(() => ({
-  tab: 'map', display: { ...DEFAULT_DISPLAY }, types: { ...DEFAULTS.types }, tribes: ALL_TRIBES,
+  page: 'home', display: { ...DEFAULT_DISPLAY }, types: { ...DEFAULTS.types }, tribes: ALL_TRIBES,
   onlyVP: false, onlyHighlighted: false, minPop: 0, who: '', colorBy: 'tribe',
   highlighted: [], allyOn: [], ovOff: [], panel: '', resTab: 'players', day: '', cmp: '', cmpOn: DEFAULTS.cmpOn,
   focus: [], lastRow: '', plan: EMPTY_PLAN, renVer: 0, viewReq: null,
@@ -70,18 +68,18 @@ export const set = useApp.setState;
 export const get = useApp.getState;
 
 // ----- actions -----
-export const setTab = (tab: Tab) => set({ tab });
+export const setPage = (page: Page) => set({ page });
 export const toggleRegion = (r: number) => set(s => ({ highlighted: s.highlighted.includes(r) ? s.highlighted.filter(x => x !== r) : [...s.highlighted, r] }));
 export const requestView = (viewReq: ViewRequest) => set({ viewReq });
 /** open the map on a village, with a ring around it */
 export function gotoXY(w: WorldIndex, x: number, y: number) {
   const v = w.villageAt(x, y);
-  set({ tab: 'map', focus: v ? [v] : [], viewReq: { kind: 'center', x, y, zoom: 8 } });
+  set({ page: 'map', focus: v ? [v] : [], viewReq: { kind: 'center', x, y, zoom: 8 } });
 }
 export function gotoRegion(w: WorldIndex, name: string) {
   const r = w.nameIdx.get(name), a = r != null ? w.geo.anchor[r] : null;
   if (r == null || !a) return;
-  set(s => ({ tab: 'map', highlighted: s.highlighted.includes(r) ? s.highlighted : [...s.highlighted, r],
+  set(s => ({ page: 'map', highlighted: s.highlighted.includes(r) ? s.highlighted : [...s.highlighted, r],
     viewReq: { kind: 'center', x: a.col - 200, y: 200 - a.row, zoom: 4 } }));
 }
 export function markRow(x: number, y: number) {
@@ -128,18 +126,18 @@ export function urlQuery(w: WorldIndex, view: string, extra?: (q: URLSearchParam
 
 /** First state for a world: the link's settings if it has any, otherwise the ones saved in this browser. */
 export function initState(w: WorldIndex) {
-  const hash = location.hash.slice(1).split('=')[0] as Tab;
-  const tab: Tab = TABS.includes(hash) && (hash !== 'plans' || w.plans) ? hash : 'map';
+  const q = new URLSearchParams(location.search), linked = URL_KEYS.some(k => q.has(k)), asked = pageOf(location.hash);
+  // links to the map used to have no #name, so map settings alone still open the map
+  const page: Page = asked ? (!w.plans && (asked === 'plans' || asked === 'front') ? 'home' : asked) : linked ? 'map' : 'home';
   const base: Partial<MapState> = {
-    tab,
+    page,
     lastRow: readStored('lastrow', ''),
     ovOff: readStored<string[]>('overlay', []),
     highlighted: readStored<string[]>('highlighted', []).map(n => w.nameIdx.get(n)).filter((r): r is number => r != null),
     allyOn: readStored<string[]>('alliances', []).filter(t => w.allyByTag.has(t)),
     panel: readStored('list', '') ? 'res' : readStored('ap', '') && w.plans ? 'ap' : '',
   };
-  const q = new URLSearchParams(location.search);
-  if (URL_KEYS.some(k => q.has(k))) {
+  if (linked) {
     const tog = new Set((q.get('o') || '').split(',').filter(Boolean));
     const display = { ...DEFAULT_DISPLAY }, types = { ...DEFAULTS.types };
     for (const [k, [g, key]] of Object.entries(URL_OPTS)) (g === 'display' ? display : types as Record<string, boolean>)[key as DisplayKey] = !tog.has(k);

@@ -35,7 +35,7 @@ export function CropCard({ plans, s, speed, setDays }: { plans: VPlan[]; s: Supp
             <Table.Tr key={x.p.v.id}><Table.Td>{x.p.v.name}</Table.Td><Table.Td ta="right"><Num n={x.now} /></Table.Td><Table.Td ta="right"><Num n={x.done} />{x.blind && ' *'}</Table.Td><Table.Td ta="right"><Num n={x.later} /></Table.Td>
               <Table.Td ta="right">{when(x.zero)}</Table.Td>{stock && <Table.Td ta="right">{x.stock ? when(x.empty) : '–'}</Table.Td>}</Table.Tr>))}</Table.Tbody>
         </Table></Table.ScrollContainer>}
-        {blind.length > 0 && <Text fz="xs" c="dimmed" mt={4}>* Some queue times here are not known and count as empty. Enter them on the Dashboard under Going away?</Text>}
+        {blind.length > 0 && <Text fz="xs" c="dimmed" mt={4}>* Some queue times here are not known and count as empty. Enter them under Going away.</Text>}
         {f.unknown.length > 0 && <Text fz="xs" c="dimmed" mt={4}>Left out, crop not typed in: {f.unknown.map(p => p.v.name).join(', ')}.</Text>}
         <Text fz="xs" c="dimmed" mt={4}>{s.routes && plans.some(p => Math.abs(p.route[3]) >= 1) ? 'Your trade routes are counted, the suggested sends are not. ' : ''}Each unit counts from the moment it is trained, and a queue is taken to hold the unit picked below. {stock ? 'The granary can be empty before the balance is below zero, because training costs crop too. ' : ''}A Diet Control artifact is not counted.</Text>
       </>}

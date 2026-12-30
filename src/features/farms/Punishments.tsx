@@ -1,14 +1,15 @@
 // Punishments: players of the whole world whose villages all lost population between two snapshots.
-import { Accordion, Button, Group, Loader, Select, Switch, Text } from '@mantine/core';
+import { Button, Group, Loader, Select, Switch, Text } from '@mantine/core';
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../app/store';
+import { Page } from '../../components/Page';
 import { DataTable, type Column, type Sort } from '../../components/DataTable';
 import { punishedOn, type Punish } from '../../data/punish';
 import { useStored } from '../../data/storage';
 import { useWorld, type WorldIndex } from '../../data/worldIndex';
 import { dayOf } from '../../lib/days';
 import { fmt, plural, xyKey } from '../../lib/format';
-import { CopyBtn, Head, Tag, markXY, openRow } from './shared';
+import { CopyBtn, Tag, markXY, openRow } from './shared';
 
 /** ally: '' = all · all: every saved day, not only the ones the app loads anyway · even: only the likely ones */
 interface PunishState { ally: string; all: boolean; even: boolean }
@@ -31,11 +32,11 @@ async function olderDays(w: WorldIndex): Promise<{ list: Punish[]; missing: numb
   return { list, missing: rows.filter(r => !r).length };
 }
 
-export function Punishments({ open }: { open: boolean }) {
+export function Punishments() {
   const w = useWorld(), H = w.h, lastRow = useApp(x => x.lastRow), renVer = useApp(x => x.renVer);
   const [s, setS] = useStored('punish', load), [sort, setSort] = useState<Sort>({ key: 'day', dir: -1 });
   const [old, setOld] = useState<Awaited<ReturnType<typeof olderDays>> | null>(null), more = w.days.indexOf(H.dates[0]);
-  const want = open && s.all && more > 0;
+  const want = s.all && more > 0;
   useEffect(() => { if (!want) return; let live = true; olderDays(w).then(r => { if (live) setOld(r); }); return () => { live = false; }; }, [want, w]);
   const list = useMemo(() => [...(s.all ? old?.list ?? [] : []), ...H.pun].map(p => ({ ...p, ally: p.ally ? w.allyCanon(p.ally) : '' })), [H, old, s.all, w, renVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const rows = list.filter(p => (!s.ally || p.ally === s.ally) && (!s.even || p.likely)), sure = rows.filter(p => p.likely);
@@ -51,9 +52,8 @@ export function Punishments({ open }: { open: boolean }) {
     { key: 'was', title: 'Pop before', num: true }, { key: 'now', title: 'Pop after', num: true },
     { key: 'each', title: 'Each village', value: each, render: p => <Text span fz="xs" c="dimmed" title={p.v.map(v => `${v.name} (${v.x}|${v.y}): ${fmt(v.was)} → ${fmt(v.now)}`).join('\n')}>{each(p)}</Text> },
   ];
-  return <>
-    <Head title="Punishments" note="players whose villages all lost population on the same day" right={H.dates.length > 1 && <CopyBtn cols={cols} rows={rows} />} />
-    <Accordion.Panel>
+  return (
+    <Page title="Punishments" note="players whose villages all lost population on the same day" right={H.dates.length > 1 && <CopyBtn cols={cols} rows={rows} />}>
       {H.dates.length < 2 ? <Text fz="sm" c="dimmed">This needs at least two days of history. It appears after the next nightly update.</Text> : <>
         <Group gap="md" align="flex-end" mb="sm">
           <Select label="Alliance" w={220} searchable clearable placeholder="Whole server" nothingFoundMessage="Nobody there" limit={100} value={s.ally || null} onChange={v => setS(o => ({ ...o, ally: v ?? '' }))} data={allies} />
@@ -66,6 +66,6 @@ export function Punishments({ open }: { open: boolean }) {
         <Text fz="xs" c="dimmed" mb={6}>The game doesn’t publish punishments, so this is an estimate. <b>Likely</b>: nearly all villages lost about the same share. <b>Possible</b>: all lost something, but unevenly or little. Players with one village are left out. Click a row to see the player’s biggest village on the map.</Text>
         <DataTable rows={rows} cols={cols} sort={sort} onSort={setSort} rowKey={p => `${p.day}-${p.pid}`} onRowClick={p => openRow(w)(place(p))} onRowMark={p => markXY(place(p))} active={p => lastRow === xyKey(place(p).x, place(p).y)} empty="Nobody in this time." />
       </>}
-    </Accordion.Panel>
-  </>;
+    </Page>
+  );
 }

@@ -70,7 +70,7 @@ export function BuilderTab() {
   const ids = [...new Set(['mb', 'rp', 'wall', ...steps.flatMap(s => (s.k === 'b' ? [s.id] : [])), ...Object.keys(v.b).filter(k => +v.b[k] > 0)])];
   return (
     <Stack gap="md" p="md" maw={1200} mx="auto">
-      <Group gap="sm" align="baseline"><Title order={2}>Village builder</Title><Text fz="sm" c="dimmed">a build order for your village · tick what is built · kept in this browser only</Text></Group>
+      <Group gap="sm" align="baseline"><Title order={2}>Build plans</Title><Text fz="sm" c="dimmed">a build order for your village · tick what is built · kept in this browser only</Text></Group>
 
       <Card withBorder>
         <Group gap="sm" align="flex-end" wrap="wrap">

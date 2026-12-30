@@ -82,7 +82,7 @@ export function TradeTab() {
   const goMap = () => {
     edit(t => { t.map = 1; });
     const pts: string[] = []; for (const sk in trd.v) { pts.push(sk); for (const r of trd.v[sk].routes) if (r.to) pts.push(r.to); }
-    set({ tab: 'map', ...(pts.length ? { viewReq: { kind: 'fit', keys: pts } } : {}) });
+    set({ page: 'map', ...(pts.length ? { viewReq: { kind: 'fit', keys: pts } } : {}) });
   };
   const setRows = (sk: string, ri: number, pick: (row: TradeRow) => boolean, on: boolean) => edit(t => {
     for (const x of t.v[sk].routes[ri].rows) if (pick(x)) { if (on) x.length = Math.min(x.length, 6); else x[6] = 1; }
@@ -97,8 +97,8 @@ export function TradeTab() {
         <Group gap="sm" align="baseline"><Title order={2}>Trade routes</Title><Text fz="sm" c="dimmed">from the game's Trade routes pages you paste · kept in this browser only</Text></Group>
         <Group gap={8}>
           <SegmentedControl size="xs" value={day ? 'd' : 'h'} onChange={v => edit(t => { t.per = v as 'h' | 'd'; })} data={[{ value: 'h', label: 'Per hour' }, { value: 'd', label: 'Per day' }]} />
-          <Switch size="xs" label="Show on map" checked={!!trd.map} onChange={e => { const on = e.currentTarget.checked; edit(t => { t.map = on ? 1 : 0; }); }} title="Draw the routes and the merchants on the road on the Map tab" />
-          <Button size="xs" variant="default" leftSection={<IconMap size={14} />} onClick={goMap} title="Open the Map tab zoomed to your routes">Go to map</Button>
+          <Switch size="xs" label="Show on map" checked={!!trd.map} onChange={e => { const on = e.currentTarget.checked; edit(t => { t.map = on ? 1 : 0; }); }} title="Draw the routes and the merchants on the road on the map" />
+          <Button size="xs" variant="default" leftSection={<IconMap size={14} />} onClick={goMap} title="Open the map zoomed to your routes">Go to map</Button>
           <Button size="xs" variant="subtle" color="red" disabled={!srcs.length} title="Forget all pasted trade routes"
             onClick={async () => { if (await askConfirm('Forget all pasted trade routes in this browser?', { ok: 'Forget all' })) { edit(t => { t.v = {}; }); setSel(''); setMsg(null); } }}>Clear all</Button>
         </Group>

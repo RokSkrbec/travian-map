@@ -1,5 +1,5 @@
-// Pieces the sections of the Farms & changes tab share: columns, tags, the copy button and the section header.
-import { Accordion, Anchor, Badge, Button, Group, Text, Title } from '@mantine/core';
+// Pieces the farm, alliance and world pages share: columns, tags and the copy button.
+import { Anchor, Badge, Button } from '@mantine/core';
 import { IconCopy } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { gotoXY, markRow } from '../../app/store';
@@ -23,13 +23,4 @@ export const Tag = ({ c, children, tip }: { c: string; children: ReactNode; tip?
 export const CopyBtn = <R,>({ cols, rows }: { cols: Column<R>[]; rows: R[] }) => (
   <Button size="xs" variant="default" leftSection={<IconCopy size={14} />} disabled={!rows.length} title="Copy this list as tab-separated text (pastes into spreadsheets)"
     onClick={e => { e.stopPropagation(); copyText(tableTsv(cols, rows), `Copied ${rows.length} rows`); }}>Copy list</Button>
-);
-export const Head = ({ title, note, right }: { title: string; note?: string; right?: ReactNode }) => (
-  // the actions sit beside the control, not in it: a button can't hold other buttons or inputs
-  <Group gap={0} wrap="nowrap">
-    <Accordion.Control style={{ flex: 1 }}>
-      <Group gap="sm" align="baseline"><Title order={4}>{title}</Title>{note && <Text fz="xs" c="dimmed">{note}</Text>}</Group>
-    </Accordion.Control>
-    {right && <Group gap={6} px="sm" wrap="nowrap">{right}</Group>}
-  </Group>
 );

@@ -1,13 +1,12 @@
 // Front line: the regions friendly alliances hold, the easiest to lose first, with the enemies in and around each.
-import { Accordion, Badge, Box, Group, SegmentedControl, Table, Text } from '@mantine/core';
+import { Badge, Box, Group, SegmentedControl, Table, Text } from '@mantine/core';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useMemo, useState } from 'react';
 import { useApp } from '../../app/store';
+import { Page } from '../../components/Page';
 import { DataTable, type Column, type Sort } from '../../components/DataTable';
-import { useStored } from '../../data/storage';
 import { useWorld } from '../../data/worldIndex';
 import { fmt, plural } from '../../lib/format';
-import { Section } from '../dashboard/Section';
 import { CopyBtn, Tag } from '../farms/shared';
 import { frontLine, NEAR, RISK, THIN, type Foe, type FrontRow, type Risk } from './front';
 import { RLink } from './RLink';
@@ -22,7 +21,6 @@ export function FrontLine() {
   const w = useWorld(), plan = useApp(s => s.plan), renVer = useApp(s => s.renVer);
   const all = useMemo(() => frontLine(w, plan), [w, plan, renVer]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tag, setTag] = useState(''), [open, setOpen] = useState(''), [sort, setSort] = useState<Sort>({ key: 'risk', dir: 1 });
-  const [folded, setFolded] = useStored<boolean>('front-folded', raw => raw === true);
   const tags = [...new Set(all.map(r => r.tag))], pick = tags.includes(tag) ? tag : '', rows = pick ? all.filter(r => r.tag === pick) : all;
   const high = rows.filter(r => r.risk === 'high' || r.risk === 'lost'), vpOf = (l: FrontRow[]) => l.reduce((s, r) => s + (r.vp ?? 0), 0);
 
@@ -45,17 +43,15 @@ export function FrontLine() {
   ];
 
   return (
-    <Accordion multiple variant="separated" value={folded ? [] : ['front']} onChange={v => setFolded(!v.includes('front'))}>
-      <Section id="front" title="Front line" right={<>
+      <Page title="Front line" right={<>
         {tags.length > 1 && <SegmentedControl size="xs" value={pick} onChange={setTag} data={[{ value: '', label: 'All' }, ...tags]} />}
         <CopyBtn cols={cols} rows={rows} />
-      </>} line={<><b>{plural(rows.length, 'region')}</b> held, worth about {fmt(vpOf(rows))} victory points a day. {high.length
+      </>} note={<><b>{plural(rows.length, 'region')}</b> held, worth about {fmt(vpOf(rows))} victory points a day. {high.length
         ? <><b>{high.length} at high risk</b> ({fmt(vpOf(high))} a day).</> : 'None at high risk.'}</>}>
       <DataTable rows={rows} cols={cols} sort={sort} onSort={setSort} rowKey={r => r.region} maxHeight="none" onRowClick={r => setOpen(o => (o === r.region ? '' : r.region))}
         detail={r => open === r.region && <Around r={r} />} />
-      <Text fz="xs" c="dimmed" mt={6}>Click a row for its neighbours. map.sql only shows population: troops, artefacts and who is really active are not in here. Regions come from the plans below.</Text>
-      </Section>
-    </Accordion>
+      <Text fz="xs" c="dimmed" mt={6}>Click a row for its neighbours. map.sql only shows population: troops, artefacts and who is really active are not in here. Regions come from the region plans.</Text>
+      </Page>
   );
 }
 
