@@ -48,6 +48,8 @@ export interface MapState {
   plan: Plan;
   renVer: number;            // bumped when alliance renames are found later (traceTags)
   viewReq: ViewRequest | null;
+  search: boolean;           // the search window is open
+  player: number | null;     // the player in the side panel
 }
 
 const ALL_TRIBES = Object.keys(TRIBES).map(Number);
@@ -62,13 +64,16 @@ export const useApp = create<MapState>()(() => ({
   page: 'home', display: { ...DEFAULT_DISPLAY }, types: { ...DEFAULTS.types }, tribes: ALL_TRIBES,
   onlyVP: false, onlyHighlighted: false, minPop: 0, who: '', colorBy: 'tribe',
   highlighted: [], allyOn: [], ovOff: [], panel: '', resTab: 'players', day: '', cmp: '', cmpOn: DEFAULTS.cmpOn,
-  focus: [], lastRow: '', plan: EMPTY_PLAN, renVer: 0, viewReq: null,
+  focus: [], lastRow: '', plan: EMPTY_PLAN, renVer: 0, viewReq: null, search: false, player: null,
 }));
 export const set = useApp.setState;
 export const get = useApp.getState;
 
 // ----- actions -----
 export const setPage = (page: Page) => set({ page });
+export const openPlayer = (player: number | null) => set({ player });
+/** the members of an alliance, on the Members page */
+export function openAlliance(ally: string) { writeStored('health', { ...readStored<object | null>('health', null), ally }); set({ page: 'members' }); }
 export const toggleRegion = (r: number) => set(s => ({ highlighted: s.highlighted.includes(r) ? s.highlighted.filter(x => x !== r) : [...s.highlighted, r] }));
 export const requestView = (viewReq: ViewRequest) => set({ viewReq });
 /** open the map on a village, with a ring around it */

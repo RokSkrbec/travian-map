@@ -3,6 +3,7 @@ import {
   ActionIcon, Alert, AppShell, Box, Burger, Button, Center, Group, Image, Loader, MantineProvider, Menu, ScrollArea, Select, Stack, Tabs, Text,
   Tooltip, localStorageColorSchemeManager, useComputedColorScheme, useMantineColorScheme,
 } from '@mantine/core';
+import { useViewportSize } from '@mantine/hooks';
 import { ModalsProvider } from '@mantine/modals';
 import { Notifications } from '@mantine/notifications';
 import { IconChevronLeft, IconDownload, IconLink, IconMoon, IconSettings, IconSun, IconUpload } from '@tabler/icons-react';
@@ -13,6 +14,8 @@ import { ClearReminders } from '../reminders/ClearReminders';
 import { useReminders } from '../reminders/local';
 import { attackLink } from '../features/attacks/state';
 import { farmsUrlParams, useFarmSettings } from '../features/farms/settings';
+import { PANEL_W, PlayerPanel } from '../features/player/PlayerPanel';
+import { Search, SearchButton } from '../features/search/Search';
 import { usePlanRenames } from '../features/plans/renames';
 import { loadPlan } from '../features/plans/github';
 import { currentVillage, pickVillage } from '../features/village/open';
@@ -140,13 +143,16 @@ function Shell({ phone }: { phone: boolean }) {
     if (page === 'attacks') { const l = attackLink(); if (l) copyText(l, 'Plan link copied'); return; }
     syncUrl(); copyText(location.href, 'Link copied');
   };
+  // the page makes room for the player panel when enough stays free beside it; otherwise the panel covers part of it
+  const { width } = useViewportSize(), player = useApp(s => s.player), side = useApp(s => s.panel);
+  const free = width - (menu.wide ? 232 : 57) - PANEL_W, room = !phone && player != null && free >= (page === 'map' ? 570 + (side === 'res' ? 520 : side ? 360 : 0) : 560);
   const View = page === 'map' || page === 'home' ? null : VIEW[page], tabs = entryOf(page)?.pages ?? [];
 
   return (
     <AppShell header={{ height: 52 }} navbar={phone ? undefined : { width: menu.wide ? 232 : 57, breakpoint: 0 }} padding={0} transitionDuration={0}>
       <AppShell.Header><Header phone={phone} onCopy={copyLink} menu={{ wide: menu.wide, toggle: () => setMenu(m => ({ ...m, wide: !m.wide })) }} /></AppShell.Header>
       {!phone && <AppShell.Navbar aria-label="Main menu"><NavTree menu={menu} setMenu={setMenu} /></AppShell.Navbar>}
-      <AppShell.Main h="100dvh" style={{ display: 'flex', flexDirection: 'column' }}>
+      <AppShell.Main h="100dvh" style={{ display: 'flex', flexDirection: 'column', ...(room ? { paddingInlineEnd: PANEL_W } : {}) }}>
         {/* the map stays mounted so it keeps its view; the tools mount while open */}
         {!phone && <Box style={{ flex: 1, minHeight: 0, display: page === 'map' ? 'block' : 'none' }}><MapView onDrawn={syncSoon} /></Box>}
         {page !== 'map' && (
@@ -159,6 +165,7 @@ function Shell({ phone }: { phone: boolean }) {
           </ScrollArea>
         )}
       </AppShell.Main>
+      {!phone && <><Search /><PlayerPanel /></>}
     </AppShell>
   );
 }
@@ -196,6 +203,7 @@ function Header({ worlds, onCopy, phone, menu }: { worlds?: WorldInfo[]; onCopy?
       </Group>
       {worldPick}
       <Group gap={6} ml="auto" wrap="nowrap">
+        {onCopy && <SearchButton />}
         <ThemeToggle />
         {onCopy && (
           <Tooltip label={page === 'attacks' ? 'Copy a link to this attack plan' : 'Copy a link to exactly this view: position, zoom, filters, highlighted regions, overlay, open panel and page'} multiline maw={300}>

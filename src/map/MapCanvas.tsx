@@ -1,9 +1,9 @@
-// The map itself: a canvas that fills its box. Scroll to zoom, drag to pan, click a region to highlight it,
+// The map itself: a canvas that fills its box. Scroll to zoom, drag to pan, click a region to highlight it or (zoomed in) a village for its player,
 // hover for details. Other tabs move it through view requests in the store.
 import { Box, Paper, Text } from '@mantine/core';
 import { useComputedColorScheme } from '@mantine/core';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CMP, toggleRegion, useApp } from '../app/store';
+import { CMP, openPlayer, toggleRegion, useApp } from '../app/store';
 import type { Village } from '../data/world';
 import { tileOf, useWorld, type WorldIndex } from '../data/worldIndex';
 import { fmt } from '../lib/format';
@@ -16,6 +16,8 @@ import { useMapContext, type MapData } from './useMapData';
 
 /** the map centre and zoom as last drawn ("x,y,z"), for links */
 export const lastView = { current: '' };
+/** zoomed in this far, a click on a village opens its player; before that it's too easy to hit one by accident */
+const VILLAGE_ZOOM = 6;
 const TYPE = { normal: 'Village', capital: 'Capital', city: 'City' };
 
 interface Props { layers: MapLayer[]; onDrawn: () => void }
@@ -107,7 +109,7 @@ export function MapCanvas({ layers, onDrawn }: Props) {
     };
     const down = (e: MouseEvent) => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, ox: view.current.ox, oy: view.current.oy }; moved = false; box.style.cursor = 'grabbing'; };
     const up = (e: MouseEvent) => {
-      if (drag && !moved && e.target === cv) { const [px, py] = rel(e), t = tileAt(px, py); if (t && t.r >= 0) toggleRegion(t.r); }
+      if (drag && !moved && e.target === cv) { const [px, py] = rel(e), t = tileAt(px, py); const v = t && view.current.scale >= VILLAGE_ZOOM ? dataRef.current.mvAt.get(tileOf(t.x, t.y)) : undefined; if (v && v.pid !== 1) openPlayer(v.pid); else if (t && t.r >= 0) toggleRegion(t.r); }
       drag = null; box.style.cursor = '';
     };
     const move = (e: MouseEvent) => {

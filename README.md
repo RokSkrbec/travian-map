@@ -19,6 +19,14 @@ The menu on the left is a tree; the button at the top left folds it to icons, an
 
 Every page has its own address (`#supply`, `#members` …), and the browser's Back button returns to the page before. Links from before the menu (`#dashboard`, `#builder`, `#recruit`, map links without a name) still work.
 
+## Search and the player panel
+
+**⌘K** (Ctrl+K on Windows and Linux), or Search at the top, opens the search from any page. It finds players, alliances, villages, regions, coordinates (`12|-39`), your own villages and the pages themselves, also by older or other names (`potential farms`, `backup`). Arrow keys choose, Enter opens. Old alliance names that TravAtlas knows lead to the present one.
+
+A click on a player's name, in any list or in Attack timing, opens the **player panel** beside the page; so does a click on a village on the zoomed-in map. It shows the player's rank, alliance and villages, their population day by day, whether they are growing, and what happened: villages founded, conquered, lost or destroyed, population drops of 10% or more in a village, likely punishments, a new alliance or name. It starts with the last 8 days; one click loads all saved ones. A click elsewhere on the row still does what it did before.
+
+The search and the panel are not on phones, which show only Home.
+
 ## My account
 
 Set once per game world, under Settings, and used by every tool:

@@ -17,6 +17,7 @@ import { dayOf } from '../../lib/days';
 import { fmt, xyKey } from '../../lib/format';
 import { parseXY } from '../../lib/xy';
 import { tribeName } from '../../map/colors';
+import { linked, PlayerLink } from '../player/PlayerLink';
 import { useAccount } from '../account/account';
 import { ADV, ST, idleOf, parseFarmLists, playerIdle, raidOf, type Advice, type FarmLists, type Status } from './model';
 import { setFarm, useFarmSettings } from './settings';
@@ -88,7 +89,7 @@ function PotentialFarms({ w, H, HL, s, from, pl, flAt }: Ctx) {
   const cols: Column<FarmRow>[] = [
     distCol(), { key: 'vname', title: 'Village', cut: true }, xyCol(w),
     { key: 'fl', title: 'Farm list', tip: 'Which of your pasted farm lists has this village', render: r => (r.fl ? <Tag c="green">{r.fl}</Tag> : '') },
-    { key: 'region', title: 'Region', cut: true }, { key: 'player', title: 'Player', cut: true }, { key: 'ally', title: 'Alliance', cut: true }, { key: 'tribe', title: 'Tribe' },
+    { key: 'region', title: 'Region', cut: true }, linked<FarmRow>({ key: 'player', title: 'Player', cut: true }), { key: 'ally', title: 'Alliance', cut: true }, { key: 'tribe', title: 'Tribe' },
     { key: 'pop', title: 'Pop', num: true },
     { key: 'idle', title: 'Idle', tip: 'Days without population growth', num: true, value: r => r.idle + (r.atLeast ? 0.5 : 0), render: r => `${r.atLeast ? '≥ ' : ''}${r.idle} d`, text: r => (r.atLeast ? '>=' : '') + r.idle },
     ...dayCols<FarmRow>(H, HL - minIdle),
@@ -154,7 +155,7 @@ function MyFarms({ w, H, HL, s, from, pl, lists, setLists }: Ctx & { lists: Farm
   const cols: Column<MyRow>[] = [
     { key: 'list', title: 'Farm list', cut: true },
     { key: 'st', title: 'Status', value: r => Object.keys(ST).indexOf(r.st), text: r => ST[r.st][0], render: r => <Tag c={ST[r.st][1]} tip={ST[r.st][2]}>{ST[r.st][0]}</Tag> },
-    { key: 'vname', title: 'Village', cut: true }, xyCol(w), { key: 'player', title: 'Player', cut: true }, { key: 'ally', title: 'Alliance', cut: true },
+    { key: 'vname', title: 'Village', cut: true }, xyCol(w), linked({ key: 'player', title: 'Player', cut: true }), { key: 'ally', title: 'Alliance', cut: true },
     { key: 'dist', title: 'Dist.', num: true, tip: "Distance from the farm list's village, as Travian shows it", render: r => r.dist.toFixed(1) },
     { key: 'pop', title: 'Pop', num: true },
     { key: 't', title: 'Raided', tip: 'Time of the last raid (server time) when you pasted the list', value: r => r.t ?? '' },
@@ -275,11 +276,11 @@ function Changes({ w, H, HL, s, from, flAt }: Ctx) {
   const xy = xyCol<CRow>(w), dc = distCol<CRow>('Fields from your village (From, under Potential farms)');
   const flc: Column<CRow> = { key: 'fl', title: 'Farm list', tip: 'Which of your pasted farm lists has this village', render: r => (r.fl ? <Tag c="green">{r.fl}</Tag> : '') };
   const date = (title = 'Day'): Column<CRow> => ({ key: 'date', title, value: r => r.day, render: r => r.date, text: r => r.date, descFirst: true });
-  const c = (key: string, title: string, more: Partial<Column<CRow>> = {}): Column<CRow> => ({ key, title, cut: ['vname', 'player', 'ally', 'region'].includes(key), ...more });
+  const c = (key: string, title: string, more: Partial<Column<CRow>> = {}): Column<CRow> => ({ key, title, cut: ['vname', 'player', 'ally', 'region'].includes(key), ...more, ...(key === 'player' ? { render: r => <PlayerLink name={r.player} /> } : {}) });
   const allyTxt = (t: string | number) => (t ? `[${t}]` : <Text span fz="xs" c="dimmed">none</Text>);
   const COLS: Record<CType, Column<CRow>[]> = {
     new: [date(), c('vname', 'Village', { render: r => <>{r.vname}{r.extra ? <> <Tag c="green">new player</Tag></> : null}</> }), xy, dc, flc, c('region', 'Region'), c('player', 'Player'), c('ally', 'Alliance'), c('tribe', 'Tribe'), c('pop', 'Pop', { num: true })],
-    conq: [date(), c('vname', 'Village'), xy, dc, flc, c('region', 'Region'), c('extra', 'From'), c('player', 'To'), c('ally', 'Alliance'), c('pop', 'Pop', { num: true })],
+    conq: [date(), c('vname', 'Village'), xy, dc, flc, c('region', 'Region'), c('extra', 'From', { render: r => <PlayerLink name={String(r.extra).replace(/ \[[^\]]*\]$/, '')} label={String(r.extra)} /> }), c('player', 'To'), c('ally', 'Alliance'), c('pop', 'Pop', { num: true })],
     gone: [date(), c('vname', 'Village', { render: r => <>{r.vname}{r.extra ? <> <Tag c="gray">player gone</Tag></> : null}</> }), xy, dc, flc, c('region', 'Region'), c('player', 'Player'), c('ally', 'Alliance'), c('pop', 'Last pop', { num: true })],
     drop: [date('Last drop'), c('vname', 'Village'), xy, dc, flc, c('region', 'Region'), c('player', 'Player'), c('ally', 'Alliance'), c('pop', 'Pop', { num: true }),
       c('extra', 'Lost', { num: true, render: r => <Text span fz="xs" c="red">−{fmt(+r.extra)}</Text> }), c('pct', '%', { num: true, render: r => `${r.pct}%` }), ...dayCols<CRow>(H, HL - since)],
