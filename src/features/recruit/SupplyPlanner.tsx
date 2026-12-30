@@ -1,17 +1,18 @@
 // Supply planner screen: can the account keep its training queues running, which village is short of what, and what to send.
-import { ActionIcon, Alert, Badge, Button, Card, Checkbox, Collapse, Group, NumberInput, Popover, Select, SimpleGrid, Stack, Switch, Table, Text, Title } from '@mantine/core';
+import { ActionIcon, Alert, Badge, Button, Card, Checkbox, Group, NumberInput, Popover, Select, SimpleGrid, Stack, Switch, Table, Text, Title } from '@mantine/core';
 import { IconPencil, IconTruckDelivery } from '@tabler/icons-react';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { set } from '../../app/store';
 import { Page } from '../../components/Page';
 import { readStored, useStored } from '../../data/storage';
+import { bonusText, useAccount } from '../account/account';
 import { useWorld } from '../../data/worldIndex';
 import { fmt, hms } from '../../lib/format';
 import type { Queue } from '../builder/plan';
 import { editBuilder, loadBuilder } from '../builder/state';
 import { queuesOf } from '../dashboard/model';
 import { loadTrade } from '../trade/model';
-import { ARTIFACTS, HELMETS, PLACE_NAME, RES_NAMES, tribeOf, type Place, type Res4 } from './model';
+import { PLACE_NAME, RES_NAMES, tribeOf, type Place, type Res4 } from './model';
 import { CropCard } from './CropCard';
 import { covered, isPlace, kindOf, planSupply, type QueueCost, type Send, loadSupply, type SupplySettings, type VPlan, type VSupply } from './supply';
 
@@ -20,7 +21,6 @@ const PLACES = Object.keys(PLACE_NAME) as Place[];
 const sum = (r: Res4) => r[0] + r[1] + r[2] + r[3], n0 = (n: number) => fmt(Math.round(n) || 0);
 const signed = (n: number) => `${Math.round(n) > 0 ? '+' : Math.round(n) < 0 ? '−' : ''}${fmt(Math.abs(Math.round(n)))}`;
 const pct = (x: number) => `${Math.floor(x * 100 + 1e-9)}%`;
-const helmets = HELMETS.map(h => ({ value: String(h), label: h ? `${h}% faster` : 'None' }));
 const shortOf = (r: Res4) => RES_NAMES.flatMap((n, k) => (r[k] <= -1 ? [`${n0(-r[k])} ${n.toLowerCase()}`] : []));
 
 export function SupplyPage() {
@@ -33,39 +33,27 @@ export function SupplyPage() {
 }
 
 function SupplyPlanner({ s, setS }: { s: SupplySettings; setS: (f: (o: SupplySettings) => SupplySettings) => void }) {
-  const w = useWorld(), speed = w.info.speed || 1, [st] = useStored('builder', loadBuilder), [trd] = useStored('trade', loadTrade), [more, setMore] = useState(false);
-  const pid = readStored<{ pid?: number } | null>('watch', null)?.pid;
+  const w = useWorld(), speed = w.info.speed || 1, [st] = useStored('builder', loadBuilder), [trd] = useStored('trade', loadTrade);
+  const pid = useAccount().pid ?? undefined;
   const plan = useMemo(() => planSupply(st.v, s, w.villages, trd, speed, pid), [st, s, w, trd, speed, pid]);
   const up = (p: Partial<SupplySettings>) => setS(o => ({ ...o, ...p }));
   const edit = (id: string, f: (v: VSupply) => VSupply) => setS(o => ({ ...o, v: { ...o.v, [id]: f(o.v[id] ?? {}) } }));
 
   if (readStored<unknown>('builder', null) == null) return (
     <Alert title="No villages yet">
-      <Text fz="sm" mb="sm">This view works with the villages in the build plans: their role, military buildings and resource fields. Add them there first.</Text>
-      <Button size="xs" onClick={() => set({ page: 'build' })}>Open the build plans</Button>
+      <Text fz="sm" mb="sm">This view works with the villages in the build plans: their role, military buildings and resource fields. Add them under My account first.</Text>
+      <Button size="xs" onClick={() => set({ page: 'account' })}>Add my villages</Button>
     </Alert>
   );
-  const training = plan.list.filter(p => p.queues.length), rest = plan.list.filter(p => !p.queues.length), names = st.v.map(v => ({ value: v.id, label: v.name }));
+  const training = plan.list.filter(p => p.queues.length), rest = plan.list.filter(p => !p.queues.length);
   const hasRoutes = Object.keys(trd.v).length > 0;
   return <>
     <Card withBorder>
       <Group gap="lg" wrap="wrap">
-        <Switch size="sm" label="+25% production bonus is on" checked={s.gold} onChange={e => up({ gold: e.currentTarget.checked })} title="The gold bonus, for all four resources. Only changes the estimates, not what you typed in" />
         <Switch size="sm" label="Count my trade routes" checked={s.routes && hasRoutes} disabled={!hasRoutes} onChange={e => up({ routes: e.currentTarget.checked })} title={hasRoutes ? 'The routes saved under Trade routes that are switched on' : 'No routes are saved under Trade routes'} />
-        <Button size="compact-sm" variant="subtle" onClick={() => setMore(x => !x)} aria-expanded={more}>{more ? 'Hide' : 'Helmet, artifact, alliance bonus'}</Button>
+        <Text fz="sm">Bonuses: {bonusText(s, id => st.v.find(v => v.id === id)?.name)}{s.gold && ' · +25% production'}</Text>
+        <Button size="compact-sm" variant="subtle" onClick={() => set({ page: 'account' })}>Change in My account</Button>
       </Group>
-      <Collapse expanded={more}>
-        <Group gap="sm" align="flex-end" mt="sm">
-          <Select size="xs" w={180} label="Hero with helmet in" clearable placeholder="Nowhere" data={names} value={s.helm.at || null} onChange={at => up({ helm: { ...s.helm, at: at ?? '' } })} />
-          {s.helm.at && <>
-            <Select size="xs" w={130} label="Barracks helmet" allowDeselect={false} data={helmets} value={String(s.helm.inf)} onChange={x => up({ helm: { ...s.helm, inf: +(x ?? 0) } })} />
-            <Select size="xs" w={130} label="Stable helmet" allowDeselect={false} data={helmets} value={String(s.helm.cav)} onChange={x => up({ helm: { ...s.helm, cav: +(x ?? 0) } })} />
-          </>}
-          <Select size="xs" w={240} label="Trainer's Talent artifact" allowDeselect={false} data={ARTIFACTS.map(a => ({ value: String(a.v), label: a.label }))} value={String(s.art)} onChange={x => up({ art: +(x ?? 1) })} />
-          {s.art < 1 && <Select size="xs" w={180} label="Artifact works in" clearable placeholder="All villages" data={names} value={s.artAt || null} onChange={x => up({ artAt: x ?? '' })} />}
-          <Select size="xs" w={170} label="Alliance recruitment" allowDeselect={false} data={[0, 1, 2, 3, 4, 5].map(l => ({ value: String(l), label: l ? `Level ${l} (${2 * l}% faster)` : 'None' }))} value={String(s.ally)} onChange={x => up({ ally: +(x ?? 0) })} />
-        </Group>
-      </Collapse>
     </Card>
 
     {!training.length ? <Alert title="No queues to keep full">Pick them with the pencil on a village below. Offence and defence villages get theirs on their own once their military buildings are set in the build plans.</Alert> : <>

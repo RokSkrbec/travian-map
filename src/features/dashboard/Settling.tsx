@@ -5,7 +5,8 @@ import { IconCheck, IconClock, IconX } from '@tabler/icons-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { gotoXY } from '../../app/store';
 import { XYInput } from '../../components/XYInput';
-import { readStored, useStored, writeStored } from '../../data/storage';
+import { useStored, writeStored } from '../../data/storage';
+import { useAccount } from '../account/account';
 import { useWorld } from '../../data/worldIndex';
 import { dist, fmt, hms, pad, plural } from '../../lib/format';
 import { onMap } from '../../lib/xy';
@@ -38,7 +39,7 @@ export function Settling({ st, phone }: { st: BState; phone: boolean }) {
   const w = useWorld(), speed = w.info.speed || 1, [s, setS] = useStored('settle', loadSettle), [cp] = useStored('cp', loadCp), [stocks] = useStored('stock', loadStocks), [sup] = useStored('supply', loadSupply), [trd] = useStored('trade', loadTrade);
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(t); }, []);
-  const pid = readStored<{ pid?: number } | null>('watch', null)?.pid, where = useMemo(() => placeVillages(st.v, w.villages, trd, pid), [st, w, trd, pid]);
+  const pid = useAccount().pid ?? undefined, where = useMemo(() => placeVillages(st.v, w.villages, trd, pid), [st, w, trd, pid]);
   const all = useMemo(() => st.v.map(v => {
     const est = estimate(v, speed, sup.gold, where.get(v.id)?.pop ?? 0), make = est.map((n, k) => sup.v[v.id]?.prod?.[k] ?? n), f = freshStock(stocks[v.id], now), cap = capOf(v, stocks[v.id]);
     return prepare(v, s, speed, f && f.res.map((n, k) => (n == null ? null : Math.max(0, Math.min(cap[k], n + (make[k] * (now - f.at)) / 36e5)))), make);

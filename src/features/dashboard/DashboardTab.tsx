@@ -1,16 +1,17 @@
 // Home, the Dashboard: the planned villages at a glance. Next builds, the queues to keep full and the
 // celebration timers. Everything here edits the same saved villages as the builder.
 import {
-  ActionIcon, Alert, Badge, Button, Card, Checkbox, CloseButton, Group, NumberInput, Popover, Select, SimpleGrid, Stack, Table, Text, TextInput, Title, Tooltip,
+  ActionIcon, Alert, Badge, Button, Card, Checkbox, CloseButton, Group, NumberInput, Popover, Select, SimpleGrid, Stack, Table, Text, TextInput, Title, Tooltip, UnstyledButton,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconConfetti, IconPencil, IconStar, IconStarFilled } from '@tabler/icons-react';
+import { IconChevronRight, IconConfetti, IconPencil, IconStar, IconStarFilled } from '@tabler/icons-react';
 import { useEffect, useMemo, useState } from 'react';
 import { set } from '../../app/store';
 import { useWorld } from '../../data/worldIndex';
 import { readStored, useStored } from '../../data/storage';
 import { ago, fmt, hms, pad } from '../../lib/format';
 import { useSync } from '../../reminders/sync';
+import { useAccount } from '../account/account';
 import { applyStep, cpDay, type BVillage, type Queue, type Role, type Step } from '../builder/plan';
 import { editBuilder, loadBuilder } from '../builder/state';
 import { StepText } from '../builder/StepText';
@@ -196,8 +197,15 @@ function NoVillagesPhone() {
   );
 }
 
+/** only until the player is picked, for those who added their villages by hand */
+const AccountLine = () => (
+  <UnstyledButton className="hover-row home-line" onClick={() => set({ page: 'account' })}>
+    <Text fw={600} w={210} style={{ flex: 'none' }}>My account</Text><Text fz="sm" style={{ flex: '1 1 240px' }}>Pick your player once, and every tool knows your villages and alliance</Text>
+    <Group gap={4} c="dimmed" wrap="nowrap"><Text fz="xs">My account</Text><IconChevronRight size={14} /></Group>
+  </UnstyledButton>);
+
 export function DashboardTab({ phone }: { phone: boolean }) {
-  const sync = useSync(), [st] = useStored('builder', loadBuilder), saved = readStored<unknown>('builder', null) != null;
+  const me = useAccount(), sync = useSync(), [st] = useStored('builder', loadBuilder), saved = readStored<unknown>('builder', null) != null;
   const extra = (v: BVillage) => extraOf(st, v), starred = st.v.filter(v => v.star), main = starred.length ? starred : st.v, rest = starred.length ? st.v.filter(v => !v.star) : [];
   const tools = <>
     <GoingAway st={st} />
@@ -222,7 +230,7 @@ export function DashboardTab({ phone }: { phone: boolean }) {
         {/* the phone has no other pages, so everything unfolds here */}
         {phone ? <Cards>{villages}{tools}</Cards> : <>
           <Cards>{villages}</Cards>
-          <Card withBorder p={0}><SectionLook look="line">{tools}</SectionLook></Card>
+          <Card withBorder p={0}><SectionLook look="line">{tools}</SectionLook>{me.pid == null && <AccountLine />}</Card>
         </>}
       </>}
     </Stack>

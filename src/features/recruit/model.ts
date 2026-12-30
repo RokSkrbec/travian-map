@@ -62,15 +62,17 @@ export interface RecruitSettings {
   helmInf: number; helmCav: number;       // hero helmet: % faster in barracks / stable
   art: number;                            // Trainer's Talent artifact: time multiplier
   ally: number;                           // alliance recruitment bonus level 0–5 (2% each)
+  own: boolean;                           // use the helmets, artifact and alliance bonus of My account instead of these
   period: Period;
   rows: { id: string; unit: number; place: Place; share: number }[];   // share: % of that building's time
 }
 export const DEFAULT: RecruitSettings = {
-  tribe: 1, lv: { b: 20, s: 20, w: 20, gb: 20, gs: 20 }, gb: false, gs: false, helmInf: 0, helmCav: 0, art: 1, ally: 0, period: '24h', rows: [],
+  tribe: 1, lv: { b: 20, s: 20, w: 20, gb: 20, gs: 20 }, gb: false, gs: false, helmInf: 0, helmCav: 0, art: 1, ally: 0, own: true, period: '24h', rows: [],
 };
 export function normSettings(raw: unknown): RecruitSettings {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Partial<RecruitSettings>, s = { ...DEFAULT, ...o, lv: { ...DEFAULT.lv, ...o.lv } };
   const t = tribeOf(s.tribe);
+  if (o.own == null) s.own = !(s.helmInf || s.helmCav || s.art !== 1 || s.ally);   // bonuses picked here before stay
   s.tribe = t.id;
   s.rows = (Array.isArray(o.rows) ? o.rows : []).filter(r => t.units[r.unit] && r.place in PLACE_NAME);
   if (!PERIODS.some(p => p.v === s.period)) s.period = DEFAULT.period;

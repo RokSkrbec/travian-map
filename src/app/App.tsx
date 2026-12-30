@@ -46,6 +46,7 @@ const VIEW: Record<Exclude<Page, 'map' | 'home'>, LazyExoticComponent<ComponentT
   neighbours: lazy(() => import('../features/farms/NeighbourWatch').then(m => ({ default: m.NeighbourWatch }))),
   punish: lazy(() => import('../features/farms/Punishments').then(m => ({ default: m.Punishments }))),
   changes: lazy(() => farmPages().then(m => ({ default: m.AllChanges }))),
+  account: lazy(() => import('../features/account/AccountPage').then(m => ({ default: m.AccountPage }))),
   reminders: lazy(() => settings().then(m => ({ default: m.RemindersPage }))),
   backup: lazy(() => settings().then(m => ({ default: m.BackupPage }))),
 };

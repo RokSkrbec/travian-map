@@ -15,8 +15,8 @@ function WithVillages({ title, children }: { title: string; children: (st: BStat
   if (readStored<unknown>('builder', null) != null) return children(st);
   return (
     <Stack gap="md" p="md" maw={1200} mx="auto"><Title order={2}>{title}</Title>
-      <Alert title="No villages yet"><Text fz="sm" mb="sm">This works with the villages in your build plans. Add them there first.</Text>
-        <Button onClick={() => setPage('build')}>Add my villages</Button></Alert></Stack>);
+      <Alert title="No villages yet"><Text fz="sm" mb="sm">This works with the villages in your build plans. Add them under My account first.</Text>
+        <Button onClick={() => setPage('account')}>Add my villages</Button></Alert></Stack>);
 }
 export const AwayPage = () => <WithVillages title="Going away?">{st => <SectionLook look="page"><GoingAway st={st} /></SectionLook>}</WithVillages>;
 export const CulturePage = () => (

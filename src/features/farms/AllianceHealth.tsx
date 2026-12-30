@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react';
 import { useApp } from '../../app/store';
 import { Page } from '../../components/Page';
 import { DataTable, type Column, type Sort } from '../../components/DataTable';
-import { readStored, useStored } from '../../data/storage';
+import { useStored } from '../../data/storage';
+import { useAccount } from '../account/account';
 import { useWorld } from '../../data/worldIndex';
 import { dayOf } from '../../lib/days';
 import { fmt, plural, xyKey } from '../../lib/format';
@@ -12,7 +13,7 @@ import { FLAGS, IDLE_DAYS, healthOf, type AllyHealth, type Flag, type Member } f
 import { playerIdle } from './model';
 import { CopyBtn, Tag, markXY, openRow } from './shared';
 
-/** ally: null = not chosen yet (your own when Neighbour watch knows your player), '' = all alliances · days: how far back, 0 = all saved days */
+/** ally: null = not chosen yet (your own once My account knows your player), '' = all alliances · days: how far back, 0 = all saved days */
 interface HealthState { ally: string | null; days: number }
 const load = (raw: unknown): HealthState => ({ ally: null, days: 0, ...(raw as Partial<HealthState> | null) });
 const ALL = Object.keys(FLAGS) as Flag[];
@@ -27,7 +28,7 @@ export function AllianceHealth() {
   const [s, setS] = useStored('health', load), [only, setOnly] = useState<Flag | null>(null);
   const [aSort, setASort] = useState<Sort>({ key: 'pop', dir: -1 }), [mSort, setMSort] = useState<Sort>({ key: 'flags', dir: 1 });
   const since = Math.max(0, s.days ? HL - s.days : 0), h = useMemo(() => (HL < 1 ? null : healthOf(w, pl, since)), [w, pl, since, HL, renVer]); // eslint-disable-line react-hooks/exhaustive-deps
-  const mine = useMemo(() => { const pid = readStored<{ pid?: number } | null>('watch', null)?.pid; return pid == null ? '' : w.villages.find(v => v.pid === pid)?.ally ?? ''; }, [w]);
+  const mine = useAccount().ally;
   const want = w.allyCanon(s.ally ?? mine), one = h?.allies.find(a => a.tag === want), members = useMemo(() => (h && one ? h.membersOf(one.tag) : []), [h, one]);
   const pick = (ally: string) => { setOnly(null); setS(o => ({ ...o, ally })); };
 
