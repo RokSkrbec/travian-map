@@ -69,7 +69,7 @@ function Villages({ me, st }: { me: Account; st: BState }) {
     <Card withBorder>
       <Group justify="space-between" align="flex-start">
         <div><Title order={3} fz="lg">Villages</Title>
-          <Text fz="sm">{missing.length ? `${plural(missing.length, 'village')} without a build plan. Home, Supply and crop and the other tools work with the villages that have one.` : 'All your villages have a build plan.'}</Text></div>
+          <Text fz="sm">{missing.length ? `${plural(missing.length, 'village')} without a build plan. Home, Training supply and the other pages work with the villages that have one.` : 'All your villages have a build plan.'}</Text></div>
         {missing.length > 0 && <Button size="sm" leftSection={<IconPlus size={16} />} onClick={() => add(missing)}>{missing.length === me.villages.length ? 'Add all villages' : `Add the ${missing.length} missing`}</Button>}
       </Group>
       <Table.ScrollContainer minWidth={560} mt="xs">
@@ -99,7 +99,7 @@ function Bonuses({ st }: { st: BState }) {
   return (
     <Card withBorder>
       <Title order={3} fz="lg">Bonuses</Title>
-      <Text fz="sm" mb="sm">Used for training times and production in Troops, Supply and crop, and Going away.</Text>
+      <Text fz="sm" mb="sm">Used for training times and production in Training supply, Crop forecast, Going away and the Troop calculator.</Text>
       <Switch size="sm" label="+25% production bonus is on" checked={s.gold} onChange={e => up({ gold: e.currentTarget.checked })} title="The gold bonus, for all four resources. Only changes the estimates, not what you typed in" />
       <Group gap="sm" align="flex-end" mt="md">
         <Select size="xs" w={200} label="Hero with training helmet in" clearable placeholder={names.length ? 'Nowhere' : 'Add a village first'} disabled={!names.length} data={names} value={s.helm.at || null} onChange={at => helm({ at: at ?? '' })} />

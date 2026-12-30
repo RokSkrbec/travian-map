@@ -30,7 +30,7 @@ function rebalance(rows: RecruitSettings['rows'], place: Place) {
 }
 
 export const TroopsPage = () => (
-  <Page title="Troops" note="how many troops your buildings train in a period, and what it costs · kept in this browser only" maw={1500}><Stack gap="md"><Planner /></Stack></Page>
+  <Page title="Troop calculator" note="how many troops a set of buildings trains in a period, and what it costs · kept in this browser only" maw={1500}><Stack gap="md"><Planner /></Stack></Page>
 );
 
 function Planner() {

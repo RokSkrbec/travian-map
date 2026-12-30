@@ -1,4 +1,4 @@
-// The Dashboard's tools as pages of their own, under My villages.
+// Home's tools as pages of their own, under My villages.
 import { Alert, Button, Stack, Text, Title } from '@mantine/core';
 import type { ReactNode } from 'react';
 import { setPage } from '../../app/store';

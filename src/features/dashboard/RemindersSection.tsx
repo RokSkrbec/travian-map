@@ -22,7 +22,7 @@ function Reminders({ phone }: { phone: boolean }) {
         {d.remind && <Group gap={6}><NumberInput size="xs" w={64} min={0} max={120} aria-label="Minutes before the end" value={d.lead} onChange={x => { const lead = Math.max(0, Math.min(120, Math.round(+x || 0))); setD(s => ({ ...s, lead })); }} /><Text fz="sm">min before</Text></Group>}</Group>
       {sw('work', 'Building is done')}
       {sw('train', 'Troop queue is empty')}
-      <Text fz="xs" c="dimmed">Attack sends are ticked in the schedule under Alliance, Attack timing{phone ? ' on the computer' : ''}.</Text>
+      <Text fz="xs" c="dimmed">Attack sends are ticked in the schedule under Tools, Attack timing{phone ? ' on the computer' : ''}.</Text>
       {phone ? <Text fz="sm" c="dimmed">Notifications for this phone are turned on and tested under Timers.</Text> : <>
       <Group gap="xs"><Button variant="default" onClick={() => { testHere().then(setOut); }}>{perm === 'default' ? 'Turn on notifications' : 'Test on this computer'}</Button>
         <Text fz="xs" c="dimmed">{perm === 'granted' ? 'banner, sound and system notification' : perm === 'denied' ? 'banner and sound only: notifications are blocked for this site' : 'banner and sound'} while TravAtlas is open</Text></Group>
