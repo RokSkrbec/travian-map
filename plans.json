@@ -45,6 +45,7 @@
         "Memphis",
         "Mogontiacum",
         "Petra",
+        "Theodosia",
         "Treverorum"
       ],
       "planned": [],
@@ -60,6 +61,7 @@
         "Ancyra",
         "Apollonia",
         "Athens",
+        "Bastarnae",
         "Cyrene",
         "Delphi",
         "Epidaurum",
@@ -125,8 +127,20 @@
       "notes": ""
     }
   ],
-  "auto": "2026-12-29",
+  "auto": "2026-12-30",
   "changes": [
+    {
+      "day": "2026-12-30",
+      "region": "Bastarnae",
+      "from": "",
+      "to": "NEFES"
+    },
+    {
+      "day": "2026-12-30",
+      "region": "Theodosia",
+      "from": "",
+      "to": "BU-UN"
+    },
     {
       "day": "2026-12-29",
       "region": "Ancyra",
