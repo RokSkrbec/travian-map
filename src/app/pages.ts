@@ -3,7 +3,7 @@ import { IconBuildingCastle, IconHome, IconMap2, IconSettings, IconShieldHalf, I
 
 export const PAGES = {
   home: 'Home', map: 'Map',
-  build: 'Build plans', troops: 'Troops', supply: 'Supply and crop', trade: 'Trade routes', away: 'Going away', culture: 'Culture and settling',
+  villages: 'All villages', village: 'Village', build: 'Build plans', troops: 'Troops', supply: 'Supply and crop', trade: 'Trade routes', away: 'Going away', culture: 'Culture and settling',
   plans: 'Region plans', front: 'Front line', members: 'Members', attacks: 'Attack timing',
   farms: 'Farm finder', farmlists: 'My farm lists', oases: 'Oases', neighbours: 'Neighbour watch', punish: 'Punishments', changes: 'All changes',
   account: 'My account', reminders: 'Phone and reminders', backup: 'Backup',
@@ -17,7 +17,7 @@ const one = (p: Page): Entry => ({ label: PAGES[p], pages: [p] });
 export const TREE: Area[] = [
   { id: 'home', label: 'Home', icon: IconHome, page: 'home' },
   { id: 'map', label: 'Map', icon: IconMap2, page: 'map' },
-  { id: 'villages', label: 'My villages', icon: IconBuildingCastle, entries: [one('build'), one('troops'), { label: 'Resources', pages: ['supply', 'trade', 'away'] }, one('culture')] },
+  { id: 'villages', label: 'My villages', icon: IconBuildingCastle, entries: [{ label: 'Villages', pages: ['villages', 'village', 'build'] }, one('troops'), { label: 'Resources', pages: ['supply', 'trade', 'away'] }, one('culture')] },
   { id: 'alliance', label: 'Alliance', icon: IconShieldHalf, entries: [one('plans'), one('front'), one('members'), one('attacks')] },
   { id: 'world', label: 'World', icon: IconWorld, entries: [{ label: 'Farms', pages: ['farms', 'farmlists'] }, one('oases'), one('neighbours'), one('punish'), one('changes')] },
   { id: 'settings', label: 'Settings', icon: IconSettings, entries: [one('account'), one('reminders'), one('backup')] },
@@ -32,3 +32,7 @@ export function pageOf(hash: string): Page | null {
   const n = hash.replace(/^#/, '').split('=')[0];
   return Object.hasOwn(PAGES, n) ? n as Page : Object.hasOwn(OLD, n) ? OLD[n] : null;
 }
+
+/** pages about the village that is open in the build plans; their address names it, so Back and a reload return to it */
+export const ofVillage = (p: Page) => p === 'village' || p === 'build';
+export const villageIn = (hash: string) => { const p = pageOf(hash); return p && ofVillage(p) ? hash.split('=')[1] ?? '' : ''; };

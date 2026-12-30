@@ -15,13 +15,15 @@ import { attackLink } from '../features/attacks/state';
 import { farmsUrlParams, useFarmSettings } from '../features/farms/settings';
 import { usePlanRenames } from '../features/plans/renames';
 import { loadPlan } from '../features/plans/github';
+import { currentVillage, pickVillage } from '../features/village/open';
+import { useStored } from '../data/storage';
 import { copyText } from '../lib/clipboard';
 import { usePhone } from '../lib/phone';
 import { lastView } from '../map/MapCanvas';
 import { MapView } from '../map/MapView';
 import { theme } from '../theme';
 import { NavTree, useMenu } from './NavTree';
-import { entryOf, pageOf, PAGES, type Page } from './pages';
+import { entryOf, ofVillage, pageOf, PAGES, villageIn, type Page } from './pages';
 import { initState, persistState, set, urlQuery, useApp } from './store';
 import { useBackup } from './useBackup';
 
@@ -30,6 +32,8 @@ const settings = () => import('./SettingsPages');
 const own = () => import('../features/dashboard/OwnPages');
 /** every page but the map, which stays mounted, and Home */
 const VIEW: Record<Exclude<Page, 'map' | 'home'>, LazyExoticComponent<ComponentType>> = {
+  villages: lazy(() => import('../features/village/VillagesPage').then(m => ({ default: m.VillagesPage }))),
+  village: lazy(() => import('../features/village/VillagePage').then(m => ({ default: m.VillagePage }))),
   build: lazy(() => import('../features/builder/BuilderTab').then(m => ({ default: m.BuilderTab }))),
   troops: lazy(() => import('../features/recruit/RecruitTab').then(m => ({ default: m.TroopsPage }))),
   supply: lazy(() => import('../features/recruit/SupplyPlanner').then(m => ({ default: m.SupplyPage }))),
@@ -77,6 +81,7 @@ function Root() {
         if (!live) return;
         const wi = indexWorld(w);
         initState(wi);
+        pickVillage(villageIn(location.hash));
         document.title = `${w.info.name} – TravAtlas`;
         setWorld(wi);
         if (wi.plans) loadPlan();
@@ -106,6 +111,8 @@ function Root() {
 /** phone: only Home, with a way back to the timers */
 function Shell({ phone }: { phone: boolean }) {
   const w = useWorldStrict(), open = useApp(s => s.page), page = phone ? 'home' : open;
+  // another village on the same page is a step of its own too
+  const [cur] = useStored('builder', currentVillage), vil = ofVillage(page) ? cur : '';
   const [menu, setMenu] = useMenu(), syncTimer = useRef(0), first = useRef(true);
   useReminders();   // they run whichever page is open
   usePlanRenames(w);   // plan alliances that were renamed since the plan was written
@@ -113,18 +120,18 @@ function Shell({ phone }: { phone: boolean }) {
   // the address bar follows the view (debounced), so a reload or a copied link keeps it
   const address = () => {
     const qs = urlQuery(w, lastView.current, farmsUrlParams), page = phone ? 'home' : useApp.getState().page;   // as it is now: this also runs from a timer
-    return location.pathname + (qs ? '?' + qs : '') + (page === 'attacks' && location.hash.startsWith('#attacks=') ? location.hash : '#' + page);
+    return location.pathname + (qs ? '?' + qs : '') + (page === 'attacks' && location.hash.startsWith('#attacks=') ? location.hash : '#' + page + (ofVillage(page) && currentVillage() ? '=' + currentVillage() : ''));
   };
   const syncUrl = () => { const url = address(); if (url !== location.pathname + location.search + location.hash) history.replaceState(null, '', url); };
   const syncSoon = () => { clearTimeout(syncTimer.current); syncTimer.current = window.setTimeout(syncUrl, 250); };
   useEffect(() => { const a = useApp.subscribe(syncSoon), b = useFarmSettings.subscribe(syncSoon); return () => { a(); b(); }; });
   // another page is a step for the browser's Back button, unless the address says it already
   useEffect(() => {
-    if (first.current || pageOf(location.hash) === page) { first.current = false; syncSoon(); return; }
+    if (first.current || (pageOf(location.hash) === page && villageIn(location.hash) === vil)) { first.current = false; syncSoon(); return; }
     history.pushState(null, '', address());
-  }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [page, vil]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const h = () => { const p = pageOf(location.hash); if (p && p !== useApp.getState().page) set({ page: p }); };
+    const h = () => { const p = pageOf(location.hash); pickVillage(villageIn(location.hash)); if (p && p !== useApp.getState().page) set({ page: p }); };
     window.addEventListener('popstate', h); window.addEventListener('hashchange', h);
     return () => { window.removeEventListener('popstate', h); window.removeEventListener('hashchange', h); };
   }, []);

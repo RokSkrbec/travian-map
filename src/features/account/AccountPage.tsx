@@ -2,7 +2,7 @@
 import { Anchor, Badge, Button, Card, Group, Select, SimpleGrid, Stack, Switch, Table, Text, Title } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useMemo } from 'react';
-import { gotoXY, set, setPage } from '../../app/store';
+import { gotoXY, setPage } from '../../app/store';
 import { Page } from '../../components/Page';
 import { PlayerPicker } from '../../components/PlayerPicker';
 import { readStored, useStored, writeStored } from '../../data/storage';
@@ -13,6 +13,7 @@ import { tribeName } from '../../map/colors';
 import type { Role } from '../builder/plan';
 import { editBuilder, loadBuilder, type BState } from '../builder/state';
 import { ARTIFACTS, HELMETS } from '../recruit/model';
+import { openVillage } from '../village/open';
 import { loadSupply, type SupplySettings } from '../recruit/supply';
 import { addPlans, guessPlayer, matchPlans, setPlayer, useAccount, type Account } from './account';
 
@@ -73,14 +74,14 @@ function Villages({ me, st }: { me: Account; st: BState }) {
       </Group>
       <Table.ScrollContainer minWidth={560} mt="xs">
         <Table verticalSpacing={6} tabularNums>
-          <Table.Thead><Table.Tr><Table.Th>Village</Table.Th><Table.Th>Coordinates</Table.Th><Table.Th ta="right">Population</Table.Th><Table.Th>Role</Table.Th><Table.Th>Build plan</Table.Th></Table.Tr></Table.Thead>
+          <Table.Thead><Table.Tr><Table.Th>Village</Table.Th><Table.Th>Coordinates</Table.Th><Table.Th ta="right">Population</Table.Th><Table.Th>Role</Table.Th><Table.Th>Plans</Table.Th></Table.Tr></Table.Thead>
           <Table.Tbody>{me.villages.map(v => { const p = at.get(v.id); return (
             <Table.Tr key={v.id}>
               <Table.Td fw={600}>{v.name}{(v.flags & 1) > 0 && <Badge size="xs" variant="light" ml={6} tt="none">capital</Badge>}</Table.Td>
               <Table.Td><Anchor component="button" fz="sm" onClick={() => gotoXY(w, v.x, v.y)} title="Show on the map">{v.x}|{v.y}</Anchor></Table.Td>
               <Table.Td ta="right">{fmt(v.pop)}</Table.Td>
               <Table.Td>{p ? <Select size="xs" w={120} allowDeselect={false} aria-label={`Role of ${v.name}`} data={ROLES} value={p.role} onChange={r => r && editBuilder(s => { const x = s.v.find(y => y.id === p.id); if (x) x.role = r as Role; })} /> : <Text fz="sm" c="dimmed">–</Text>}</Table.Td>
-              <Table.Td>{p ? <Button size="compact-sm" variant="subtle" onClick={() => { editBuilder(s => { s.cur = p.id; }); set({ page: 'build' }); }}>Open</Button>
+              <Table.Td>{p ? <Button size="compact-sm" variant="subtle" onClick={() => openVillage(p.id)}>Open</Button>
                 : <Button size="compact-sm" variant="light" onClick={() => add([v])} aria-label={`Add ${v.name}`}>Add</Button>}</Table.Td>
             </Table.Tr>); })}</Table.Tbody>
         </Table>

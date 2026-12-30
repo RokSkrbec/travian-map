@@ -10,7 +10,7 @@ import { NextVillage } from './NextVillage';
 import { Cards, SectionLook } from './Section';
 import { Settling } from './Settling';
 
-function WithVillages({ title, children }: { title: string; children: (st: BState) => ReactNode }) {
+export function WithVillages({ title, children }: { title: string; children: (st: BState) => ReactNode }) {
   const [st] = useStored('builder', loadBuilder);
   if (readStored<unknown>('builder', null) != null) return children(st);
   return (
