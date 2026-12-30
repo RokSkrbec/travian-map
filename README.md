@@ -12,7 +12,7 @@ The menu on the left is a tree; the button at the top left folds it to icons, an
 
 - **Home**: your villages at a glance, and one line per tool that opens its page. Before you have added a village it shows an example with made-up data, marked as such; nothing of it is saved.
 - **Map**
-- **My villages**: Build plans, Troops, Resources (Supply and crop, Trade routes, Going away), Culture and settling
+- **My villages**: Villages (All villages, Village, Build plans), Troops, Resources (Supply and crop, Trade routes, Going away), Culture and settling
 - **Alliance**: Region plans, Front line, Members, Attack timing (Region plans and Front line only on worlds with plans)
 - **World**: Farms (Farm finder, My farm lists), Oases, Neighbour watch, Punishments, All changes
 - **Settings**: My account, Phone and reminders, Backup
@@ -28,6 +28,14 @@ Set once per game world, under Settings, and used by every tool:
 - **Bonuses:** the +25% production bonus, the hero's training helmets, the Trainer's Talent artifact and the alliance recruitment level. Supply and crop and Going away count with them, and Troops does too unless you switch it to its own numbers to compare.
 
 It stays in this browser, like all personal data; a connected phone gets it encrypted.
+
+## Village pages
+
+**All villages** puts the villages from the build plans next to each other: how far each plan is, whether the village pays for its own training, the crop left per hour, what stops or fills up first in the next 24 hours, its trade routes and culture points. Every column sorts; a click opens the village.
+
+**Village** is one village on one page: building timers and next builds, queues, celebration, resources and troops per hour, what runs out while you are away with the stock and queue times it needs, and the trade routes that reach and leave it. It shows and edits the same data as the tools, so a change here is a change there. The arrows and the list at the top right go to another village, and Build plans opens the plan of the same one. Click a village's name on Home, in Supply and crop, Going away or My account to get here.
+
+The address names the village (`#village=…`), so Back and a reload return to it. The name in it only means something in your own browser.
 
 ## How it updates
 
@@ -108,7 +116,7 @@ The villages from the build plans at a glance, one row each (cards on narrow scr
 
 - **One line per tool:** Going away, Next village slots, Settling, Cheapest culture points and Reminders show their short answer on Home; a click opens the whole tool on its page. On a phone they fold out on the Dashboard itself.
 - **Star** the villages in focus; once one is starred, the others are folded under "Other villages".
-- **Next builds:** tick a build when it is done and the next one moves up; the message at the top has an Undo. Click a village's name to open it in the builder.
+- **Next builds:** tick a build when it is done and the next one moves up; the message at the top has an Undo. Click a village's name to open its page.
 - **Keep queued:** preset by role from the military buildings that stand (offence: barracks, stable, workshop; defence: barracks, stable); the pencil changes it.
 - **Celebration:** type the time left shown in the game (`7:30:00`, `7:30` or `7h 30m`). It counts down; after it ends, Start suggests the same length again.
 - **Building timers:** type what is being built and the time left; it counts down next to the next builds.

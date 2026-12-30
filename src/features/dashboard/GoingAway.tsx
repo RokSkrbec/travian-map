@@ -7,6 +7,8 @@ import { useWorld } from '../../data/worldIndex';
 import { ago, fmt, hms, pad, plural } from '../../lib/format';
 import type { BVillage, Queue } from '../builder/plan';
 import { editBuilder, type BState } from '../builder/state';
+import { openVillage } from '../village/open';
+import { phoneView } from '../../lib/phone';
 import { Section } from './Section';
 import { RES_NAMES, type Res4 } from '../recruit/model';
 import { isPlace, loadSupply, placeVillages } from '../recruit/supply';
@@ -14,9 +16,10 @@ import { loadTrade } from '../trade/model';
 import { capOf, freshStock, goingAway, loadStocks, type AwayVillage, type Issue, type Stocks } from './away';
 import { QUEUE_NAME, parseSpan, queuesOf } from './model';
 
-const loadAway = (raw: unknown): { h: number } => ({ h: 8, ...(raw as { h?: number } | null) });
+export const loadAway = (raw: unknown): { h: number } => ({ h: 8, ...(raw as { h?: number } | null) });
 const SHOWN = 6;
-const when = (ms: number, now: number) => { if (ms <= now + 6e4) return 'now'; const d = new Date(ms); return `${d.toDateString() === new Date(now).toDateString() ? '' : d.toLocaleString('en', { weekday: 'short' }) + ' '}${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+/** "now", "14:20", "Sat 14:20" */
+export const when = (ms: number, now: number) => { if (ms <= now + 6e4) return 'now'; const d = new Date(ms); return `${d.toDateString() === new Date(now).toDateString() ? '' : d.toLocaleString('en', { weekday: 'short' }) + ' '}${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const some = (r: (number | null)[]) => RES_NAMES.flatMap((n, k) => (r[k] ? [`${fmt(r[k]!)} ${n.toLowerCase()}`] : [])).join(', ');
 const names = (l: BVillage[]) => [...new Set(l.map(v => v.name))].join(', ');
 
@@ -33,11 +36,12 @@ function Line({ i, now, need }: { i: Issue; now: number; need: Res4 }) {
   );
 }
 
-function VillageIssues({ x, now }: { x: AwayVillage; now: number }) {
+/** plain: without the village name, on its own page */
+export function VillageIssues({ x, now, plain }: { x: AwayVillage; now: number; plain?: boolean }) {
   const cost = x.need.some(Boolean), known = x.need.every((n, k) => !n || x.have[k] != null), miss = x.need.map((n, k) => Math.max(0, n - (x.have[k] ?? n))) as Res4;
   return (
     <Stack gap={4}>
-      <Text fw={600} fz="sm">{x.v.name}</Text>
+      {!plain && (phoneView() ? <Text fw={600} fz="sm">{x.v.name}</Text> : <Button variant="transparent" size="compact-sm" px={0} style={{ alignSelf: 'flex-start' }} title="Open this village" onClick={() => openVillage(x.v.id)}>{x.v.name}</Button>)}
       {x.issues.map((i, k) => <Line key={k} i={i} now={now} need={x.need} />)}
       {cost && <Text fz="xs" c="dimmed" pl={84}>The troops cost {some(x.need)}.{miss.some(Boolean) ? <Text span inherit c="red"> You are short of {some(miss)}.</Text> : known ? ' You have that.' : ''}</Text>}
     </Stack>
@@ -68,20 +72,20 @@ export function GoingAway({ st }: { st: BState }) {
         {u.crop.length > 0 && <Text fz="xs" c="dimmed">Granary not checked, type in the crop per hour under Resources, Supply and crop: {names(u.crop)}.</Text>}
         <Button size="compact-xs" variant="subtle" style={{ alignSelf: 'flex-start' }} aria-expanded={fill} onClick={() => setFill(x => !x)}>{fill ? 'Hide the numbers' : 'Enter queue times and stock'}</Button>
       </Stack>
-      <Collapse expanded={fill}>{fill && <Fill st={st} stocks={stocks} setStocks={setStocks} now={now} />}</Collapse>
+      <Collapse expanded={fill}>{fill && <Fill list={st.v} stocks={stocks} setStocks={setStocks} now={now} />}</Collapse>
     </Section>
   );
 }
 
 /** the numbers the check needs: time left per queue that isn't known, and the stock of each village */
-function Fill({ st, stocks, setStocks, now }: { st: BState; stocks: Stocks; setStocks: (f: (s: Stocks) => Stocks) => void; now: number }) {
+export function Fill({ list, stocks, setStocks, now }: { list: BVillage[]; stocks: Stocks; setStocks: (f: (s: Stocks) => Stocks) => void; now: number }) {
   const setRes = (id: string, k: number, x: string | number) => setStocks(o => {
     const old = o[id], keep = old?.at != null && Date.now() - old.at < 30 * 6e4, res = [0, 1, 2, 3].map(i => (keep ? old?.res?.[i] ?? null : null));   // numbers from different times don't mix
     res[k] = x === '' ? null : Math.max(0, Math.round(+x) || 0);
     return { ...o, [id]: { ...old, res, at: keep ? old!.at : Date.now() } };
   });
   const setCap = (v: BVillage, k: number, x: string | number) => setStocks(o => { const cap = [0, 1].map(i => o[v.id]?.cap?.[i] ?? null); cap[k] = x === '' ? null : Math.max(0, Math.round(+x) || 0); return { ...o, [v.id]: { ...o[v.id], cap: cap.some(n => n != null) ? cap : undefined } }; });
-  const queues = st.v.flatMap(v => queuesOf(v).filter(isPlace).map(place => ({ v, place })));
+  const queues = list.flatMap(v => queuesOf(v).filter(isPlace).map(place => ({ v, place })));
   const num = (label: string, value: number | null | undefined, ph: string, f: (x: string | number) => void) => <NumberInput size="xs" miw={76} hideControls allowNegative={false} allowDecimal={false} thousandSeparator="," aria-label={label} placeholder={ph} value={value ?? ''} onChange={f} styles={{ input: { textAlign: 'right', paddingInline: 6 } }} />;
   return (
     <Stack gap="md" mt="sm">
@@ -89,7 +93,7 @@ function Fill({ st, stocks, setStocks, now }: { st: BState; stocks: Stocks; setS
       <div><Text fz="sm" fw={600}>In stock now</Text><Text fz="xs" c="dimmed" mb={4}>Production comes from Resources, Supply and crop. Change the storage sizes if you have more than one warehouse or granary.</Text>
         <Table.ScrollContainer minWidth={640}><Table fz="xs" verticalSpacing={3} horizontalSpacing={6}>
           <Table.Thead><Table.Tr><Table.Th>Village</Table.Th>{RES_NAMES.map(n => <Table.Th key={n} ta="right">{n}</Table.Th>)}<Table.Th ta="right">Warehouse</Table.Th><Table.Th ta="right">Granary</Table.Th><Table.Th>From</Table.Th></Table.Tr></Table.Thead>
-          <Table.Tbody>{st.v.map(v => { const s = stocks[v.id], f = freshStock(s, now), cap = capOf(v, undefined); return (
+          <Table.Tbody>{list.map(v => { const s = stocks[v.id], f = freshStock(s, now), cap = capOf(v, undefined); return (
             <Table.Tr key={v.id}><Table.Td>{v.name}</Table.Td>
               {RES_NAMES.map((n, k) => <Table.Td key={n}>{num(`${n} in stock in ${v.name}`, f?.res[k], '–', x => setRes(v.id, k, x))}</Table.Td>)}
               <Table.Td>{num(`Warehouse size in ${v.name}`, s?.cap?.[0], fmt(cap[0]), x => setCap(v, 0, x))}</Table.Td><Table.Td>{num(`Granary size in ${v.name}`, s?.cap?.[1], fmt(cap[3]), x => setCap(v, 1, x))}</Table.Td>

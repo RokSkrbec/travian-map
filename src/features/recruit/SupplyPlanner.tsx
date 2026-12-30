@@ -12,6 +12,7 @@ import type { Queue } from '../builder/plan';
 import { editBuilder, loadBuilder } from '../builder/state';
 import { queuesOf } from '../dashboard/model';
 import { loadTrade } from '../trade/model';
+import { openVillage } from '../village/open';
 import { PLACE_NAME, RES_NAMES, tribeOf, type Place, type Res4 } from './model';
 import { CropCard } from './CropCard';
 import { covered, isPlace, kindOf, planSupply, type QueueCost, type Send, loadSupply, type SupplySettings, type VPlan, type VSupply } from './supply';
@@ -21,7 +22,7 @@ const PLACES = Object.keys(PLACE_NAME) as Place[];
 const sum = (r: Res4) => r[0] + r[1] + r[2] + r[3], n0 = (n: number) => fmt(Math.round(n) || 0);
 const signed = (n: number) => `${Math.round(n) > 0 ? '+' : Math.round(n) < 0 ? '−' : ''}${fmt(Math.abs(Math.round(n)))}`;
 const pct = (x: number) => `${Math.floor(x * 100 + 1e-9)}%`;
-const shortOf = (r: Res4) => RES_NAMES.flatMap((n, k) => (r[k] <= -1 ? [`${n0(-r[k])} ${n.toLowerCase()}`] : []));
+export const shortOf = (r: Res4) => RES_NAMES.flatMap((n, k) => (r[k] <= -1 ? [`${n0(-r[k])} ${n.toLowerCase()}`] : []));
 
 export function SupplyPage() {
   const [s, setS] = useStored('supply', loadSupply);
@@ -109,15 +110,16 @@ function Sends({ plan, training, hasRoutes }: { plan: ReturnType<typeof planSupp
   );
 }
 
-function VillageCard({ p, s, edit }: { p: VPlan; s: VSupply; edit: (f: (v: VSupply) => VSupply) => void }) {
+/** own: on the village's own page, where its name is the title already */
+export function VillageCard({ p, s, edit, own }: { p: VPlan; s: VSupply; own?: boolean; edit: (f: (v: VSupply) => VSupply) => void }) {
   const q = queuesOf(p.v), short = shortOf(p.left), fixed = short.length > 0 && !shortOf(p.after).length;
   const setProd = (k: number, x: string | number) => edit(o => { const prod = [0, 1, 2, 3].map(i => o.prod?.[i] ?? null); prod[k] = x === '' || !Number.isFinite(+x) ? null : Math.round(+x); return { ...o, prod: prod.some(n => n != null) ? prod : undefined, at: k === 3 ? (prod[3] == null ? undefined : Date.now()) : o.at }; });
   const pick = (a: string[]) => editBuilder(st => { const v = st.v.find(x => x.id === p.v.id); if (v) v.queue = [...PLACES.filter(x => a.includes(x)), ...(queuesOf(v).includes('h') ? ['h' as Queue] : [])]; });
   const row = (label: string, r: Res4, f: (n: number) => string, bold = false) => <Table.Tr fw={bold ? 700 : undefined}><Table.Td>{label}</Table.Td>{r.map((n, k) => <Table.Td key={k} ta="right" c={bold && n <= -1 ? 'red' : undefined}>{f(n)}</Table.Td>)}</Table.Tr>;
   return (
-    <Card withBorder p="sm">
+    <Card withBorder p={own ? undefined : 'sm'}>
       <Group justify="space-between" wrap="nowrap" mb={6}>
-        <Text fw={600} truncate>{p.v.name}</Text>
+        {own ? <Title order={4}>Resources and troops</Title> : <Button variant="transparent" size="compact-sm" px={0} title="Open this village" onClick={() => openVillage(p.v.id)}>{p.v.name}</Button>}
         <Group gap={6} wrap="nowrap">
           {p.queues.length > 0 && <Badge variant="light" tt="none" miw="max-content" color={!short.length ? 'green' : fixed ? 'blue' : 'red'} leftSection={fixed ? <IconTruckDelivery size={12} /> : undefined}>{!short.length ? 'Pays for itself' : fixed ? 'Fine with the sends' : 'Short'}</Badge>}
           <Popover position="bottom-end" withArrow shadow="md">
