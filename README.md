@@ -35,7 +35,7 @@ Set once per game world, under Settings, and used by every tool:
 
 - **Your player**, picked by name or by one village's coordinates. Alliance, tribe and villages then come from the map and follow it every day. Neighbour watch watches these villages, Members opens your alliance, the farm finder measures from a village you pick, and Attack timing and Oases start at your villages.
 - **Your villages:** add a build plan for all of them, or one by one, and set each one's role. The map has no building levels, so a new plan starts empty.
-- **Bonuses:** the +25% production bonus, the hero's training helmets, the Trainer's Talent artifact and the alliance recruitment level. Training supply, Crop forecast and Going away count with them, and the Troop calculator does too unless you switch it to its own numbers to compare.
+- **Bonuses:** the +25% production bonus, the hero's training helmets, the Trainer's Talent artifacts (large −25% or unique −50% for the whole account, and small −50% ones in the villages you pick; in its village the small one counts, they don't add up) and the alliance recruitment level. Training supply, Crop forecast and Going away count with them, and the Troop calculator does too unless you switch it to its own numbers to compare.
 
 It stays in this browser, like all personal data; a connected phone gets it encrypted.
 
@@ -165,7 +165,7 @@ Everywhere coordinates are typed (Go to on the map, From in the farm finder, add
 
 ## Troop calculator, Training supply and Crop forecast
 
-Plans troop training: pick the tribe, the barracks, stable and workshop levels (and the great barracks or great stable if you use them), the hero helmets, the Trainer's Talent artifact and the alliance recruitment bonus, then add units. For 1 hour, 24 hours, 3 days or a week it shows how many of each unit the buildings train and the wood, clay, iron and crop needed, per unit and in total, plus the crop upkeep of the new troops. Units in the same building share its time (equal shares by default, editable). Training time = base time ÷ server speed (of the world picked at the top) × 0.9^(level − 1) × helmet × artifact × alliance bonus; the great buildings have their own queue and cost 3×. The settings stay in the browser.
+Plans troop training: pick the tribe, the barracks, stable and workshop levels (and the great barracks or great stable if you use them), the hero helmets, the Trainer's Talent artifacts (account-wide and in the village) and the alliance recruitment bonus, then add units. For 1 hour, 24 hours, 3 days or a week it shows how many of each unit the buildings train and the wood, clay, iron and crop needed, per unit and in total, plus the crop upkeep of the new troops. Units in the same building share its time (equal shares by default, editable). Training time = base time ÷ server speed (of the world picked at the top) × 0.9^(level − 1) × helmet × artifact × alliance bonus; the great buildings have their own queue and cost 3×. The settings stay in the browser.
 
 **Training supply** (under My villages) works with the villages of the build plans. It adds up what their training queues cost per hour, sets it against what the villages make and what the saved trade routes move, and shows how much of the time the account can keep every queue running, which villages are short of what, and what to send every hour from which village, with the travel time and the merchants it takes.
 

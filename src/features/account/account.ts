@@ -50,6 +50,6 @@ export function addPlans(s: BState, list: Village[], tribe: number) {
 /** the bonuses on training time, in words; name: the build plan a village id belongs to */
 export function bonusText(s: SupplySettings, name: (id: string) => string | undefined) {
   const helm = s.helm.at ? [s.helm.inf && `barracks helmet ${s.helm.inf}%`, s.helm.cav && `stable helmet ${s.helm.cav}%`].filter(Boolean).join(', ') : '';
-  const where = helm && name(s.helm.at), art = s.art < 1 && ARTIFACTS.find(a => a.v === s.art)?.label, artAt = art && s.artAt && name(s.artAt);
-  return [helm && helm + (where ? ` in ${where}` : ''), art && `artifact ${art}${artAt ? ` in ${artAt}` : ''}`, s.ally && `alliance ${2 * s.ally}%`].filter(Boolean).join(' · ') || 'none';
+  const where = helm && name(s.helm.at), art = s.art < 1 && ARTIFACTS.find(a => a.v === s.art)?.label.toLowerCase().replace(' ', ' artifact '), small = s.small.map(name).filter(Boolean);
+  return [helm && helm + (where ? ` in ${where}` : ''), art && `${art} in all villages`, small.length > 0 && `small artifact −50% in ${small.join(' and ')}`, s.ally && `alliance ${2 * s.ally}%`].filter(Boolean).join(' · ') || 'none';
 }

@@ -7,7 +7,7 @@ import { dist, xyKey } from '../../lib/format';
 import { fLv, type BVillage, type Queue } from '../builder/plan';
 import { queuesOf } from '../dashboard/model';
 import { active, sum4, type TradeData } from '../trade/model';
-import { costMult, tribeOf, unitTime, type Place, type RecruitSettings, type Res4 } from './model';
+import { SMALL_ART, costMult, tribeOf, unitTime, type Place, type RecruitSettings, type Res4 } from './model';
 
 /** production per hour of one field at level 0, 1, 2 … on a x1 world */
 const FIELD = [3, 7, 13, 21, 31, 46, 70, 98, 140, 203, 280, 392, 525, 693, 889, 1120, 1400, 1820, 2240, 2800, 3430];
@@ -37,13 +37,14 @@ export interface SupplySettings {
   gold: boolean;                                  // the +25% production bonuses are on
   routes: boolean;                                // count the saved trade routes
   helm: { at: string; inf: number; cav: number }; // the village where the hero wears a training helmet ('' = nowhere)
-  art: number; artAt: string;                     // Trainer's Talent: time multiplier, and its village ('' = all)
+  art: number; small: string[];                   // Trainer's Talent: time multiplier of the account-wide one, and the villages with a small one
   ally: number;                                   // alliance recruitment level
   days: number;                                   // how far the crop forecast looks ahead
 }
 export const loadSupply = (raw: unknown): SupplySettings => {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as Partial<SupplySettings>;
-  return { gold: false, routes: true, art: 1, artAt: '', ally: 0, days: 7, ...o, v: o.v ?? {}, helm: { at: '', inf: 0, cav: 0, ...o.helm } };
+  const { artAt, ...o } = (raw && typeof raw === 'object' ? raw : {}) as Partial<SupplySettings> & { artAt?: string };
+  if (!o.small && artAt && o.art === SMALL_ART) { o.art = 1; o.small = [artAt]; }   // there used to be one artifact, with its village
+  return { gold: false, routes: true, art: 1, small: [], ally: 0, days: 7, ...o, v: o.v ?? {}, helm: { at: '', inf: 0, cav: 0, ...o.helm } };
 };
 
 export const levelOf = (v: BVillage, p: Place, s: VSupply) => (p === 'gb' || p === 'gs' ? s.great?.[p] ?? 20 : +v.b[BLDG[p]] || 0);
@@ -66,7 +67,7 @@ export function trainCosts(v: BVillage, set: SupplySettings, speed: number): (Qu
   const kept = queuesOf(v), hdt = troughOf(v);
   return PLACES.filter(p => kept.includes(p) || v.train?.[p]).map(place => {
     const u = unitOf(v, place, s), lvl = levelOf(v, place, s);
-    const t = unitTime({ lv: { [place]: lvl } as RecruitSettings['lv'], helmInf: helm.inf, helmCav: helm.cav, art: !set.artAt || set.artAt === v.id ? set.art : 1, ally: set.ally } as RecruitSettings, u, place, speed);
+    const t = unitTime({ lv: { [place]: lvl } as RecruitSettings['lv'], helmInf: helm.inf, helmCav: helm.cav, art: set.art, small: set.small.includes(v.id), ally: set.ally } as RecruitSettings, u, place, speed);
     const n = t ? 3600 / (t * (u.b === 's' ? 1 - hdt / 100 : 1)) : 0;
     return { place, kept: kept.includes(place), unit: u.name, lvl, perDay: n * 24, upkeep: u.u - (hdt >= (TROUGH[u.name] ?? 99) ? 1 : 0), cost: u.c.map(c => c * costMult(place) * n) as Res4 };
   });
