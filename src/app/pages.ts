@@ -1,11 +1,12 @@
 // Every page of the app and the tree in the sidebar: areas, the pages in them, and pages that share one entry as tabs.
-import { IconBuildingCastle, IconHome, IconMap2, IconSettings, IconShieldHalf, IconWorld, type Icon } from '@tabler/icons-react';
+import { IconBuildingCastle, IconCalculator, IconHome, IconMap2, IconSettings, IconShieldHalf, IconWorld, type Icon } from '@tabler/icons-react';
 
 export const PAGES = {
   home: 'Home', map: 'Map',
-  villages: 'All villages', village: 'Village', build: 'Build plans', troops: 'Troops', supply: 'Supply and crop', trade: 'Trade routes', away: 'Going away', culture: 'Culture and settling',
-  plans: 'Region plans', front: 'Front line', members: 'Members', attacks: 'Attack timing',
+  villages: 'All villages', village: 'Village', build: 'Build plans', supply: 'Training supply', crop: 'Crop forecast', trade: 'Trade routes', away: 'Going away', culture: 'Culture and settling',
+  plans: 'Region plans', front: 'Front line', members: 'Members',
   farms: 'Farm finder', farmlists: 'My farm lists', oases: 'Oases', neighbours: 'Neighbour watch', punish: 'Punishments', changes: 'All changes',
+  troops: 'Troop calculator', attacks: 'Attack timing',
   account: 'My account', reminders: 'Phone and reminders', backup: 'Backup',
 } as const;
 export type Page = keyof typeof PAGES;
@@ -17,9 +18,10 @@ const one = (p: Page): Entry => ({ label: PAGES[p], pages: [p] });
 export const TREE: Area[] = [
   { id: 'home', label: 'Home', icon: IconHome, page: 'home' },
   { id: 'map', label: 'Map', icon: IconMap2, page: 'map' },
-  { id: 'villages', label: 'My villages', icon: IconBuildingCastle, entries: [{ label: 'Villages', pages: ['villages', 'village', 'build'] }, one('troops'), { label: 'Resources', pages: ['supply', 'trade', 'away'] }, one('culture')] },
-  { id: 'alliance', label: 'Alliance', icon: IconShieldHalf, entries: [one('plans'), one('front'), one('members'), one('attacks')] },
+  { id: 'villages', label: 'My villages', icon: IconBuildingCastle, entries: [{ label: 'Villages', pages: ['villages', 'village', 'build'] }, one('supply'), one('crop'), one('trade'), one('away'), one('culture')] },
+  { id: 'alliance', label: 'Alliance', icon: IconShieldHalf, entries: [one('plans'), one('front'), one('members')] },
   { id: 'world', label: 'World', icon: IconWorld, entries: [{ label: 'Farms', pages: ['farms', 'farmlists'] }, one('oases'), one('neighbours'), one('punish'), one('changes')] },
+  { id: 'tools', label: 'Tools', icon: IconCalculator, entries: [one('troops'), one('attacks')] },
   { id: 'settings', label: 'Settings', icon: IconSettings, entries: [one('account'), one('reminders'), one('backup')] },
 ];
 export const areaOf = (p: Page) => TREE.find(a => a.page === p || a.entries?.some(e => e.pages.includes(p)))!;

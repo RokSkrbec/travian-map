@@ -69,7 +69,7 @@ export function GoingAway({ st }: { st: BState }) {
       <Stack gap={2} mt="sm">
         {u.queues.length > 0 && <Text fz="xs" c="dimmed">Queue times not known: {[...new Set(u.queues.map(q => q.v.name))].map(m => `${m} (${u.queues.filter(q => q.v.name === m).map(q => QUEUE_NAME[q.place].toLowerCase()).join(', ')})`).join(', ')}.</Text>}
         {u.stock.length > 0 && <Text fz="xs" c="dimmed">Storage not checked, no stock from the last 12 hours: {names(u.stock)}.</Text>}
-        {u.crop.length > 0 && <Text fz="xs" c="dimmed">Granary not checked, type in the crop per hour under Resources, Supply and crop: {names(u.crop)}.</Text>}
+        {u.crop.length > 0 && <Text fz="xs" c="dimmed">Granary not checked, type in the crop per hour under Crop forecast: {names(u.crop)}.</Text>}
         <Button size="compact-xs" variant="subtle" style={{ alignSelf: 'flex-start' }} aria-expanded={fill} onClick={() => setFill(x => !x)}>{fill ? 'Hide the numbers' : 'Enter queue times and stock'}</Button>
       </Stack>
       <Collapse expanded={fill}>{fill && <Fill list={st.v} stocks={stocks} setStocks={setStocks} now={now} />}</Collapse>
@@ -90,7 +90,7 @@ export function Fill({ list, stocks, setStocks, now }: { list: BVillage[]; stock
   return (
     <Stack gap="md" mt="sm">
       {queues.length > 0 && <div><Text fz="sm" fw={600} mb={4}>Time left in the queues</Text><Group gap="sm" align="flex-end">{queues.map(q => <QueueInput key={`${q.v.id}/${q.place}`} v={q.v} place={q.place} now={now} />)}</Group></div>}
-      <div><Text fz="sm" fw={600}>In stock now</Text><Text fz="xs" c="dimmed" mb={4}>Production comes from Resources, Supply and crop. Change the storage sizes if you have more than one warehouse or granary.</Text>
+      <div><Text fz="sm" fw={600}>In stock now</Text><Text fz="xs" c="dimmed" mb={4}>Production comes from Training supply. Change the storage sizes if you have more than one warehouse or granary.</Text>
         <Table.ScrollContainer minWidth={640}><Table fz="xs" verticalSpacing={3} horizontalSpacing={6}>
           <Table.Thead><Table.Tr><Table.Th>Village</Table.Th>{RES_NAMES.map(n => <Table.Th key={n} ta="right">{n}</Table.Th>)}<Table.Th ta="right">Warehouse</Table.Th><Table.Th ta="right">Granary</Table.Th><Table.Th>From</Table.Th></Table.Tr></Table.Thead>
           <Table.Tbody>{list.map(v => { const s = stocks[v.id], f = freshStock(s, now), cap = capOf(v, undefined); return (

@@ -12,9 +12,10 @@ The menu on the left is a tree; the button at the top left folds it to icons, an
 
 - **Home**: your villages at a glance, and one line per tool that opens its page. Before you have added a village it shows an example with made-up data, marked as such; nothing of it is saved.
 - **Map**
-- **My villages**: Villages (All villages, Village, Build plans), Troops, Resources (Supply and crop, Trade routes, Going away), Culture and settling
-- **Alliance**: Region plans, Front line, Members, Attack timing (Region plans and Front line only on worlds with plans)
+- **My villages**: Villages (All villages, Village, Build plans), Training supply, Crop forecast, Trade routes, Going away, Culture and settling
+- **Alliance**: Region plans, Front line, Members (Region plans and Front line only on worlds with plans)
 - **World**: Farms (Farm finder, My farm lists), Oases, Neighbour watch, Punishments, All changes
+- **Tools**: Troop calculator, Attack timing
 - **Settings**: My account, Phone and reminders, Backup
 
 Every page has its own address (`#supply`, `#members` …), and the browser's Back button returns to the page before. Links from before the menu (`#dashboard`, `#builder`, `#recruit`, map links without a name) still work.
@@ -33,7 +34,7 @@ Set once per game world, under Settings, and used by every tool:
 
 - **Your player**, picked by name or by one village's coordinates. Alliance, tribe and villages then come from the map and follow it every day. Neighbour watch watches these villages, Members opens your alliance, the farm finder measures from a village you pick, and Attack timing and Oases start at your villages.
 - **Your villages:** add a build plan for all of them, or one by one, and set each one's role. The map has no building levels, so a new plan starts empty.
-- **Bonuses:** the +25% production bonus, the hero's training helmets, the Trainer's Talent artifact and the alliance recruitment level. Supply and crop and Going away count with them, and Troops does too unless you switch it to its own numbers to compare.
+- **Bonuses:** the +25% production bonus, the hero's training helmets, the Trainer's Talent artifact and the alliance recruitment level. Training supply, Crop forecast and Going away count with them, and the Troop calculator does too unless you switch it to its own numbers to compare.
 
 It stays in this browser, like all personal data; a connected phone gets it encrypted.
 
@@ -41,7 +42,7 @@ It stays in this browser, like all personal data; a connected phone gets it encr
 
 **All villages** puts the villages from the build plans next to each other: how far each plan is, whether the village pays for its own training, the crop left per hour, what stops or fills up first in the next 24 hours, its trade routes and culture points. Every column sorts; a click opens the village.
 
-**Village** is one village on one page: building timers and next builds, queues, celebration, resources and troops per hour, what runs out while you are away with the stock and queue times it needs, and the trade routes that reach and leave it. It shows and edits the same data as the tools, so a change here is a change there. The arrows and the list at the top right go to another village, and Build plans opens the plan of the same one. Click a village's name on Home, in Supply and crop, Going away or My account to get here.
+**Village** is one village on one page: building timers and next builds, queues, celebration, resources and troops per hour, what runs out while you are away with the stock and queue times it needs, and the trade routes that reach and leave it. It shows and edits the same data as the tools, so a change here is a change there. The arrows and the list at the top right go to another village, and Build plans opens the plan of the same one. Click a village's name on Home, in Training supply, Going away or My account to get here.
 
 The address names the village (`#village=…`), so Back and a reload return to it. The name in it only means something in your own browser.
 
@@ -128,7 +129,7 @@ The villages from the build plans at a glance, one row each (cards on narrow scr
 - **Keep queued:** preset by role from the military buildings that stand (offence: barracks, stable, workshop; defence: barracks, stable); the pencil changes it.
 - **Celebration:** type the time left shown in the game (`7:30:00`, `7:30` or `7h 30m`). It counts down; after it ends, Start suggests the same length again.
 - **Building timers:** type what is being built and the time left; it counts down next to the next builds.
-- **Going away?** Enter how many hours you will be offline and it lists, village by village and soonest first, what stops or gets lost before you are back: training queues that run dry (with how many units to add and what they cost), celebrations that end, a warehouse or granary that fills up (with how much would be lost) and a granary that runs empty. It needs the time left in the queues and the stock, entered under "Enter queue times and stock"; stock older than 12 hours is not used, and what isn't known is listed. Production comes from Supply and crop, trade route deliveries from Trade routes, storage sizes from the builder's levels (support article 33) unless typed in. Troops that finish while you are away are counted as eaters. Building queues and raids are not counted.
+- **Going away?** Enter how many hours you will be offline and it lists, village by village and soonest first, what stops or gets lost before you are back: training queues that run dry (with how many units to add and what they cost), celebrations that end, a warehouse or granary that fills up (with how much would be lost) and a granary that runs empty. It needs the time left in the queues and the stock, entered under "Enter queue times and stock"; stock older than 12 hours is not used, and what isn't known is listed. Production comes from Training supply, trade route deliveries from Trade routes, storage sizes from the builder's levels (support article 33) unless typed in. Troops that finish while you are away are counted as eaters. Building queues and raids are not counted.
 - **Next village slots:** a bar with your culture points on the way to the next slot, and a timeline with the dates of the next three. They count your points now, the points a day and every queued celebration, which pays when it starts (a running one has paid already). Enter your points once; they count on from there. If your hero has a culture helmet, set its points a day and how many hours a day it is worn; the dates use that average, and the card shows how much sooner the next slot opens. The amounts needed are Travian's official list per server speed (support article 51, up to 50 villages). Set what is queued behind a running celebration next to its timer; its points and length are worked out from the town hall and the village (support article 82, the length is an approximation).
 - **Settling the next village:** a checklist of what it still needs: culture points, a residence, palace or command center level with a free slot, three settlers, the resources (750 of each to found it included) and a spot. It shows when each is ready, which one holds you back, the latest time to start building and training so that they are done when the culture points are, and when the settlers would arrive. The quickest village is picked unless you choose one; enter how many villages were founded from it and how many settlers it has. The spot is checked against the latest map, which has no oases. "It is founded" adds the village to the builder. Slots and building times are Travian's own (support articles 216 and 33), settler costs come from Kirilloid's Travian model, those of Spartans and Vikings from community tables.
 - **Cheapest culture points:** enter how many resources you want to spend, for all villages or the ones you pick, and it lists what to build for the most culture points a day, how much each costs and how much sooner the next three village slots open. Costs and points are those of Travian's own building tables (support article 33); a building shows up only when its requirements are met and a slot is free. Tick a build to set its level in the builder. Building time and storage size are not counted.
@@ -159,18 +160,18 @@ Ticking a step sets the village's levels to it, unticking sets them back to wher
 
 Everywhere coordinates are typed (Go to on the map, From in the farm finder, adding targets and villages to an attack plan, adding a raiding village for oases) there are two fields, x and y. Pasting `12|-39` or the game's `(12|−39)` into either field fills both; Enter adds or goes.
 
-## Troops, Supply and crop
+## Troop calculator, Training supply and Crop forecast
 
 Plans troop training: pick the tribe, the barracks, stable and workshop levels (and the great barracks or great stable if you use them), the hero helmets, the Trainer's Talent artifact and the alliance recruitment bonus, then add units. For 1 hour, 24 hours, 3 days or a week it shows how many of each unit the buildings train and the wood, clay, iron and crop needed, per unit and in total, plus the crop upkeep of the new troops. Units in the same building share its time (equal shares by default, editable). Training time = base time ÷ server speed (of the world picked at the top) × 0.9^(level − 1) × helmet × artifact × alliance bonus; the great buildings have their own queue and cost 3×. The settings stay in the browser.
 
-**Supply and crop** (under Resources) works with the villages of the build plans. It adds up what their training queues cost per hour, sets it against what the villages make and what the saved trade routes move, and shows how much of the time the account can keep every queue running, which villages are short of what, and what to send every hour from which village, with the travel time and the merchants it takes.
+**Training supply** (under My villages) works with the villages of the build plans. It adds up what their training queues cost per hour, sets it against what the villages make and what the saved trade routes move, and shows how much of the time the account can keep every queue running, which villages are short of what, and what to send every hour from which village, with the travel time and the merchants it takes.
 
 - Queues are the ones under "Keep queued" on Home; the unit in each can be changed. Great barracks and great stable count as level 20 until changed.
 - Production is estimated from the field and resource building levels with Travian's own tables (support article 33), without oases, the hero and the crop troops eat. Typing in the game's numbers replaces the estimate. A village whose crop is only estimated is never asked to send crop, and its spare crop isn't counted.
 - Sends go from the nearest village with something over, never more than it has over or its free merchants can carry. Merchant loads come from the tribe and trade office, or from the saved routes when those carry more (alliance bonus); merchant speed is measured on the saved routes, else the troop speed of the world is used.
 - Buildings, celebrations and healing are not counted.
 - For Romans the horse drinking trough's faster cavalry training and lower upkeep are counted (support article 81).
-- **Crop forecast**: for villages whose crop per hour is typed in, what is left once the queues are done and after some days of full queues, when the balance goes below zero, and when the granary is empty if its stock is known. Each unit counts from the moment it is trained; Travian's help pages don't state this outright.
+- **Crop forecast** (its own page under My villages): for villages whose crop per hour is typed in (there or under Training supply, it is the same number), what is left once the queues are done and after some days of full queues, when the balance goes below zero, and when the granary is empty if its stock is known. Each unit counts from the moment it is trained; Travian's help pages don't state this outright.
 
 ## Light and dark theme
 

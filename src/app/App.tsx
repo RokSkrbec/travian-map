@@ -40,6 +40,7 @@ const VIEW: Record<Exclude<Page, 'map' | 'home'>, LazyExoticComponent<ComponentT
   build: lazy(() => import('../features/builder/BuilderTab').then(m => ({ default: m.BuilderTab }))),
   troops: lazy(() => import('../features/recruit/RecruitTab').then(m => ({ default: m.TroopsPage }))),
   supply: lazy(() => import('../features/recruit/SupplyPlanner').then(m => ({ default: m.SupplyPage }))),
+  crop: lazy(() => import('../features/recruit/CropPage').then(m => ({ default: m.CropPage }))),
   trade: lazy(() => import('../features/trade/TradeTab').then(m => ({ default: m.TradeTab }))),
   away: lazy(() => own().then(m => ({ default: m.AwayPage }))),
   culture: lazy(() => own().then(m => ({ default: m.CulturePage }))),

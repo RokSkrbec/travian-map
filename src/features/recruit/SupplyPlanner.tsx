@@ -1,4 +1,4 @@
-// Supply planner screen: can the account keep its training queues running, which village is short of what, and what to send.
+// Training supply: can the account keep its training queues running, which village is short of what, and what to send.
 import { ActionIcon, Alert, Badge, Button, Card, Checkbox, Group, NumberInput, Popover, Select, SimpleGrid, Stack, Switch, Table, Text, Title } from '@mantine/core';
 import { IconPencil, IconTruckDelivery } from '@tabler/icons-react';
 import { useMemo } from 'react';
@@ -14,7 +14,6 @@ import { queuesOf } from '../dashboard/model';
 import { loadTrade } from '../trade/model';
 import { openVillage } from '../village/open';
 import { PLACE_NAME, RES_NAMES, tribeOf, type Place, type Res4 } from './model';
-import { CropCard } from './CropCard';
 import { covered, isPlace, kindOf, planSupply, type QueueCost, type Send, loadSupply, type SupplySettings, type VPlan, type VSupply } from './supply';
 
 const RES_COL = ['#a0703c', '#c0603a', '#8a8f99', '#d8b43a'];
@@ -25,30 +24,33 @@ const pct = (x: number) => `${Math.floor(x * 100 + 1e-9)}%`;
 export const shortOf = (r: Res4) => RES_NAMES.flatMap((n, k) => (r[k] <= -1 ? [`${n0(-r[k])} ${n.toLowerCase()}`] : []));
 
 export function SupplyPage() {
-  const [s, setS] = useStored('supply', loadSupply);
   return (
-    <Page title="Supply and crop" note="can your villages pay for training without a break, and what to send where · kept in this browser only" maw={1500}>
-      <Stack gap="md"><SupplyPlanner s={s} setS={setS} /></Stack>
+    <Page title="Training supply" note="can your villages pay for training without a break, and what to send where · kept in this browser only" maw={1500}
+      right={<Button size="xs" variant="default" onClick={() => set({ page: 'crop' })}>Crop forecast</Button>}>
+      <Stack gap="md"><SupplyPlanner /></Stack>
     </Page>
   );
 }
 
-function SupplyPlanner({ s, setS }: { s: SupplySettings; setS: (f: (o: SupplySettings) => SupplySettings) => void }) {
-  const w = useWorld(), speed = w.info.speed || 1, [st] = useStored('builder', loadBuilder), [trd] = useStored('trade', loadTrade);
+/** the villages of the build plans with their queues, production and routes, for both pages; none: no build plans yet */
+export function useSupply() {
+  const [s, setS] = useStored('supply', loadSupply), w = useWorld(), speed = w.info.speed || 1, [st] = useStored('builder', loadBuilder), [trd] = useStored('trade', loadTrade);
   const pid = useAccount().pid ?? undefined;
   const plan = useMemo(() => planSupply(st.v, s, w.villages, trd, speed, pid), [st, s, w, trd, speed, pid]);
   const up = (p: Partial<SupplySettings>) => setS(o => ({ ...o, ...p }));
   const edit = (id: string, f: (v: VSupply) => VSupply) => setS(o => ({ ...o, v: { ...o.v, [id]: f(o.v[id] ?? {}) } }));
 
-  if (readStored<unknown>('builder', null) == null) return (
-    <Alert title="No villages yet">
-      <Text fz="sm" mb="sm">This view works with the villages in the build plans: their role, military buildings and resource fields. Add them under My account first.</Text>
-      <Button size="xs" onClick={() => set({ page: 'account' })}>Add my villages</Button>
-    </Alert>
-  );
-  const training = plan.list.filter(p => p.queues.length), rest = plan.list.filter(p => !p.queues.length);
-  const hasRoutes = Object.keys(trd.v).length > 0;
-  return <>
+  return { s, up, edit, plan, speed, st, hasRoutes: Object.keys(trd.v).length > 0, none: readStored<unknown>('builder', null) == null };
+}
+export const NoVillages = () => (
+  <Alert title="No villages yet">
+    <Text fz="sm" mb="sm">This page works with the villages in the build plans: their role, military buildings and resource fields. Add them under My account first.</Text>
+    <Button size="xs" onClick={() => set({ page: 'account' })}>Add my villages</Button>
+  </Alert>
+);
+/** what both pages count with */
+export function Counted({ s, up, st, hasRoutes }: Pick<ReturnType<typeof useSupply>, 's' | 'up' | 'st' | 'hasRoutes'>) {
+  return (
     <Card withBorder>
       <Group gap="lg" wrap="wrap">
         <Switch size="sm" label="Count my trade routes" checked={s.routes && hasRoutes} disabled={!hasRoutes} onChange={e => up({ routes: e.currentTarget.checked })} title={hasRoutes ? 'The routes saved under Trade routes that are switched on' : 'No routes are saved under Trade routes'} />
@@ -56,12 +58,20 @@ function SupplyPlanner({ s, setS }: { s: SupplySettings; setS: (f: (o: SupplySet
         <Button size="compact-sm" variant="subtle" onClick={() => set({ page: 'account' })}>Change in My account</Button>
       </Group>
     </Card>
+  );
+}
 
+function SupplyPlanner() {
+  const { s, up, edit, plan, st, hasRoutes, none } = useSupply();
+  if (none) return <NoVillages />;
+  const training = plan.list.filter(p => p.queues.length), rest = plan.list.filter(p => !p.queues.length);
+  return <>
     {!training.length ? <Alert title="No queues to keep full">Pick them with the pencil on a village below. Offence and defence villages get theirs on their own once their military buildings are set in the build plans.</Alert> : <>
       <Account plan={plan} />
       <Sends plan={plan} training={training} hasRoutes={hasRoutes && s.routes} />
     </>}
-    <CropCard plans={plan.list} s={s} speed={speed} setDays={days => up({ days })} />
+    <Title order={3} fz="lg">Village by village</Title>
+    <Counted s={s} up={up} st={st} hasRoutes={hasRoutes} />
     <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">{[...training, ...rest].map(p => <VillageCard key={p.v.id} p={p} s={s.v[p.v.id] ?? {}} edit={f => edit(p.v.id, f)} />)}</SimpleGrid>
     <Text fz="xs" c="dimmed">
       Grey production numbers are estimates from the levels in the build plans; they leave out oases and the hero, and the crop your troops eat. Type in the numbers from the game to replace them, crop as the game shows it.
@@ -110,10 +120,16 @@ function Sends({ plan, training, hasRoutes }: { plan: ReturnType<typeof planSupp
   );
 }
 
+/** a typed production number; an empty one goes back to the estimate. The time a crop number was typed is kept: troops trained since then eat too */
+export const withProd = (k: number, x: string | number) => (o: VSupply): VSupply => {
+  const prod = [0, 1, 2, 3].map(i => o.prod?.[i] ?? null); prod[k] = x === '' || !Number.isFinite(+x) ? null : Math.round(+x);
+  return { ...o, prod: prod.some(n => n != null) ? prod : undefined, at: k === 3 ? (prod[3] == null ? undefined : Date.now()) : o.at };
+};
+
 /** own: on the village's own page, where its name is the title already */
 export function VillageCard({ p, s, edit, own }: { p: VPlan; s: VSupply; own?: boolean; edit: (f: (v: VSupply) => VSupply) => void }) {
   const q = queuesOf(p.v), short = shortOf(p.left), fixed = short.length > 0 && !shortOf(p.after).length;
-  const setProd = (k: number, x: string | number) => edit(o => { const prod = [0, 1, 2, 3].map(i => o.prod?.[i] ?? null); prod[k] = x === '' || !Number.isFinite(+x) ? null : Math.round(+x); return { ...o, prod: prod.some(n => n != null) ? prod : undefined, at: k === 3 ? (prod[3] == null ? undefined : Date.now()) : o.at }; });
+  const setProd = (k: number, x: string | number) => edit(withProd(k, x));
   const pick = (a: string[]) => editBuilder(st => { const v = st.v.find(x => x.id === p.v.id); if (v) v.queue = [...PLACES.filter(x => a.includes(x)), ...(queuesOf(v).includes('h') ? ['h' as Queue] : [])]; });
   const row = (label: string, r: Res4, f: (n: number) => string, bold = false) => <Table.Tr fw={bold ? 700 : undefined}><Table.Td>{label}</Table.Td>{r.map((n, k) => <Table.Td key={k} ta="right" c={bold && n <= -1 ? 'red' : undefined}>{f(n)}</Table.Td>)}</Table.Tr>;
   return (
