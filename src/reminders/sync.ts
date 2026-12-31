@@ -55,7 +55,7 @@ export const sync = () => navigator.locks.request('travatlas-sync', async () => 
       const now = Date.now(), doc = prune(merge(s.doc, there), now);
       if (JSON.stringify(sorted(doc)) !== JSON.stringify(sorted(s.doc))) writeSync({ ...s, doc });
       if (got.status === 200 && JSON.stringify(sorted(doc)) === JSON.stringify(sorted(prune(there, now)))) { patch(() => ({ ver, ok: now, err: '' })); return; }
-      const items = await Promise.all(itemsOf(doc).filter(x => x.at > now - LATE).slice(0, 300).map(async x => ({ id: hash(k.salt + x.id), at: x.at, c: await seal(k.key, { id: x.id, title: x.title, body: x.body, world: x.world, tab: x.tab }, 256) })));
+      const items = await Promise.all(itemsOf(doc).filter(x => x.at > now - LATE).slice(0, 300).map(async x => ({ id: hash(k.salt + x.id), at: x.at, c: await seal(k.key, { id: x.id, title: x.title, body: x.body, world: x.world, tab: x.tab, kind: x.kind, at: x.at }, 256) })));
       const put = await call(`/room/${k.room}`, 'PUT', { ver, doc: await seal(k.key, doc, 0, true), items }, k.auth);
       if (put.status === 200) { patch(() => ({ ver: put.data.ver as number, ok: Date.now(), err: '' })); return; }
       if (put.status !== 409) throw new Error(`the service answered ${put.status}`);   // 409: another device was quicker, so look again

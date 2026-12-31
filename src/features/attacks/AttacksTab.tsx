@@ -386,7 +386,7 @@ function Schedule({ atk, rows, now, srv }: { atk: AttackPlan; rows: SendRow[]; n
           <Text fz="sm">min before the sends I tick</Text></Group>
         {perm === 'granted' ? <Text fz="xs" c="green">✓ notifications on</Text>
           : perm === 'denied' ? <Text fz="xs" c="orange" title="Allow notifications for this site in the browser's site settings (the icon left of the address)">⚠ notifications blocked in this browser</Text>
-            : perm === 'none' ? <Text fz="xs" c="orange">this browser has no notifications: a banner in the page is used</Text>
+            : perm === 'none' ? <Text fz="xs" c="orange">this browser has no notifications: a popup in the page is used</Text>
               : <Button size="xs" onClick={() => Notification.requestPermission().then(() => force(x => x + 1)).catch(() => {})}>Turn on notifications</Button>}
         <Text fz="xs" c="dimmed">{n ? `${n} ticked` : 'none ticked'} · {phone ? 'also sent to your connected devices' : 'keep this page open in a tab, or connect a phone in Settings'}</Text>
         <Text fz="xs">{mineNext ? (mineNext.send! - lead * 60000 <= now
@@ -396,7 +396,7 @@ function Schedule({ atk, rows, now, srv }: { atk: AttackPlan; rows: SendRow[]; n
         {players.length > 1 && <Select size="xs" w={200} placeholder="tick all of a player…" value={null} comboboxProps={{ withinPortal: true }}
           data={players.map(p => ({ value: p, label: `${p} (${rows.filter(r => r.A.player === p).length})` }))}
           onChange={p => p && tick(rows.filter(r => r.A.player === p).map(remId), true)} />}
-        <Button size="xs" variant="subtle" title="Show a test reminder now: banner, sound and system notification"
+        <Button size="xs" variant="subtle" title="Show a test reminder now: system notification and sound"
           onClick={() => { setTestOut('Sending a test…'); testHere().then(setTestOut); }}>Test</Button>
       </Group>
       {testOut && <Text fz="xs" c="dimmed" mt={4}>{testOut}</Text>}

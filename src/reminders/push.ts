@@ -2,8 +2,10 @@
 // TravAtlas is closed. No "stay on screen" option: Chrome on a Mac sends those through a helper app with a permission of its own, and
 // Android has no notifications without a service worker at all.
 import type { Page } from '../app/pages';
+import { phoneView } from '../lib/phone';
 import { SERVICE } from './config';
 import { b64, unb64 } from './crypto';
+import { openDb } from './history';
 import { call, roomKeys, syncState } from './sync';
 
 export const canNotify = () => 'Notification' in window && 'serviceWorker' in navigator;
@@ -18,18 +20,19 @@ export const worker = () => (reg ??= navigator.serviceWorker.register('./sw.js')
 
 /** what the service worker needs while no page is open: the key for the texts and which page a click opens */
 function keep(k: string, v: unknown) {
-  return new Promise<void>((ok, no) => {
-    const o = indexedDB.open('travatlas', 1); o.onupgradeneeded = () => o.result.createObjectStore('kv'); o.onerror = () => no(o.error);
-    o.onsuccess = () => { const t = o.result.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => { o.result.close(); ok(); }; t.onerror = () => no(t.error); };
-  });
+  return openDb().then(db => new Promise<void>((ok, no) => {
+    const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => { db.close(); ok(); }; t.onerror = () => no(t.error);
+  }));
 }
 export const keepKey = (key: CryptoKey) => keep('key', key);
 export const keepHome = (home: 'app' | 'web') => keep('home', home);
 
+/** on a computer it goes away after 10 seconds; the service worker does that, because timers in a background tab run late */
 export async function show(x: { id: string; title: string; body: string; world?: string; tab?: Page }) {
   if (permission() !== 'granted') return false;
   const r = await worker();
   await r.showNotification(x.title, { body: x.body, tag: x.id, icon: './icon-192.png', badge: './badge-96.png', data: { world: x.world, tab: x.tab } });
+  if (!phoneView()) r.active?.postMessage({ ta: 'close', id: x.id });
   return true;
 }
 

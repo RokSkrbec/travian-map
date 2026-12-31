@@ -25,7 +25,7 @@ function Reminders({ phone }: { phone: boolean }) {
       <Text fz="xs" c="dimmed">Attack sends are ticked in the schedule under Tools, Attack timing{phone ? ' on the computer' : ''}.</Text>
       {phone ? <Text fz="sm" c="dimmed">Notifications for this phone are turned on and tested under Timers.</Text> : <>
       <Group gap="xs"><Button variant="default" onClick={() => { testHere().then(setOut); }}>{perm === 'default' ? 'Turn on notifications' : 'Test on this computer'}</Button>
-        <Text fz="xs" c="dimmed">{perm === 'granted' ? 'banner, sound and system notification' : perm === 'denied' ? 'banner and sound only: notifications are blocked for this site' : 'banner and sound'} while TravAtlas is open</Text></Group>
+        <Text fz="xs" c="dimmed">{perm === 'granted' ? 'System notification and sound' : perm === 'denied' ? 'Popup in the page and sound only: notifications are blocked for this site' : 'Popup in the page and sound'} while TravAtlas is open; all are listed under Notifications</Text></Group>
       {out && <Text fz="xs">{out}</Text>}
       <PhoneCard /></>}
     </Stack>

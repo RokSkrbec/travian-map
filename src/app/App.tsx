@@ -10,7 +10,7 @@ import { IconChevronLeft, IconDownload, IconLink, IconMoon, IconSettings, IconSu
 import { lazy, Suspense, use, useEffect, useMemo, useRef, useState, type ComponentType, type LazyExoticComponent } from 'react';
 import { loadWorld, loadWorlds, WORLD, WORLD_GROUPS, worldGroup, worldLabel, type WorldInfo } from '../data/world';
 import { indexWorld, WorldContext, type WorldIndex } from '../data/worldIndex';
-import { ClearReminders } from '../reminders/ClearReminders';
+import { BellButton } from '../reminders/BellButton';
 import { useReminders } from '../reminders/local';
 import { attackLink } from '../features/attacks/state';
 import { farmsUrlParams, useFarmSettings } from '../features/farms/settings';
@@ -55,6 +55,7 @@ const VIEW: Record<Exclude<Page, 'map' | 'home'>, LazyExoticComponent<ComponentT
   punish: lazy(() => import('../features/farms/Punishments').then(m => ({ default: m.Punishments }))),
   changes: lazy(() => farmPages().then(m => ({ default: m.AllChanges }))),
   account: lazy(() => import('../features/account/AccountPage').then(m => ({ default: m.AccountPage }))),
+  notifications: lazy(() => import('../reminders/NotificationsPage').then(m => ({ default: m.NotificationsPage }))),
   reminders: lazy(() => settings().then(m => ({ default: m.RemindersPage }))),
   backup: lazy(() => settings().then(m => ({ default: m.BackupPage }))),
 };
@@ -67,7 +68,6 @@ export function App() {
     <MantineProvider theme={theme} colorSchemeManager={schemeManager} defaultColorScheme="auto">
       <ModalsProvider>
         <Notifications position="top-center" limit={3} />
-        <ClearReminders />
         <Root />
       </ModalsProvider>
     </MantineProvider>
@@ -205,6 +205,7 @@ function Header({ worlds, onCopy, phone, menu }: { worlds?: WorldInfo[]; onCopy?
       {worldPick}
       <Group gap={6} ml="auto" wrap="nowrap">
         {onCopy && <SearchButton />}
+        {onCopy && <BellButton />}
         <ThemeToggle />
         {onCopy && (
           <Tooltip label={page === 'attacks' ? 'Copy a link to this attack plan' : 'Copy a link to exactly this view: position, zoom, filters, highlighted regions, overlay, open panel and page'} multiline maw={300}>

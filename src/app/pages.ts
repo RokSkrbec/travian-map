@@ -1,8 +1,8 @@
 // Every page of the app and the tree in the sidebar: areas, the pages in them, and pages that share one entry as tabs.
-import { IconBuildingCastle, IconCalculator, IconHome, IconMap2, IconSettings, IconShieldHalf, IconWorld, type Icon } from '@tabler/icons-react';
+import { IconBell, IconBuildingCastle, IconCalculator, IconHome, IconMap2, IconSettings, IconShieldHalf, IconWorld, type Icon } from '@tabler/icons-react';
 
 export const PAGES = {
-  home: 'Home', map: 'Map',
+  home: 'Home', map: 'Map', notifications: 'Notifications',
   villages: 'All villages', village: 'Village', build: 'Build plans', supply: 'Training supply', crop: 'Crop forecast', trade: 'Trade routes', away: 'Going away', culture: 'Culture and settling',
   plans: 'Region plans', front: 'Front line', members: 'Members',
   farms: 'Farm finder', farmlists: 'My farm lists', oases: 'Oases', neighbours: 'Neighbour watch', punish: 'Punishments', changes: 'All changes',
@@ -18,6 +18,7 @@ const one = (p: Page): Entry => ({ label: PAGES[p], pages: [p] });
 export const TREE: Area[] = [
   { id: 'home', label: 'Home', icon: IconHome, page: 'home' },
   { id: 'map', label: 'Map', icon: IconMap2, page: 'map' },
+  { id: 'notifications', label: 'Notifications', icon: IconBell, page: 'notifications' },
   { id: 'villages', label: 'My villages', icon: IconBuildingCastle, entries: [{ label: 'Villages', pages: ['villages', 'village', 'build'] }, one('supply'), one('crop'), one('trade'), one('away'), one('culture')] },
   { id: 'alliance', label: 'Alliance', icon: IconShieldHalf, entries: [one('plans'), one('front'), one('members')] },
   { id: 'world', label: 'World', icon: IconWorld, entries: [{ label: 'Farms', pages: ['farms', 'farmlists'] }, one('oases'), one('neighbours'), one('punish'), one('changes')] },
