@@ -42,6 +42,17 @@ export const remember = (fresh: Note[]) => change(l => added(l, fresh, Date.now(
 export const rememberTest = (n: Note) => change(l => [n, ...l.filter(x => x.id !== n.id)]);
 export const markRead = (ids: Set<string>) => change(l => (l.some(x => ids.has(x.id) && !x.read) ? l.map(x => (ids.has(x.id) ? { ...x, read: true } : x)) : null));
 export const clearAll = () => change(l => l.map(x => ({ id: x.id, at: x.at, title: x.title, body: x.body, world: x.world, read: true, gone: true })));
+/** true once after a notification was tapped in the last minute (the service worker leaves the time of the tap) */
+export async function tapped() {
+  const db = await openDb();
+  try {
+    return await new Promise<boolean>((ok, no) => {
+      const t = db.transaction('kv', 'readwrite'), s = t.objectStore('kv'), r = s.get('tapped'); let yes = false;
+      r.onsuccess = () => { if (r.result == null) return; yes = Date.now() - (r.result as number) < 60000; s.delete('tapped'); };
+      t.oncomplete = () => ok(yes); t.onerror = () => no(t.error);
+    });
+  } finally { db.close(); }
+}
 /** a disconnected phone keeps nothing */
 export const forget = () => change(() => []);
 /** what of these reminders belongs in the history: due, and not longer ago than a week · tell: the ones announced now */
