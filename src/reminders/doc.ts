@@ -38,8 +38,9 @@ export function merge(a: Doc, b: Doc): Doc {
 /** forgets what was deleted over 30 days ago */
 export const prune = (d: Doc, now: number): Doc => Object.fromEntries(Object.entries(d).filter(([, e]) => e.v != null || e.t > now - 30 * 864e5));
 
+export type ItemKind = 'atk' | 'fest' | 'work' | 'train';
 /** one reminder. id: the same on every device, so a notification that arrives twice replaces itself */
-export interface Item { id: string; at: number; title: string; body: string; world: string; tab: Page; end: number }
+export interface Item { id: string; at: number; title: string; body: string; world: string; tab: Page; kind: ItemKind; end: number }
 /** short text hash (cyrb53) */
 export function hash(s: string) {
   let a = 0xdeadbeef, b = 0x41c6ce57;
@@ -54,7 +55,7 @@ export function itemsOf(d: Doc): Item[] {
   for (const [k, e] of Object.entries(d)) {
     if (e.v == null) continue;
     const { world, kind, vid } = partsOf(k), set = setOf(d, world), vil = valOf(d, world, 'vil', vid), name = vil?.name ?? '';
-    const add = (what: string, end: number, at: number, title: string, body: string, tab: Page = 'home') => out.push({ id: hash(`${k}#${what}#${end}`), at, title, body, world, tab, end });
+    const add = (what: string, end: number, at: number, title: string, body: string, tab: Page = 'home') => out.push({ id: hash(`${k}#${what}#${end}`), at, title, body, world, tab, kind: kind as ItemKind, end });
     if (kind === 'atk') { for (const a of e.v as AtkV[]) add(a.id, a.send, a.at, a.title, a.body, 'attacks'); continue; }
     if (!name) continue;   // a village that was deleted
     if (kind === 'fest' && set.fest) {

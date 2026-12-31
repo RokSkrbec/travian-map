@@ -12,6 +12,7 @@ The menu on the left is a tree; the button at the top left folds it to icons, an
 
 - **Home**: your villages at a glance, and one line per tool that opens its page. Before you have added a village it shows an example with made-up data, marked as such; nothing of it is saved.
 - **Map**
+- **Notifications**: the reminders of the last 30 days
 - **My villages**: Villages (All villages, Village, Build plans), Training supply, Crop forecast, Trade routes, Going away, Culture and settling
 - **Alliance**: Region plans, Front line, Members (Region plans and Front line only on worlds with plans)
 - **World**: Farms (Farm finder, My farm lists), Oases, Neighbour watch, Punishments, All changes
@@ -136,7 +137,9 @@ The villages from the build plans at a glance, one row each (cards on narrow scr
 
 ## Reminders and the phone app
 
-Reminders come for attack sends (ticked in Attack timing), celebrations that end, buildings that are done and troop queues that run dry; switch them on or off under **Settings → Phone and reminders**. While TravAtlas is open they are a banner with a sound and, when allowed, a system notification. Each comes once, however many tabs are open, and one that was missed because the computer slept is still shown for half an hour.
+Reminders come for attack sends (ticked in Attack timing), celebrations that end, buildings that are done and troop queues that run dry; switch them on or off under **Settings → Phone and reminders**. While TravAtlas is open they are a system notification with a sound. On a computer it goes away after 10 seconds, or sooner if the system hides it earlier; a click on it opens **Notifications**. On a phone it stays until you tap or dismiss it. If the browser may not show system notifications, a popup in the page takes their place for 10 seconds. Each comes once, however many tabs are open, and one that was missed because the computer slept is still shown for half an hour.
+
+**Notifications** (in the menu, and the bell at the top with the number of new ones) lists the reminders of the last 30 days, newest first, for all game worlds. That includes the ones sent to this browser while TravAtlas was closed. Reminders that came due while nothing was running, up to a week back, are added when you open TravAtlas and marked "Not announced". Click one to open the page it is about. The history is kept in this browser only and is not part of a settings backup.
 
 **Phone.** `app.html` is a small app for the phone that can be installed (Android: Install app; iPhone, iOS 16.4 or newer: Share → Add to Home Screen, which an iPhone needs for notifications). It shows what needs you now and what comes next, and lets you type in new times, which go back to the computer. Connect it under Settings → Phone and reminders with a code that works once and for 10 minutes. The timers load no map and open without a connection. A hospital is only listed while it heals or troops wait to be healed; how many wait is set with the pencil next to a village's queues on Home.
 
