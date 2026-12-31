@@ -14,6 +14,7 @@
         "Byzantinum",
         "Castra Regina",
         "Cherusci",
+        "Halicarnassos",
         "Lepcis Magna",
         "Paraitonion",
         "Philippopolis",
@@ -112,7 +113,8 @@
         "Sparta",
         "Tarraco",
         "Tolosa",
-        "Tyras"
+        "Tyras",
+        "Volubilis"
       ],
       "planned": [],
       "notes": ""
@@ -127,8 +129,20 @@
       "notes": ""
     }
   ],
-  "auto": "2026-12-30",
+  "auto": "2026-12-31",
   "changes": [
+    {
+      "day": "2026-12-31",
+      "region": "Halicarnassos",
+      "from": "",
+      "to": "BPhxU"
+    },
+    {
+      "day": "2026-12-31",
+      "region": "Volubilis",
+      "from": "",
+      "to": "NnFn"
+    },
     {
       "day": "2026-12-30",
       "region": "Bastarnae",
