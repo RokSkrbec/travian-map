@@ -9,7 +9,7 @@ import { set } from '../app/store';
 import { useWorld } from '../data/worldIndex';
 import { asDoc, bridge, snapshot } from './bridge';
 import { dueNow, itemsOf, type Item } from './doc';
-import { noteOf, PAST, remember, rememberTest } from './history';
+import { pastOf, remember, rememberTest } from './history';
 import { canNotify, enablePush, permission, show, worker } from './push';
 import { onSync, startSync, syncState } from './sync';
 
@@ -63,8 +63,8 @@ export function useReminders() {
     const kept = new Set<string>();   // written to the history from here already
     const check = () => {
       bridge(w);
-      const now = Date.now(), items = itemsOf(asDoc(snapshot(w, now))), due = dueNow(items, now), past = items.filter(i => i.at <= now && i.at > now - PAST && !kept.has(i.id));
-      if (past.length) { for (const i of past) kept.add(i.id); remember(past.map(i => noteOf(i, !due.includes(i)))).catch(() => { /* no storage: no history */ }); }
+      const now = Date.now(), items = itemsOf(asDoc(snapshot(w, now))), due = dueNow(items, now), past = pastOf(items, due, now).filter(x => !kept.has(x.id));
+      if (past.length) { for (const x of past) kept.add(x.id); remember(past).catch(() => { /* no storage: no history */ }); }
       if (due.length) claim(due, now).then(l => { if (l.length) announce(l); }).catch(() => {});
     };
     let soon = 0; const later = () => { clearTimeout(soon); soon = window.setTimeout(check, 300); }, back = () => { if (!document.hidden) check(); };
