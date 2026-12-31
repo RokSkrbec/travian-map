@@ -40,12 +40,12 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   if ((await kept('home').catch(() => '')) !== 'app') void later(SHOWN).then(() => close(x.id));
 })()));
 self.addEventListener('notificationclick', e => {
-  e.notification.close(); const { world } = e.notification.data ?? {}, tab = 'notifications';   // the phone app has only its timers
+  e.notification.close(); const { world } = e.notification.data ?? {}, tab = 'notifications';
   e.waitUntil((async () => {
     const app = (await kept('home').catch(() => '')) === 'app', all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const open = all.find(c => new URL(c.url).pathname.endsWith('/app.html') === app);
     if (open) { await open.focus().catch(() => {}); open.postMessage({ ta: 'open', world, tab }); return; }
-    await self.clients.openWindow(new URL(app ? './app.html' : `./${world ? `?w=${encodeURIComponent(world)}` : ''}#${tab}`, self.registration.scope).href);
+    await self.clients.openWindow(new URL(app ? './app.html#notifications' : `./${world ? `?w=${encodeURIComponent(world)}` : ''}#${tab}`, self.registration.scope).href);
   })());
 });
 

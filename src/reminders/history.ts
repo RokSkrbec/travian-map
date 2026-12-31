@@ -9,7 +9,7 @@ import type { Item, ItemKind } from './doc';
 export interface Note { id: string; at: number; title: string; body: string; world?: string; tab?: Page; kind?: ItemKind; read?: boolean; late?: boolean; gone?: boolean }
 const KEEP = 30 * 864e5, MOST = 500;
 /** reminders that were due this long ago still get into the history */
-export const PAST = 7 * 864e5;
+const PAST = 7 * 864e5;
 const CHANNEL = 'travatlas-history';
 
 export function openDb() {
@@ -36,12 +36,16 @@ export function added(l: Note[], fresh: Note[], now: number): Note[] | null {
   const add: Note[] = []; for (const x of fresh) if (![...l, ...add].some(o => same(o, x))) add.push(x);
   return add.length ? [...add, ...l].filter(x => x.at > now - KEEP).sort((a, b) => b.at - a.at).slice(0, MOST) : null;
 }
-export const noteOf = (i: Item, late: boolean): Note => ({ id: i.id, at: i.at, title: i.title, body: i.body, world: i.world, tab: i.tab, kind: i.kind, ...(late ? { late } : {}) });
+const noteOf = (i: Item, late: boolean): Note => ({ id: i.id, at: i.at, title: i.title, body: i.body, world: i.world, tab: i.tab, kind: i.kind, ...(late ? { late } : {}) });
 export const remember = (fresh: Note[]) => change(l => added(l, fresh, Date.now()));
 /** a test takes the place of the one before */
 export const rememberTest = (n: Note) => change(l => [n, ...l.filter(x => x.id !== n.id)]);
 export const markRead = (ids: Set<string>) => change(l => (l.some(x => ids.has(x.id) && !x.read) ? l.map(x => (ids.has(x.id) ? { ...x, read: true } : x)) : null));
 export const clearAll = () => change(l => l.map(x => ({ id: x.id, at: x.at, title: x.title, body: x.body, world: x.world, read: true, gone: true })));
+/** a disconnected phone keeps nothing */
+export const forget = () => change(() => []);
+/** what of these reminders belongs in the history: due, and not longer ago than a week · tell: the ones announced now */
+export const pastOf = (items: Item[], tell: Item[], now: number) => items.filter(i => i.at <= now && i.at > now - PAST).map(i => noteOf(i, !tell.includes(i)));
 
 let cache: Note[] = [], started = false;
 const listeners = new Set<() => void>(), told = () => { cache = [...cache]; listeners.forEach(f => f()); };

@@ -1,12 +1,14 @@
 // The phone app: what needs you now, what comes next, and a way to type in a new time. It loads no map; the list comes from the computer
 // (src/reminders/) and changes made here go back to it.
-import { ActionIcon, Alert, Badge, Box, Button, Card, Drawer, Group, Select, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
-import { IconArrowsExchange, IconBellRinging, IconConfetti, IconFirstAidKit, IconHammer, IconHorse, IconLayoutDashboard, IconPlus, IconSettings, IconSwords, IconWheel, type Icon } from '@tabler/icons-react';
-import { useEffect, useState } from 'react';
+import { ActionIcon, Alert, Badge, Box, Button, Card, Drawer, Group, Indicator, Select, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
+import { IconArrowsExchange, IconBell, IconBellRinging, IconChevronLeft, IconConfetti, IconFirstAidKit, IconHammer, IconHorse, IconLayoutDashboard, IconPlus, IconSettings, IconSwords, IconWheel, type Icon } from '@tabler/icons-react';
+import { useEffect, useRef, useState } from 'react';
 import { ago, hms, pad } from '../lib/format';
 import { SERVICE } from '../reminders/config';
 import { readCode, showCode } from '../reminders/crypto';
-import { PLACES, SET0, festOver, healTxt, keyOf, parseSpan, partsOf, setOf, valOf, type AtkV, type Doc, type FestV, type Place, type RemSet, type Work } from '../reminders/doc';
+import { dueNow, itemsOf, PLACES, SET0, festOver, healTxt, keyOf, parseSpan, partsOf, setOf, valOf, type AtkV, type Doc, type FestV, type Place, type RemSet, type Work } from '../reminders/doc';
+import { clearAll, forget, pastOf, remember, unreadOf, useHistory } from '../reminders/history';
+import { NoteList } from '../reminders/NoteList';
 import { canPush, disablePush, enablePush, installed, isApple, keepHome, permission, pushOn, testPush, worker } from '../reminders/push';
 import { change, disconnect, startSync, sync, useCode as connectCode, useSync } from '../reminders/sync';
 
@@ -41,19 +43,42 @@ function setRow(d: Doc, r: Pick<Row, 'kind' | 'key' | 'place' | 'work' | 'fest'>
   if (r.kind === 'train') { const t = { ...(val(d, r.key) as Record<string, number> | null) }; if (ms == null) delete t[r.place!]; else t[r.place!] = now + ms; change({ [r.key]: Object.keys(t).length ? t : null }); }
 }
 
+/** the history is a place of its own in the address, so the phone's Back leads from it to the timers */
+const HISTORY = '#notifications', atHistory = () => location.hash === HISTORY;
+
 export function Companion() {
-  const s = useSync(), [now, setNow] = useState(Date.now);
+  const s = useSync(), [now, setNow] = useState(Date.now), [past, setPast] = useState(atHistory), kept = useRef(new Set<string>());
+  useEffect(() => { const go = () => { setPast(atHistory()); scrollTo(0, 0); }; window.addEventListener('hashchange', go); return () => window.removeEventListener('hashchange', go); }, []);
+  // the service worker adds what it announces; this adds what came due without it
+  const doc = s?.doc, slot = Math.floor(now / 5000);
+  useEffect(() => {
+    if (!doc) return; const t = Date.now(), items = itemsOf(doc), fresh = pastOf(items, dueNow(items, t), t).filter(x => !kept.current.has(x.id)); if (!fresh.length) return;
+    for (const x of fresh) kept.current.add(x.id); remember(fresh).catch(() => { /* no storage: no history */ });
+  }, [doc, slot]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => {
     if ('serviceWorker' in navigator) worker().catch(() => {});
     if (installed() || !matchMedia('(min-width: 900px)').matches) keepHome('app').catch(() => {});
-    const on = (e: MessageEvent) => { if ((e.data as { ta?: string })?.ta) sync().catch(() => {}); }; navigator.serviceWorker?.addEventListener('message', on);
+    const on = (e: MessageEvent) => { const ta = (e.data as { ta?: string })?.ta; if (ta) sync().catch(() => {}); if (ta === 'open') location.hash = HISTORY; }; navigator.serviceWorker?.addEventListener('message', on);
     const stop = startSync(); return () => { stop(); navigator.serviceWorker?.removeEventListener('message', on); };
   }, []);
   return (
     <Box maw={560} mx="auto" px="md" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))', paddingBottom: 'max(24px, env(safe-area-inset-bottom))' }}>
-      {s ? <Timers doc={s.doc} now={now} ok={s.ok} err={s.err} main={s.main} /> : <Connect />}
+      {s && past ? <Past doc={s.doc} /> : s ? <Timers doc={s.doc} now={now} ok={s.ok} err={s.err} main={s.main} /> : <Connect />}
     </Box>
+  );
+}
+
+function Past({ doc }: { doc: Doc }) {
+  const all = useHistory(), n = all.filter(x => !x.gone).length, many = new Set(Object.keys(doc).filter(k => partsOf(k).kind === 'world').map(k => partsOf(k).world)).size > 1, [sure, setSure] = useState(false);
+  return (
+    <Stack gap="md">
+      <Group justify="space-between" wrap="nowrap"><Group gap="xs" wrap="nowrap"><ActionIcon size={40} variant="default" aria-label="Back to the timers" onClick={() => { location.hash = ''; }}><IconChevronLeft size={22} /></ActionIcon><Title order={2} fz={24}>Notifications</Title></Group>
+        {n > 0 && !sure && <Button size="sm" variant="subtle" color="gray" px="xs" onClick={() => setSure(true)}>Clear</Button>}</Group>
+      {sure && n > 0 && <Card withBorder p="sm"><Text fz="sm" mb="xs">Clear all {n} from the history? Your timers stay.</Text><Group gap="xs"><Button size="sm" color="red" onClick={() => { clearAll().catch(() => {}); setSure(false); }}>Clear</Button><Button size="sm" variant="default" onClick={() => setSure(false)}>Keep</Button></Group></Card>}
+      <NoteList all={all} worldOf={x => (many && x.world ? valOf(doc, x.world, 'world') ?? x.world : undefined)} late="Not announced on this phone" />
+      {n > 0 && <Text fz="xs" c="dimmed">The last 30 days, kept on this phone only.</Text>}
+    </Stack>
   );
 }
 
@@ -77,7 +102,7 @@ function Connect() {
 }
 
 function Timers({ doc, now, ok, err, main }: { doc: Doc; now: number; ok: number; err: string; main: boolean }) {
-  const rows = rowsOf(doc, now), [edit, setEdit] = useState<Row | 'new' | null>(null), [cog, setCog] = useState(false), [push, setPush] = useState<boolean | null>(null), [msg, setMsg] = useState('');
+  const news = unreadOf(useHistory()), rows = rowsOf(doc, now), [edit, setEdit] = useState<Row | 'new' | null>(null), [cog, setCog] = useState(false), [push, setPush] = useState<boolean | null>(null), [msg, setMsg] = useState('');
   useEffect(() => { enablePush(false).then(r => setPush(r === 'on')).catch(() => { pushOn().then(setPush).catch(() => setPush(false)); }); }, []);
   const worlds = [...new Set(Object.keys(doc).map(k => partsOf(k).world))].filter(w => Object.keys(doc).some(k => k.startsWith(w + '|vil|') && doc[k].v)), many = worlds.length > 1;
   const due = rows.filter(r => r.end <= now && !(r.kind === 'atk' && r.end < now - 30 * 60000)), next = rows.filter(r => r.end > now), slots = worlds.map(w => [w, valOf(doc, w, 'slot')] as const).filter(x => x[1]);
@@ -99,9 +124,10 @@ function Timers({ doc, now, ok, err, main }: { doc: Doc; now: number; ok: number
   return (
     <Stack gap="md">
       <Group justify="space-between" wrap="nowrap"><Title order={2}>Timers</Title><Group gap="xs" wrap="nowrap">
-        {worlds.length > 0 && <Button component="a" href={dashOf(worlds)} size="md" h={40} px="sm" variant="default" leftSection={<IconLayoutDashboard size={18} />}>Dashboard</Button>}
+        <Indicator label={news > 99 ? '99+' : news} size={18} disabled={!news} color="red" offset={4}><ActionIcon size={40} variant="default" aria-label={news ? `Notifications, ${news} new` : 'Notifications'} onClick={() => { location.hash = HISTORY; }}><IconBell size={20} /></ActionIcon></Indicator>
         <ActionIcon size={40} variant="light" aria-label="Add a timer" onClick={() => setEdit('new')}><IconPlus size={22} /></ActionIcon>
         <ActionIcon size={40} variant="default" aria-label="Settings" onClick={() => setCog(true)}><IconSettings size={20} /></ActionIcon></Group></Group>
+      {worlds.length > 0 && <Button component="a" href={dashOf(worlds)} size="md" h={40} variant="default" leftSection={<IconLayoutDashboard size={18} />}>Dashboard</Button>}
       {push === false && <Alert color="orange" icon={<IconBellRinging size={18} />} title="Notifications are off">
         {canPush() ? <><Text fz="sm" mb="xs">Turn them on so this phone reminds you while the app is closed.</Text><Button size="sm" onClick={() => { void turnOn(); }}>Turn on notifications</Button></> : <Text fz="sm">{isApple() && !installed() ? 'Open TravAtlas from its icon on the Home Screen; an iPhone only allows them there.' : 'This browser can’t receive them.'}</Text>}
         {msg && <Text fz="sm" mt="xs">{msg}</Text>}</Alert>}
@@ -149,7 +175,7 @@ function Settings({ doc, worlds, push, setPush, main, many }: { doc: Doc; worlds
       <Text fz="sm" c="dimmed">These count for all your devices. Attack sends are ticked on the computer.</Text>
       <Group gap="xs">{push && <><Button size="sm" variant="default" onClick={run(async () => { const n = await testPush(); return n ? 'A test is on its way.' : 'No device could be reached. Turn notifications off and on again.'; })}>Send a test</Button>
         <Button size="sm" variant="subtle" onClick={run(async () => { await disablePush(); setPush(false); return ''; })}>Turn notifications off here</Button></>}
-        {!main && <Button size="sm" variant="subtle" color="red" onClick={run(async () => { await disablePush(); await disconnect(false); return ''; })}>Disconnect this phone</Button>}</Group>
+        {!main && <Button size="sm" variant="subtle" color="red" onClick={run(async () => { await disablePush(); await disconnect(false); await forget().catch(() => {}); return ''; })}>Disconnect this phone</Button>}</Group>
       {msg && <Text fz="sm">{msg}</Text>}{permission() === 'denied' && <Text fz="sm" c="orange">Notifications are blocked in this phone's settings.</Text>}
     </Stack>
   );
