@@ -7,7 +7,7 @@ import { ago, hms, pad } from '../lib/format';
 import { SERVICE } from '../reminders/config';
 import { readCode, showCode } from '../reminders/crypto';
 import { dueNow, itemsOf, PLACES, SET0, festOver, healTxt, keyOf, parseSpan, partsOf, setOf, valOf, type AtkV, type Doc, type FestV, type Place, type RemSet, type Work } from '../reminders/doc';
-import { clearAll, forget, pastOf, remember, unreadOf, useHistory } from '../reminders/history';
+import { clearAll, forget, pastOf, remember, tapped, unreadOf, useHistory } from '../reminders/history';
 import { NoteList } from '../reminders/NoteList';
 import { canPush, disablePush, enablePush, installed, isApple, keepHome, permission, pushOn, testPush, worker } from '../reminders/push';
 import { change, disconnect, startSync, sync, useCode as connectCode, useSync } from '../reminders/sync';
@@ -59,8 +59,11 @@ export function Companion() {
   useEffect(() => {
     if ('serviceWorker' in navigator) worker().catch(() => {});
     if (installed() || !matchMedia('(min-width: 900px)').matches) keepHome('app').catch(() => {});
-    const on = (e: MessageEvent) => { const ta = (e.data as { ta?: string })?.ta; if (ta) sync().catch(() => {}); if (ta === 'open') location.hash = HISTORY; }; navigator.serviceWorker?.addEventListener('message', on);
-    const stop = startSync(); return () => { stop(); navigator.serviceWorker?.removeEventListener('message', on); };
+    const on = (e: MessageEvent) => { const ta = (e.data as { ta?: string })?.ta; if (ta) sync().catch(() => {}); if (ta === 'open') { location.hash = HISTORY; tapped().catch(() => {}); } };
+    // the message can get lost while the app sleeps, so it also looks itself when it comes to the front; twice, the note may come a moment later
+    const look = () => { if (!document.hidden) tapped().then(yes => { if (yes) location.hash = HISTORY; }).catch(() => {}); }, wake = () => { look(); setTimeout(look, 1200); };
+    wake(); document.addEventListener('visibilitychange', wake); window.addEventListener('pageshow', wake); window.addEventListener('focus', wake); navigator.serviceWorker?.addEventListener('message', on);
+    const stop = startSync(); return () => { stop(); navigator.serviceWorker?.removeEventListener('message', on); document.removeEventListener('visibilitychange', wake); window.removeEventListener('pageshow', wake); window.removeEventListener('focus', wake); };
   }, []);
   return (
     <Box maw={560} mx="auto" px="md" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))', paddingBottom: 'max(24px, env(safe-area-inset-bottom))' }}>

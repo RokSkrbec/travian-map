@@ -39,13 +39,27 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   // not waited for: a push that ends with nothing on the screen makes the browser show a message of its own
   if ((await kept('home').catch(() => '')) !== 'app') void later(SHOWN).then(() => close(x.id));
 })()));
+const PHONE = /Android|iPhone|iPad|iPod/.test(navigator.userAgent), within = (p, ms) => Promise.race([p, later(ms).then(() => { throw new Error('no answer'); })]);
+function keep(k, v) {
+  return new Promise((ok, no) => {
+    const o = indexedDB.open('travatlas', 1); o.onupgradeneeded = () => o.result.createObjectStore('kv'); o.onerror = () => no(o.error);
+    o.onsuccess = () => { const t = o.result.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = () => { o.result.close(); ok(); }; t.onerror = () => no(t.error); };
+  });
+}
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const { world } = e.notification.data ?? {}, tab = 'notifications';
+  // an iPhone may open the app at its start page and lose messages to an app that sleeps: the app also looks for this note (Companion.tsx)
+  const note = keep('tapped', Date.now()).catch(() => {});
   e.waitUntil((async () => {
-    const app = (await kept('home').catch(() => '')) === 'app', all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const open = all.find(c => new URL(c.url).pathname.endsWith('/app.html') === app);
-    if (open) { await open.focus().catch(() => {}); open.postMessage({ ta: 'open', world, tab }); return; }
-    await self.clients.openWindow(new URL(app ? './app.html#notifications' : `./${world ? `?w=${encodeURIComponent(world)}` : ''}#${tab}`, self.registration.scope).href);
+    const home = await within(kept('home'), 1000).catch(() => undefined), app = home ? home === 'app' : PHONE;
+    const url = new URL(app ? './app.html#notifications' : `./${world ? `?w=${encodeURIComponent(world)}` : ''}#${tab}`, self.registration.scope).href;
+    const all = await within(self.clients.matchAll({ type: 'window', includeUncontrolled: true }), 1000).catch(() => []), open = all.find(c => new URL(c.url).pathname.endsWith('/app.html') === app);
+    if (open) {
+      open.postMessage({ ta: 'open', world, tab });
+      // an iPhone refuses to focus an app in the background; opening its address brings it to the front
+      if (await within(open.focus(), 1500).then(() => true, () => false)) return note;
+    }
+    await self.clients.openWindow(url).catch(() => {}); return note;
   })());
 });
 
