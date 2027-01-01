@@ -24,7 +24,7 @@ import { copyText } from '../lib/clipboard';
 import { usePhone } from '../lib/phone';
 import { lastView } from '../map/MapCanvas';
 import { MapView } from '../map/MapView';
-import { theme } from '../theme';
+import { useBrandTheme } from './brand';
 import { NavTree, useMenu } from './NavTree';
 import { entryOf, ofVillage, pageOf, PAGES, villageIn, type Page } from './pages';
 import { initState, persistState, set, urlQuery, useApp } from './store';
@@ -57,6 +57,7 @@ const VIEW: Record<Exclude<Page, 'map' | 'home'>, LazyExoticComponent<ComponentT
   account: lazy(() => import('../features/account/AccountPage').then(m => ({ default: m.AccountPage }))),
   notifications: lazy(() => import('../reminders/NotificationsPage').then(m => ({ default: m.NotificationsPage }))),
   reminders: lazy(() => settings().then(m => ({ default: m.RemindersPage }))),
+  look: lazy(() => settings().then(m => ({ default: m.LookPage }))),
   backup: lazy(() => settings().then(m => ({ default: m.BackupPage }))),
 };
 const Home = lazy(() => import('../features/dashboard/DashboardTab').then(m => ({ default: m.DashboardTab })));
@@ -65,7 +66,7 @@ const schemeManager = localStorageColorSchemeManager({ key: 'travian-rog-x2-them
 
 export function App() {
   return (
-    <MantineProvider theme={theme} colorSchemeManager={schemeManager} defaultColorScheme="auto">
+    <MantineProvider theme={useBrandTheme()} colorSchemeManager={schemeManager} defaultColorScheme="auto">
       <ModalsProvider>
         <Notifications position="top-center" limit={3} />
         <Root />

@@ -3,6 +3,7 @@
 import { ActionIcon, Alert, Badge, Box, Button, Card, Drawer, Group, Indicator, Select, Stack, Switch, Text, TextInput, Title } from '@mantine/core';
 import { IconArrowsExchange, IconBell, IconBellRinging, IconChevronLeft, IconConfetti, IconFirstAidKit, IconHammer, IconHorse, IconLayoutDashboard, IconPlus, IconSettings, IconSwords, IconWheel, type Icon } from '@tabler/icons-react';
 import { useEffect, useRef, useState } from 'react';
+import { BrandPicker } from '../components/BrandPicker';
 import { ago, hms, pad } from '../lib/format';
 import { SERVICE } from '../reminders/config';
 import { readCode, showCode } from '../reminders/crypto';
@@ -180,6 +181,7 @@ function Settings({ doc, worlds, push, setPush, main, many }: { doc: Doc; worlds
         <Button size="sm" variant="subtle" onClick={run(async () => { await disablePush(); setPush(false); return ''; })}>Turn notifications off here</Button></>}
         {!main && <Button size="sm" variant="subtle" color="red" onClick={run(async () => { await disablePush(); await disconnect(false); await forget().catch(() => {}); return ''; })}>Disconnect this phone</Button>}</Group>
       {msg && <Text fz="sm">{msg}</Text>}{permission() === 'denied' && <Text fz="sm" c="orange">Notifications are blocked in this phone's settings.</Text>}
+      <Box><Text fw={600} mb="xs">Colour on this phone</Text><BrandPicker /></Box>
     </Stack>
   );
 }

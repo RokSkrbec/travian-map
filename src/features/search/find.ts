@@ -21,7 +21,7 @@ export function score(text: string, q: string) {
 const ALSO: Partial<Record<Page, string>> = {
   home: 'dashboard', build: 'village builder, build order', troops: 'troops, recruitment, training, tools', supply: 'supply and crop, resources, what to send, queues', crop: 'supply and crop, granary, upkeep, starvation', trade: 'merchants', away: 'offline', culture: 'culture points, cp, celebrations, settlers, next village',
   plans: 'alliance plans', members: 'alliance health', attacks: 'attacks, defence, sends, tools', farms: 'potential farms, inactive', farmlists: 'raids', oases: 'animals', changes: 'conquered, deleted accounts', punish: 'punished, banned',
-  account: 'player, bonuses, helmet, artifact', reminders: 'notification settings, connect a phone', notifications: 'reminders, history, alerts', backup: 'export, import, settings', villages: 'overview',
+  account: 'player, bonuses, helmet, artifact', reminders: 'notification settings, connect a phone', notifications: 'reminders, history, alerts', look: 'color, theme, appearance, design', backup: 'export, import, settings', villages: 'overview',
 };
 const areaOf = (p: Page) => TREE.find(a => a.entries?.some(e => e.pages.includes(p)))?.label ?? '';
 

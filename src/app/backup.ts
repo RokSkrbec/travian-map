@@ -3,8 +3,8 @@
 
 const FORMAT = 'travatlas-settings', VERSION = 1;
 
-/** our localStorage keys: per-world data, the last world, the colour scheme */
-const ours = (k: string) => k.startsWith('travian-rog-x2-') || k.startsWith('travatlas:') || k === 'travatlas-world';   // the theme is travian-rog-x2-theme
+/** our localStorage keys: per-world data, the last world, the colour scheme, the main colour */
+const ours = (k: string) => k.startsWith('travian-rog-x2-') || k.startsWith('travatlas:') || k === 'travatlas-world' || k === 'travatlas-color';   // the theme is travian-rog-x2-theme
 const secret = (k: string) => k.endsWith('-gh-token') || k.endsWith(':gh-token');
 
 export interface Backup {

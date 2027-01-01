@@ -111,7 +111,7 @@ TravAtlas is a static single-page app: the browser works everything out from pub
 | **Map data** | Python 3, standard library only |
 | **Hosting** | GitHub Pages, deployed by GitHub Actions on every push to `main` |
 
-**Design.** The look is Mantine with a small [theme](src/theme.ts) of our own: a green brand colour, compact controls for pages full of numbers, the system's own font, and a light and a dark version of everything, the map included. Tables, pickers and page frames are [shared components](src/components), so every page works the same way.
+**Design.** The look is Mantine with a small [theme](src/theme.ts) of our own: a main colour everyone can pick (green to start with), compact controls for pages full of numbers, the system's own font, and a light and a dark version of everything, the map included. Tables, pickers and page frames are [shared components](src/components), so every page works the same way.
 
 **How the parts connect**
 

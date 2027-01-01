@@ -7,7 +7,7 @@ export const PAGES = {
   plans: 'Region plans', front: 'Front line', members: 'Members',
   farms: 'Farm finder', farmlists: 'My farm lists', oases: 'Oases', neighbours: 'Neighbour watch', punish: 'Punishments', changes: 'All changes',
   troops: 'Troop calculator', attacks: 'Attack planner',
-  account: 'My account', reminders: 'Phone and reminders', backup: 'Backup',
+  account: 'My account', reminders: 'Phone and reminders', look: 'Colour', backup: 'Backup',
 } as const;
 export type Page = keyof typeof PAGES;
 
@@ -23,7 +23,7 @@ export const TREE: Area[] = [
   { id: 'alliance', label: 'Alliance', icon: IconShieldHalf, entries: [one('plans'), one('front'), one('members')] },
   { id: 'world', label: 'World', icon: IconWorld, entries: [{ label: 'Farms', pages: ['farms', 'farmlists'] }, one('oases'), one('neighbours'), one('punish'), one('changes')] },
   { id: 'tools', label: 'Tools', icon: IconCalculator, entries: [one('troops'), one('attacks')] },
-  { id: 'settings', label: 'Settings', icon: IconSettings, entries: [one('account'), one('reminders'), one('backup')] },
+  { id: 'settings', label: 'Settings', icon: IconSettings, entries: [one('account'), one('reminders'), one('look'), one('backup')] },
 ];
 export const areaOf = (p: Page) => TREE.find(a => a.page === p || a.entries?.some(e => e.pages.includes(p)))!;
 export const entryOf = (p: Page) => areaOf(p).entries?.find(e => e.pages.includes(p));

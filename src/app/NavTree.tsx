@@ -34,7 +34,7 @@ export function NavTree({ menu, setMenu }: { menu: MenuState; setMenu: (f: (m: M
               <Menu key={a.id} trigger="click-hover" position="right-start" withArrow openDelay={80} closeDelay={150}>
                 <Menu.Target>{btn}</Menu.Target>
                 <Menu.Dropdown><Menu.Label>{a.label}</Menu.Label>
-                  {entries(a).map(e => <Menu.Item key={e.label} color={e.pages.includes(page) ? 'green' : undefined} aria-current={e.pages.includes(page) ? 'page' : undefined} onClick={() => go(e.pages[0])}>{e.label}</Menu.Item>)}
+                  {entries(a).map(e => <Menu.Item key={e.label} color={e.pages.includes(page) ? 'brand' : undefined} aria-current={e.pages.includes(page) ? 'page' : undefined} onClick={() => go(e.pages[0])}>{e.label}</Menu.Item>)}
                 </Menu.Dropdown>
               </Menu>);
           }
