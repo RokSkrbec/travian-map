@@ -40,6 +40,7 @@
         "Carthago",
         "Corduba",
         "Durnonovaria",
+        "Emerita Augusta",
         "Hippo Regius",
         "Hispalis",
         "Lilybaeum",
@@ -129,8 +130,14 @@
       "notes": ""
     }
   ],
-  "auto": "2026-12-31",
+  "auto": "2027-01-01",
   "changes": [
+    {
+      "day": "2027-01-01",
+      "region": "Emerita Augusta",
+      "from": "",
+      "to": "BU-UN"
+    },
     {
       "day": "2026-12-31",
       "region": "Halicarnassos",
