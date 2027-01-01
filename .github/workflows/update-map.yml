@@ -1,7 +1,7 @@
 name: Deploy app
 
 # The page no longer has map data inlined: it loads every world's data from the travatlas-data repo
-# (updated there every 3 hours). So this only builds and deploys the app when it changes.
+# (updated there every hour). So this only builds and deploys the app when it changes.
 on:
   workflow_dispatch: {}
   push:
