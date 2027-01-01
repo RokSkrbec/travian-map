@@ -3,7 +3,7 @@
 import { SK, readStored, writeStored } from '../data/storage';
 import type { WorldIndex } from '../data/worldIndex';
 import { worldLabel } from '../data/world';
-import { sendRows, timesOf, unitTxt } from '../features/attacks/model';
+import { sendRows, timesOf, unitTxt, waveTxt } from '../features/attacks/model';
 import { remId, remLead, useAttack, useRemind } from '../features/attacks/state';
 import type { BVillage } from '../features/builder/plan';
 import { loadBuilder, type BState } from '../features/builder/state';
@@ -50,7 +50,7 @@ export function snapshot(w: WorldIndex, now: number): Record<string, unknown> {
     const { srv } = timesOf(atk.tz), lead = remLead(rem) * 60000, l: AtkV[] = [];
     for (const r of sendRows(w, atk)) if (r.send != null && r.send > now - 36e5 && on.has(remId(r))) l.push({ id: remId(r), at: r.send - lead, send: r.send,
       title: `${atk.mode === 'defence' ? 'Support' : r.kind.toUpperCase()}: send at ${srv(r.send, true).slice(11)}`,
-      body: `From ${r.A.name} (${r.a[0]}|${r.a[1]}) to ${r.T.name} (${r.t[0]}|${r.t[1]})\n${unitTxt(w, r.a)}, travel ${hms(r.tr)}, lands ${srv(r.land!, true).slice(11)}${r.A.player ? ', ' + r.A.player : ''}` });
+      body: `From ${r.A.name} (${r.a[0]}|${r.a[1]}) to ${r.T.name} (${r.t[0]}|${r.t[1]})\n${unitTxt(w, r.a)}, travel ${hms(r.tr)}, lands ${srv(r.land!, true).slice(11)}${r.A.player ? ', ' + r.A.player : ''}${r.s.w && r.kind === 'real' ? `\n${r.waves.length > 1 ? `${r.waves.length} waves: ` : ''}${r.waves.map(waveTxt).join(', ')}` : ''}` });
     if (l.length) out[keyOf(W, 'atk')] = l;
   }
   return out;

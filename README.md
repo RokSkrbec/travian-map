@@ -16,7 +16,7 @@ The menu on the left is a tree; the button at the top left folds it to icons, an
 - **My villages**: Villages (All villages, Village, Build plans), Training supply, Crop forecast, Trade routes, Going away, Culture and settling
 - **Alliance**: Region plans, Front line, Members (Region plans and Front line only on worlds with plans)
 - **World**: Farms (Farm finder, My farm lists), Oases, Neighbour watch, Punishments, All changes
-- **Tools**: Troop calculator, Attack timing
+- **Tools**: Troop calculator, Attack planner
 - **Settings**: My account, Phone and reminders, Backup
 
 Every page has its own address (`#supply`, `#members` …), and the browser's Back button returns to the page before. Links from before the menu (`#dashboard`, `#builder`, `#recruit`, map links without a name) still work.
@@ -25,7 +25,7 @@ Every page has its own address (`#supply`, `#members` …), and the browser's Ba
 
 **⌘K** (Ctrl+K on Windows and Linux), or Search at the top, opens the search from any page. It finds players, alliances, villages, regions, coordinates (`12|-39`), your own villages and the pages themselves, also by older or other names (`potential farms`, `backup`). Arrow keys choose, Enter opens. Old alliance names that TravAtlas knows lead to the present one.
 
-A click on a player's name, in any list or in Attack timing, opens the **player panel** beside the page; so does a click on a village on the zoomed-in map. It shows the player's rank, alliance and villages, their population day by day, whether they are growing, and what happened: villages founded, conquered, lost or destroyed, population drops of 10% or more in a village, likely punishments, a new alliance or name. It starts with the last 8 days; one click loads all saved ones. A click elsewhere on the row still does what it did before.
+A click on a player's name, in any list or in Attack planner, opens the **player panel** beside the page; so does a click on a village on the zoomed-in map. It shows the player's rank, alliance and villages, their population day by day, whether they are growing, and what happened: villages founded, conquered, lost or destroyed, population drops of 10% or more in a village, likely punishments, a new alliance or name. It starts with the last 8 days; one click loads all saved ones. A click elsewhere on the row still does what it did before.
 
 The search and the panel are not on phones, which show only Home.
 
@@ -33,7 +33,7 @@ The search and the panel are not on phones, which show only Home.
 
 Set once per game world, under Settings, and used by every tool:
 
-- **Your player**, picked by name or by one village's coordinates. Alliance, tribe and villages then come from the map and follow it every day. Neighbour watch watches these villages, Members opens your alliance, the farm finder measures from a village you pick, and Attack timing and Oases start at your villages.
+- **Your player**, picked by name or by one village's coordinates. Alliance, tribe and villages then come from the map and follow it every day. Neighbour watch watches these villages, Members opens your alliance, the farm finder measures from a village you pick, and the Attack planner and Oases start at your villages.
 - **Your villages:** add a build plan for all of them, or one by one, and set each one's role. The map has no building levels, so a new plan starts empty.
 - **Bonuses:** the +25% production bonus, the hero's training helmets, the Trainer's Talent artifacts (large −25% or unique −50% for the whole account, and small −50% ones in the villages you pick; in its village the small one counts, they don't add up) and the alliance recruitment level. Training supply, Crop forecast and Going away count with them, and the Troop calculator does too unless you switch it to its own numbers to compare.
 
@@ -94,21 +94,33 @@ Lists free oases with animals near one of your villages. map.sql has no oases, s
 
 Enter your village's coordinates, a minimum crop upkeep (rat/spider/snake/bat 1, boar/wolf 2, bear/crocodile/tiger 3, elephant 5; the hero gets 1 XP per crop of upkeep killed) and optionally a max distance. Empty and occupied oases are left out. Sort by distance, crop upkeep, number of animals, your last report on the oasis or its loot, as the map showed them. Animal counts are as of the load: oases whose data is older than the "stale after" setting (6 h by default) are greyed out and tagged, or hidden with "hide stale", so load fresh data before raiding.
 
-## Attack timing
+## Attack planner
 
-Plans group attacks with fakes, or defence (support that has to arrive before a time); switch with the Attack / Defence toggle. A summary strip on top shows targets, villages, sends, the landing times, a countdown to the next send and the server clock. The page works in four numbered steps that tick off as they are done: 1 targets, 2 sending villages, 3 landing times and the travel-time grid, 4 schedule and messages.
+Plans attacks of one player or a whole alliance: many villages, targets, landing times and waves in one plan. Switch to **Defence** to plan support that arrives before a time.
 
-Add targets and sending villages by alliance → player → village (or all of a player's villages), or by coordinates. Each sending village has one unit, which sets the speed; the slowest unit is picked when the village is added. The ⚡ speed button opens Tournament Square level, whether the hero goes, the hero's speed, hero boots and a Titan boots artifact.
+1. **Targets** and **Players and villages** open a side panel. Pick a village, take all villages of a player, or paste any text with coordinates in it. Each sending village has a unit that sets its speed
+   (the slowest by default) and its Tournament Square, hero, boots and artifact.
+2. **Landing times** are the cards on top. Click one to see only its sends and to change its time; *Use* sets the earliest time everyone can make. All times are server time.
+3. **Add attacks** on a target ticks several villages at once, nearest first. A real attack has up to 12 waves that land a second apart, each with what goes (whole army, part of it, catapults, escort and chief) and up to
+   two catapult aims. The next village's waves land right after the ones already planned. *Copy to…* repeats a target's attacks at another landing.
 
-Travel time = distance / (unit speed × 2 for this x2 server × artifact); beyond 20 fields the rest of the way is sped up by +20% per TS level plus the boots (boots only when the hero goes). Checked against the game: a Gaul swordsman over √2 fields takes 7:04.
+The plan can be looked at in four ways:
 
-**Landing times.** A plan can have several landing times (A, B, C …), for example fakes and real attacks at 22:30 and another round at 22:45. Each landing shows its sends and its earliest possible time (now + its longest travel time); "Use" sets it to the next full minute after that.
+- **By target**: how many real waves and fakes each target gets at each landing, and every wave on the chosen one.
+- **By player**: first, last and tightest sends per player, each player's list, an in-game message and a link with only their part. Tick your own sends to get a reminder before each one.
+- **Timeline**: a bar per send, from leaving to landing.
+- **Travel times**: every village against every target; a click plans a send.
 
-**Planning sends.** Each target is planned as real or fake (click its tag in step 1 to switch). Above the grid, pick what a click adds: the landing and As target (the target's planned kind), Real or Fake. Clicking a cell adds that send; clicking it again removes it, and clicking it with the other kind switches it. Real/fake belongs to the send, not the target, so one target can get real attacks from one player and fakes from another. A village → target pair can have one send per landing; small A/B tags in the cell show them. The grid's send times follow the selected landing.
+**To fix** lists what looks like a mistake: a landing without a time, catapults without an aim, a whole army that leaves again before it is back, two villages landing in the same second, and sends of one player less than 20 seconds apart.
+It doesn't know the defender's troops, so it can't tell whether an attack wins.
 
-The schedule lists every send in order of send time (with the landing when there are several), live countdowns and the next send highlighted. Sends from the same village less than 20 s apart are marked ⚠ and counted in the summary. Under "In-game messages", each player's button copies their sends grouped by landing and shows a preview; "Copy all" copies every send. All times are server time; the server's UTC offset is part of the plan. "Copy plan link" puts the whole plan in a link (nothing is stored on a server), and "Show on map" draws the sends as lines on the map (red real, blue dashed fake, green support), for all landings or one. Older plans and links open as a single landing A.
+Travel time = distance / (unit speed × 2 for this x2 server × artifact); beyond 20 fields the rest of the way is sped up by +20% per Tournament Square level plus the boots (boots only when the hero goes). Checked against the game: a Gaul swordsman over √2 fields takes 7:04.
 
-**Reminders.** Tick the 🔔 box on your own sends in the schedule (or tick all of one player's sends from the list above it) to be reminded 10 minutes before each send; the number of minutes can be changed. "Test" shows a sample and says what to check when no system notification appears. Ticks are not part of the plan link. See [Reminders and the phone app](#reminders-and-the-phone-app).
+One village can hit one target once per landing, with as many waves as it has room for. Real or fake belongs to the attack, so a target can get real attacks from one player and fakes from another. *Show on map* draws the sends as lines (red real, blue dashed fake, green support).
+
+**Reminders** come 10 minutes before each send you ticked; the minutes can be changed, and *Test* shows a sample. Ticks are not part of the plan link. See [Reminders and the phone app](#reminders-and-the-phone-app).
+
+**Copy plan link** puts the whole plan in a link. Whoever opens it gets a copy: later changes need a new link. Links and plans made before waves were added still open.
 
 ## Trade routes
 
@@ -137,7 +149,7 @@ The villages from the build plans at a glance, one row each (cards on narrow scr
 
 ## Reminders and the phone app
 
-Reminders come for attack sends (ticked in Attack timing), celebrations that end, buildings that are done and troop queues that run dry; switch them on or off under **Settings → Phone and reminders**. While TravAtlas is open they are a system notification with a sound. On a computer it goes away after 10 seconds, or sooner if the system hides it earlier; a click on it opens **Notifications**. On a phone it stays until you tap or dismiss it. If the browser may not show system notifications, a popup in the page takes their place for 10 seconds. Each comes once, however many tabs are open, and one that was missed because the computer slept is still shown for half an hour.
+Reminders come for attack sends (ticked in the Attack planner), celebrations that end, buildings that are done and troop queues that run dry; switch them on or off under **Settings → Phone and reminders**. While TravAtlas is open they are a system notification with a sound. On a computer it goes away after 10 seconds, or sooner if the system hides it earlier; a click on it opens **Notifications**. On a phone it stays until you tap or dismiss it. If the browser may not show system notifications, a popup in the page takes their place for 10 seconds. Each comes once, however many tabs are open, and one that was missed because the computer slept is still shown for half an hour.
 
 **Notifications** (in the menu, and the bell at the top with the number of new ones) lists the reminders of the last 30 days, newest first, for all game worlds. That includes the ones sent to this browser while TravAtlas was closed. Reminders that came due while nothing was running, up to a week back, are added when you open TravAtlas and marked "Not announced". Click one to open the page it is about. The history is kept in this browser only and is not part of a settings backup. The phone app has its own list of what reached that phone, behind the bell; tapping a notification there opens it.
 

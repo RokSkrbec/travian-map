@@ -6,7 +6,7 @@ export const PAGES = {
   villages: 'All villages', village: 'Village', build: 'Build plans', supply: 'Training supply', crop: 'Crop forecast', trade: 'Trade routes', away: 'Going away', culture: 'Culture and settling',
   plans: 'Region plans', front: 'Front line', members: 'Members',
   farms: 'Farm finder', farmlists: 'My farm lists', oases: 'Oases', neighbours: 'Neighbour watch', punish: 'Punishments', changes: 'All changes',
-  troops: 'Troop calculator', attacks: 'Attack timing',
+  troops: 'Troop calculator', attacks: 'Attack planner',
   account: 'My account', reminders: 'Phone and reminders', backup: 'Backup',
 } as const;
 export type Page = keyof typeof PAGES;

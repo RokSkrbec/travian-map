@@ -13,7 +13,11 @@ export function editAtk(f: (p: AttackPlan) => void) {
   writeStored('attack', p);
 }
 export const replaceAtk = (p: AttackPlan) => { useAttack.setState({ atk: p }); writeStored('attack', p); };
-export const attackLink = () => location.origin + location.pathname + '#attacks=' + b64e(JSON.stringify(useAttack.getState().atk));
+/** a link with the whole plan, or the part given; of the address only the game world goes along */
+export const attackLink = (p = useAttack.getState().atk) => {
+  const w = new URLSearchParams(location.search).get('w');
+  return `${location.origin}${location.pathname}${w ? `?w=${encodeURIComponent(w)}` : ''}#attacks=${b64e(JSON.stringify(p))}`;
+};
 
 // reminders: personal, never in the plan link
 export const remId = (r: SendRow) => r.s.k + '@' + r.lid;
