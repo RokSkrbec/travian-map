@@ -32,7 +32,7 @@ The menu on the left is a tree; the button at the top left folds it to icons, an
 - **Alliance**: Region plans, Front line, Members (Region plans and Front line only on worlds with plans)
 - **World**: Farms (Farm finder, My farm lists), Oases, Neighbour watch, Punishments, All changes
 - **Tools**: Troop calculator, Attack planner
-- **Settings**: My account, Phone and reminders, Backup
+- **Settings**: My account, Phone and reminders, Colour, Backup
 
 Every page has its own address (`#supply`, `#members` …), and the browser's Back button returns to the page before. Links from before the menu (`#dashboard`, `#builder`, `#recruit`, map links without a name) still work.
 
@@ -196,6 +196,8 @@ To run the service yourself, see [Development](development.md#the-reminder-servi
 ## Your data and backups
 
 Personal data (farms, plans, routes, settings) stays in the browser's localStorage, separately for each world. The one exception is a list of timers, and only if you connect a phone: see [Reminders and the phone app](#reminders-and-the-phone-app).
+
+Settings → Colour picks the main colour of buttons, links and highlights, for all worlds: drag in the picker, take one of the eight ready ones or type a colour code. The other shades are worked out from it ([`src/lib/shades.ts`](../src/lib/shades.ts)) and are as easy to read as the green ones, so a light colour looks darker on buttons and links. Green that means good, such as growth, stays green. The phone app has its own picker under ⚙.
 
 Settings → Backup (on a phone the ⚙ button) exports everything TravAtlas keeps in the browser, for all worlds, to one JSON file (`travatlas-settings-YYYY-MM-DD.json`), and imports such a file again, for example in another browser or after clearing site data. An import replaces the settings that are in the file and leaves the rest alone, then reloads the page. The Alliance plans GitHub token is never exported.
 

@@ -1,12 +1,19 @@
 // The pages under Settings.
 import { Button, Card, Group, Text } from '@mantine/core';
 import { IconDownload, IconUpload } from '@tabler/icons-react';
+import { BrandPicker } from '../components/BrandPicker';
 import { Page } from '../components/Page';
 import { RemindersSection } from '../features/dashboard/RemindersSection';
 import { SectionLook } from '../features/dashboard/Section';
 import { useBackup } from './useBackup';
 
 export const RemindersPage = () => <SectionLook look="page"><RemindersSection phone={false} /></SectionLook>;
+
+export const LookPage = () => (
+  <Page title="Colour" note="the main colour of buttons, links and highlights, for all worlds" maw={1200}>
+    <Card withBorder maw={400}><BrandPicker /></Card>
+  </Page>
+);
 
 export function BackupPage() {
   const { exp, choose, input } = useBackup();

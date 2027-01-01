@@ -11,7 +11,7 @@ import { ago, fmt, pad, plural } from '../../lib/format';
 import type { BVillage } from '../builder/plan';
 import { MAX_VILLAGES, ahead as aheadOf, cpNeed, cpTime, helmDay, loadCp, reach, takeSeen, type CpState, type Jump, type Stop } from './cp';
 
-const HAVE = 'var(--mantine-primary-color-filled)', QUEUED = 'var(--mantine-color-grape-filled)', TRACK = 'var(--mantine-color-default-border)';
+const HAVE = 'var(--mantine-color-green-filled)', QUEUED = 'var(--mantine-color-grape-filled)', TRACK = 'var(--mantine-color-default-border)';
 const when = (ms: number, now: number, time = true) => { const d = new Date(ms); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) }) + (time ? `, ${pad(d.getHours())}:${pad(d.getMinutes())}` : ''); };
 const inTime = (ms: number) => { const h = ms / 36e5; return h < 1 ? `in ${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `in ${Math.round(h)} h` : `in ${h < 240 ? (h / 24).toFixed(1) : fmt(Math.round(h / 24))} days`; };
 export const span = (ms: number) => { const m = Math.round(ms / 6e4); return m < 90 ? `${m} min` : m < 2880 ? `${+(m / 60).toFixed(1)} h` : `${+(m / 1440).toFixed(1)} days`; };
