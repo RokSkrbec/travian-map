@@ -10,7 +10,7 @@
 
 [![Deploy app](https://github.com/RokSkrbec/travian-map/actions/workflows/update-map.yml/badge.svg)](https://github.com/RokSkrbec/travian-map/actions/workflows/update-map.yml) ![React 19](https://img.shields.io/badge/React-19-2f8d76) ![TypeScript](https://img.shields.io/badge/TypeScript-7-2f8d76)
 
-[Features](#features) · [Get started](#get-started) · [Your data](#your-data) · [Guide](docs/guide.md) · [Development](docs/development.md)
+[Features](#features) · [Get started](#get-started) · [Your data](#your-data) · [Under the hood](#under-the-hood) · [Guide](docs/guide.md) · [Development](docs/development.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/map-dark.webp">
@@ -92,14 +92,47 @@ The [guide](docs/guide.md) explains every page and what its numbers count.
 - **Connected phones are the exception.** A small service passes your timers and villages between your devices, encrypted with a secret only they have.
 - **The map is public data.** It comes from each world's `map.sql`, which Travian renews once a day, so it shows the world at the end of the day before. TravAtlas never logs in to the game.
 
+## Under the hood
+
+TravAtlas is a static single-page app: the browser works everything out from public map files. Only the reminders on your phone need a server.
+
+| | Built with |
+|---|---|
+| **App** | [React 19](https://react.dev) and [TypeScript 7](https://www.typescriptlang.org) in strict mode |
+| **Build** | [Vite 8](https://vite.dev), with each page loaded only when it is opened |
+| **UI components** | [Mantine 9](https://mantine.dev): core, hooks, modals and notifications |
+| **Icons** | [Tabler Icons](https://tabler.io/icons) |
+| **Styling** | Mantine's theme and CSS variables, [PostCSS](https://postcss.org) with Mantine's preset |
+| **State** | [Zustand](https://zustand.docs.pmnd.rs), saved in localStorage, IndexedDB and the address bar |
+| **Map** | Our own renderer on HTML canvas, without a map library |
+| **Phone app** | Installable PWA with a service worker and Web Push; pairing codes drawn with [uqr](https://github.com/unjs/uqr) |
+| **Reminder service** | [Cloudflare Workers](https://workers.cloudflare.com) with Durable Objects |
+| **Encryption** | The browser's Web Crypto: AES-GCM, with keys derived by HKDF |
+| **Map data** | Python 3, standard library only |
+| **Hosting** | GitHub Pages, deployed by GitHub Actions on every push to `main` |
+
+**Design.** The look is Mantine with a small [theme](src/theme.ts) of our own: a green brand colour, compact controls for pages full of numbers, the system's own font, and a light and a dark version of everything, the map included. Tables, pickers and page frames are [shared components](src/components), so every page works the same way.
+
+**How the parts connect**
+
+```mermaid
+flowchart TB
+  game["Travian map.sql<br>every running world"] -->|hourly, GitHub Actions| data["travatlas-data<br>30 days of JSON"]
+  data -->|GitHub Pages| app["TravAtlas<br>in your browser"]
+  app <-->|encrypted| worker["Reminder service<br>Cloudflare Worker"]
+  worker <-->|encrypted| phone["Phone app<br>push notifications"]
+```
+
 ## Development
+
+With Node 24:
 
 ```bash
 npm install
 npm run dev
 ```
 
-[Development](docs/development.md) covers the code, the map data and running your own reminder service. The daily map data lives in [travatlas-data](https://github.com/RokSkrbec/travatlas-data).
+[Development](docs/development.md) covers the files, the map data and running your own reminder service. The daily map data lives in [travatlas-data](https://github.com/RokSkrbec/travatlas-data).
 
 ---
 
