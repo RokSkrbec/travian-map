@@ -17,6 +17,13 @@ tr.last-row > td:first-child { box-shadow: inset 3px 0 0 var(--mantine-primary-c
 .note:disabled { cursor: default; }
 .note[data-new] { box-shadow: inset 3px 0 0 var(--mantine-primary-color-filled); }
 
+/* the attack planner: a landing time to look at, a send on the timeline */
+.land { flex: 1 1 170px; max-width: 320px; padding: 8px 14px; border: 2px solid var(--mantine-color-default-border); border-radius: var(--mantine-radius-sm); background: var(--mantine-color-body); }
+.land:hover { background: var(--mantine-color-default-hover); }
+.land[data-on] { border-color: var(--mantine-primary-color-filled); background: var(--mantine-primary-color-light); }
+.atk-bar { position: absolute; height: 28px; box-sizing: border-box; padding: 0 8px; border-radius: var(--mantine-radius-sm); color: var(--mantine-color-text); font: inherit; font-size: 13px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; font-variant-numeric: tabular-nums; }
+.atk-bar:hover { filter: brightness(.95); }
+
 /* the menu */
 .nav-link { border-radius: var(--mantine-radius-sm); }
 .nav-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--mantine-radius-sm); }

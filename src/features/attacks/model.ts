@@ -1,6 +1,6 @@
 // Attacks: group attack, fake & defence coordinator. A plan = targets, sending villages with their speed settings,
-// the sends (attacker → target, landing, kind) and one or more landing times. Saved in this browser and shared as a
-// link (#attacks=<base64 JSON>). Villages are kept by coordinates; names come from today's map.sql. All times are
+// the sends (attacker → target, landing, kind, and the waves with their catapult aims) and one or more landing times. Saved in
+// this browser and shared as a link (#attacks=<base64 JSON>). Villages are kept by coordinates; names come from today's map.sql. All times are
 // server time (time zone set in the plan).
 import type { WorldIndex } from '../../data/worldIndex';
 import { pad, xyKey } from '../../lib/format';
@@ -18,14 +18,27 @@ export const ARTS: [number, string][] = [[1, 'none'], [1.5, 'great Titan boots �
 export const BOOTS = [0, 25, 50, 75];
 export const KIND_COL = { real: '#ff5a5a', fake: '#6ea8ff', support: '#3fdc6e' } as const;
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-export const CLASH_S = 20;   // two sends from one village closer than this are hard to do in time
+export const CLASH_S = 20;   // two sends of one player closer than this are hard to do in time
+export const MAX_WAVES = 12;
+
+/** what goes in a wave */
+export const WHAT = { army: 'Whole army', part: 'Part of the army', cat: 'Catapults', chief: 'Escort and chief' } as const;
+export type What = keyof typeof WHAT;
+/** what catapults can aim at; two at once with the rally point at 20 */
+export const AIMS = ['Random', 'Residence', 'Palace', 'Command Center', 'Main Building', 'Rally Point', 'Warehouse', 'Granary', 'Marketplace', 'Barracks', 'Stable', 'Workshop', 'Great Barracks', 'Great Stable',
+  'Academy', 'Smithy', 'Hospital', 'Town Hall', 'Treasury', 'Tournament Square', 'Trade Office', 'Embassy', 'Cranny', 'Great Warehouse', 'Great Granary', 'Wonder of the World', 'Sawmill', 'Brickyard', 'Iron Foundry', 'Grain Mill', 'Bakery',
+  'Woodcutter', 'Clay Pit', 'Iron Mine', 'Cropland'];
+/** [what, aim, second aim]; an empty what = not said */
+export type Wave = string[];
 
 export type Kind = 'real' | 'fake';
 /** a sending village: [x, y, unitIdx, tsLevel, heroGoes(0/1), bootsPct, artifactMult, heroSpeed] */
 export type Sender = number[];
-/** a target: [x, y, planned kind] */
-export type Target = [number, number, Kind];
-export interface Send { k: string; l: string; c: Kind }   // k = 'ax|ay>tx|ty', l = landing id
+/** a target: [x, y, planned kind, goal] */
+export type Target = [number, number, Kind, string?];
+/** k = 'ax|ay>tx|ty', l = landing id · w: the waves of a real attack, a second apart · o: seconds after the landing time the first one lands ·
+ *  u: another unit than the village's */
+export interface Send { k: string; l: string; c: Kind; w?: Wave[]; o?: number; u?: number }
 export interface Landing { id: string; t: string }
 export interface AttackPlan {
   mode: 'attack' | 'defence';
@@ -41,7 +54,7 @@ export function atkNorm(p: unknown): AttackPlan {
   const src = (p ?? {}) as Record<string, unknown> & Partial<AttackPlan> & { land?: string };
   const o: AttackPlan = Object.assign(atkDefault(), src);
   o.mode = o.mode === 'defence' ? 'defence' : 'attack';
-  o.t = (Array.isArray(o.t) ? o.t : []).map(t => [+t[0], +t[1], t[2] === 'fake' ? 'fake' : 'real']);
+  o.t = (Array.isArray(o.t) ? o.t : []).map(t => { const g = typeof t[3] === 'string' ? t[3].slice(0, 60) : ''; return g ? [+t[0], +t[1], t[2] === 'fake' ? 'fake' : 'real', g] : [+t[0], +t[1], t[2] === 'fake' ? 'fake' : 'real']; });
   o.a = (Array.isArray(o.a) ? o.a : []).map(a => { const x = a.slice(); while (x.length < 8) x.push([0, 0, 0, 0, 0, 0, 1, 7][x.length]); return x; });
   if (!Array.isArray(src.L) || !src.L.length) o.L = [{ id: 'A', t: String(src.land || '') }];
   o.L = o.L.map((x, i) => ({ id: String(x?.id || LETTERS[i]), t: String(x?.t || '') }));
@@ -50,7 +63,13 @@ export function atkNorm(p: unknown): AttackPlan {
   const seen = new Set<string>();
   o.s = (Array.isArray(o.s) ? o.s : []).map((x: Send | string) => {
     const k = typeof x === 'string' ? x : x?.k, sx = typeof x === 'string' ? null : x;
-    return { k, l: sx && ids.has(sx.l) ? sx.l : o.L[0].id, c: sx && (sx.c === 'real' || sx.c === 'fake') ? sx.c : tKind(k) };
+    const out: Send = { k, l: sx && ids.has(sx.l) ? sx.l : o.L[0].id, c: sx && (sx.c === 'real' || sx.c === 'fake') ? sx.c : tKind(k) };
+    const w = (Array.isArray(sx?.w) ? sx.w : []).filter(Array.isArray).slice(0, MAX_WAVES).map(x => [x[0] in WHAT ? x[0] : '', ...x.slice(1, 3).filter(a => AIMS.includes(a))]);
+    const off = Math.round(+(sx?.o ?? 0)), u = sx?.u;
+    if (w.length) out.w = w;
+    if (off > 0) out.o = Math.min(3600, off);
+    if (typeof u === 'number' && u >= 0 && u < 10) out.u = Math.floor(u);
+    return out;
   }).filter(x => x.k && !seen.has(x.k + '@' + x.l) && seen.add(x.k + '@' + x.l));
   if (!o.b || !ids.has(o.b.l)) o.b = { l: o.L[0].id, k: 'auto' };
   if (!['auto', 'real', 'fake'].includes(o.b.k)) o.b.k = 'auto';
@@ -113,31 +132,84 @@ export function timesOf(tz: number) {
 export interface SendRow {
   idx: number; s: Send; a: Sender; t: Target; A: VLabel; T: VLabel; tr: number; lid: string; d: number;
   kind: Kind | 'support'; land: number | null; send: number | null; clash?: SendRow;
+  waves: Wave[];                                   // at least one
 }
-/** every send in order of when to send it, with sends from one village too close together marked */
+/** the waves of a send; fakes and support are one */
+export const wavesOf = (s: Send, D = false): Wave[] => (D || s.c === 'fake' || !s.w?.length ? [['']] : s.w);
+export const waveTxt = (x: Wave) => (x[0] ? WHAT[x[0] as What] : 'Attack') + (x.length > 1 ? ` on ${x.slice(1).join(' and ')}` : '');
+/** every send in order of when to send it, with sends of one player too close together marked */
 export function sendRows(w: WorldIndex, p: AttackPlan): SendRow[] {
   const { parse } = timesOf(p.tz), rows: SendRow[] = [], D = p.mode === 'defence';
   const findA = (k: string) => p.a.find(a => xyKey(a[0], a[1]) === k.split('>')[0]);
   const findT = (k: string) => p.t.find(t => xyKey(t[0], t[1]) === k.split('>')[1]);
   p.s.forEach((s, idx) => {
-    const a = findA(s.k), t = findT(s.k); if (!a || !t) return;
-    const L = parse(p.L.find(x => x.id === s.l)?.t ?? ''), tr = travelSec(w, a, t, !!a[4]), land = L != null && L > 0 ? L : null;
+    const v = findA(s.k), t = findT(s.k); if (!v || !t) return;
+    const a = s.u == null ? v : v.with(2, s.u), L = parse(p.L.find(x => x.id === s.l)?.t ?? ''), tr = travelSec(w, a, t, !!a[4]), land = L != null && L > 0 ? L + (s.o ?? 0) * 1000 : null;
     rows.push({ idx, s, a, t, A: vLabel(w, a[0], a[1]), T: vLabel(w, t[0], t[1]), tr, lid: s.l, d: Math.hypot(a[0] - t[0], a[1] - t[1]),
-      kind: D ? 'support' : s.c, land, send: land != null ? land - tr * 1000 : null });
+      kind: D ? 'support' : s.c, land, send: land != null ? land - tr * 1000 : null, waves: wavesOf(s, D) });
   });
   rows.sort((x, y) => (x.send ?? 0) - (y.send ?? 0) || y.tr - x.tr || x.A.player.localeCompare(y.A.player));
   const last = new Map<string, SendRow>();
   for (const r of rows) {
     if (r.send == null) continue;
-    const k = xyKey(r.a[0], r.a[1]), q = last.get(k);
-    if (q && q.send != null && r.send - q.send < CLASH_S * 1000) { r.clash = q; q.clash = q.clash || r; }
+    const k = r.A.player || xyKey(r.a[0], r.a[1]), q = last.get(k);
+    if (q && q.send != null && r.send - sent(q) < CLASH_S * 1000) { r.clash = q; q.clash = q.clash || r; }
     last.set(k, r);
   }
   return rows;
 }
+/** when the last wave has left */
+const sent = (r: SendRow) => r.send! + (r.waves.length - 1) * 1000;
 /** earliest possible landing for one landing time: now + the longest travel time among its sends */
 export function earliest(rows: SendRow[], lid: string) {
   const mine = rows.filter(r => r.lid === lid); if (!mine.length) return null;
-  const r = mine.reduce((m, x) => (x.tr > m.tr ? x : m));
-  return { ms: Math.ceil((Date.now() + r.tr * 1000) / 1000) * 1000, r };
+  const need = (x: SendRow) => x.tr - (x.s.o ?? 0), r = mine.reduce((m, x) => (need(x) > need(m) ? x : m));
+  return { ms: Math.ceil((Date.now() + need(r) * 1000) / 1000) * 1000, r };
+}
+
+/** the seconds after a landing time at which the next real attack on a target should start, so it lands after the ones planned */
+export const nextOff = (p: AttackPlan, tk: string, lid: string) =>
+  p.s.reduce((n, s) => (s.l === lid && s.c === 'real' && s.w && s.k.endsWith('>' + tk) ? Math.max(n, (s.o ?? 0) + s.w.length) : n), 0);
+/** the waves a new real attack starts with */
+export const newWaves = (n: number): Wave[] => Array.from({ length: n }, (_, i) => [i ? 'cat' : 'army']);
+
+/** a new send: a real attack lands after the real ones already planned on the target */
+export function newSend(p: AttackPlan, k: string, l: string, c: Kind, waves: number): Send {
+  if (p.mode === 'defence' || c === 'fake') return { k, l, c };
+  const o = nextOff(p, k.split('>')[1], l); return { k, l, c, w: newWaves(waves), ...(o ? { o } : {}) };
+}
+
+/** a mistake in the plan; tk, lid: the target and landing to open */
+export interface Problem { text: string; tk?: string; lid?: string }
+export function problemsOf(p: AttackPlan, rows: SendRow[]): Problem[] {
+  const out: Problem[] = [], { parse } = timesOf(p.tz), D = p.mode === 'defence', tkOf = (r: SendRow) => xyKey(r.t[0], r.t[1]), many = p.L.length > 1;
+  const at = (lid: string) => (many ? ` (landing ${lid})` : '');
+  for (const x of p.L) if (rows.some(r => r.lid === x.id)) { const L = parse(x.t); if (L == null || !(L > 0)) out.push({ text: `${many ? `Landing ${x.id}` : 'The plan'} has no ${D ? 'arrival' : 'landing'} time`, lid: x.id }); }
+  if (!D) {
+    for (const r of rows) { const n = r.waves.filter(x => x[0] === 'cat' && x.length < 2).length; if (n) out.push({ text: `${r.A.name} to ${r.T.name}${at(r.lid)}: ${n === 1 ? 'a wave has' : `${n} waves have`} no catapult aim`, tk: tkOf(r), lid: r.lid }); }
+    // the whole army leaves again before it is back (rows are in the order of sending)
+    const away = new Map<string, SendRow>();
+    for (const r of rows) {
+      if (r.send == null || !r.waves.some(x => x[0] === 'army')) continue;
+      const k = xyKey(r.a[0], r.a[1]), q = away.get(k);
+      if (q && r.send < q.land! + q.tr * 1000) out.push({ text: `${r.A.name}'s whole army is planned twice: to ${q.T.name}${at(q.lid)} and ${r.T.name}${at(r.lid)}`, tk: tkOf(r), lid: r.lid });
+      if (!q || r.land! + r.tr * 1000 > q.land! + q.tr * 1000) away.set(k, r);
+    }
+    // waves of two villages in the same second: which one hits first is luck
+    const sec = new Map<string, SendRow>(), told = new Set<string>();
+    for (const r of rows) if (r.s.w && r.kind === 'real' && r.land != null) r.waves.forEach((_, i) => {
+      const k = `${tkOf(r)}@${r.land! + i * 1000}`, q = sec.get(k); if (!q) { sec.set(k, r); return; }
+      const pair = [r.idx, q.idx].sort().join(); if (q === r || told.has(pair)) return; told.add(pair);
+      out.push({ text: `${q.A.name} and ${r.A.name} land on ${r.T.name} in the same second${at(r.lid)}`, tk: tkOf(r), lid: r.lid });
+    });
+  }
+  const tight = new Map<string, number>(); for (const r of rows) if (r.clash) tight.set(r.A.player || r.A.name, (tight.get(r.A.player || r.A.name) ?? 0) + 1);
+  for (const [who, n] of tight) out.push({ text: `${who} has ${n} sends less than ${CLASH_S} s apart` });
+  return out;
+}
+/** the part of a plan one player needs */
+export function planOf(w: WorldIndex, p: AttackPlan, player: string): AttackPlan {
+  const a = p.a.filter(x => vLabel(w, x[0], x[1]).player === player), from = new Set(a.map(x => xyKey(x[0], x[1]))), s = p.s.filter(x => from.has(x.k.split('>')[0]));
+  const to = new Set(s.map(x => x.k.split('>')[1])), lids = new Set(s.map(x => x.l)), used = new Set(s.map(x => x.k.split('>')[0]));
+  return atkNorm({ ...p, s, a: a.filter(x => used.has(xyKey(x[0], x[1]))), t: p.t.filter(x => to.has(xyKey(x[0], x[1]))), L: p.L.filter(x => lids.has(x.id)) });
 }
