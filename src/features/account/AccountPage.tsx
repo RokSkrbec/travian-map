@@ -1,5 +1,5 @@
 // My account: your player, the villages to plan, and the bonuses, set once for every tool.
-import { Anchor, Badge, Button, Card, Group, Select, SimpleGrid, Stack, Switch, Table, Text, Title } from '@mantine/core';
+import { Anchor, Badge, Button, Card, Group, MultiSelect, Select, SimpleGrid, Stack, Switch, Table, Text, Title } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { useMemo } from 'react';
 import { gotoXY, setPage } from '../../app/store';
@@ -12,7 +12,7 @@ import { fmt, plural } from '../../lib/format';
 import { tribeName } from '../../map/colors';
 import type { Role } from '../builder/plan';
 import { editBuilder, loadBuilder, type BState } from '../builder/state';
-import { ARTIFACTS, HELMETS } from '../recruit/model';
+import { ARTIFACTS, HELMETS, maxSmall } from '../recruit/model';
 import { openVillage } from '../village/open';
 import { loadSupply, type SupplySettings } from '../recruit/supply';
 import { addPlans, guessPlayer, matchPlans, setPlayer, useAccount, type Account } from './account';
@@ -94,7 +94,7 @@ function Villages({ me, st }: { me: Account; st: BState }) {
 
 const helmets = HELMETS.map(h => ({ value: String(h), label: h ? `${h}% faster` : 'None' }));
 function Bonuses({ st }: { st: BState }) {
-  const [s, setS] = useStored('supply', loadSupply), names = st.v.map(v => ({ value: v.id, label: v.name }));
+  const [s, setS] = useStored('supply', loadSupply), names = st.v.map(v => ({ value: v.id, label: v.name })), small = s.small.filter(id => names.some(n => n.value === id));
   const up = (p: Partial<SupplySettings>) => setS(o => ({ ...o, ...p })), helm = (p: Partial<SupplySettings['helm']>) => setS(o => ({ ...o, helm: { ...o.helm, ...p } }));
   return (
     <Card withBorder>
@@ -109,8 +109,9 @@ function Bonuses({ st }: { st: BState }) {
         </>}
       </Group>
       <Group gap="sm" align="flex-end" mt="sm">
-        <Select size="xs" w={260} label="Trainer's Talent artifact" allowDeselect={false} data={ARTIFACTS.map(a => ({ value: String(a.v), label: a.label }))} value={String(s.art)} onChange={x => up({ art: +(x ?? 1) })} />
-        {s.art < 1 && <Select size="xs" w={200} label="Artifact works in" clearable placeholder="All villages" data={names} value={s.artAt || null} onChange={x => up({ artAt: x ?? '' })} />}
+        <Select size="xs" w={210} label="Trainer's Talent, whole account" allowDeselect={false} data={ARTIFACTS.map(a => ({ value: String(a.v), label: a.label }))} value={String(s.art)} onChange={x => up({ art: +(x ?? 1), small: small.slice(0, maxSmall(+(x ?? 1))) })} />
+        <MultiSelect size="xs" miw={260} maw={420} label="Small Trainer's Talent (−50%) in" clearable maxValues={maxSmall(s.art)} data={names} disabled={!names.length} title="Three artifacts can be active at once: one for the whole account and two small ones, or three small ones. In its village the small one counts instead of the account-wide one"
+          placeholder={!names.length ? 'Add a village first' : small.length ? undefined : `Up to ${maxSmall(s.art)} villages`} value={small} onChange={x => up({ small: x })} />
         <Select size="xs" w={180} label="Alliance recruitment" allowDeselect={false} data={[0, 1, 2, 3, 4, 5].map(l => ({ value: String(l), label: l ? `Level ${l} (${2 * l}% faster)` : 'None' }))} value={String(s.ally)} onChange={x => up({ ally: +(x ?? 0) })} />
       </Group>
       <Text fz="xs" c="dimmed" mt="sm">The hero's culture helmet is set under <Anchor component="button" fz="xs" onClick={() => setPage('culture')}>Culture and settling</Anchor>.</Text>

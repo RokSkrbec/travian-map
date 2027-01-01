@@ -53,26 +53,29 @@ export const placesFor = (b: Bld, great: { gb: boolean; gs: boolean }): Place[] 
   b === 'b' ? (great.gb ? ['b', 'gb'] : ['b']) : b === 's' ? (great.gs ? ['s', 'gs'] : ['s']) : ['w'];
 
 export const HELMETS = [0, 10, 15, 17, 20, 22, 25, 30];   // % faster training; stronger helmets go up to 30%
-export const ARTIFACTS = [{ v: 1, label: 'None' }, { v: 0.75, label: 'Large (account) −25%' }, { v: 0.5, label: 'Small (village) or unique −50%' }];
+/** Trainer's Talent: one for the whole account (large or unique), and small ones that each work in one village. Effects don't add up:
+ *  in its village the small one counts. Three artifacts can be active, one of them account-wide (support article 151) */
+export const ARTIFACTS = [{ v: 1, label: 'None' }, { v: 0.75, label: 'Large −25%' }, { v: 0.5, label: 'Unique −50%' }];
+export const SMALL_ART = 0.5, maxSmall = (art: number) => (art < 1 ? 2 : 3);
 
 export interface RecruitSettings {
   tribe: number;
   lv: Record<Place, number>;              // building levels (0 = not built)
   gb: boolean; gs: boolean;               // great barracks / great stable in use
   helmInf: number; helmCav: number;       // hero helmet: % faster in barracks / stable
-  art: number;                            // Trainer's Talent artifact: time multiplier
+  art: number; small: boolean;            // Trainer's Talent: time multiplier of the account-wide one, and a small one in this village
   ally: number;                           // alliance recruitment bonus level 0–5 (2% each)
   own: boolean;                           // use the helmets, artifact and alliance bonus of My account instead of these
   period: Period;
   rows: { id: string; unit: number; place: Place; share: number }[];   // share: % of that building's time
 }
 export const DEFAULT: RecruitSettings = {
-  tribe: 1, lv: { b: 20, s: 20, w: 20, gb: 20, gs: 20 }, gb: false, gs: false, helmInf: 0, helmCav: 0, art: 1, ally: 0, own: true, period: '24h', rows: [],
+  tribe: 1, lv: { b: 20, s: 20, w: 20, gb: 20, gs: 20 }, gb: false, gs: false, helmInf: 0, helmCav: 0, art: 1, small: false, ally: 0, own: true, period: '24h', rows: [],
 };
 export function normSettings(raw: unknown): RecruitSettings {
   const o = (raw && typeof raw === 'object' ? raw : {}) as Partial<RecruitSettings>, s = { ...DEFAULT, ...o, lv: { ...DEFAULT.lv, ...o.lv } };
   const t = tribeOf(s.tribe);
-  if (o.own == null) s.own = !(s.helmInf || s.helmCav || s.art !== 1 || s.ally);   // bonuses picked here before stay
+  if (o.own == null) s.own = !(s.helmInf || s.helmCav || s.art !== 1 || s.small || s.ally);   // bonuses picked here before stay
   s.tribe = t.id;
   s.rows = (Array.isArray(o.rows) ? o.rows : []).filter(r => t.units[r.unit] && r.place in PLACE_NAME);
   if (!PERIODS.some(p => p.v === s.period)) s.period = DEFAULT.period;
@@ -84,6 +87,6 @@ export function unitTime(s: RecruitSettings, u: Unit, place: Place, speed: numbe
   const lvl = s.lv[place];
   if (!lvl) return null;
   const helm = place === 'b' || place === 'gb' ? s.helmInf : place === 's' || place === 'gs' ? s.helmCav : 0;
-  return (u.t / speed) * 0.9 ** (lvl - 1) * (1 - helm / 100) * s.art * (1 - (2 * s.ally) / 100);
+  return (u.t / speed) * 0.9 ** (lvl - 1) * (1 - helm / 100) * (s.small ? SMALL_ART : s.art) * (1 - (2 * s.ally) / 100);
 }
 export const costMult = (place: Place) => (place === 'gb' || place === 'gs' ? 3 : 1);

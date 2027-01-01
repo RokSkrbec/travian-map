@@ -37,7 +37,7 @@ function Planner() {
   const w = useWorld(), speed = w.info.speed || 1;
   const me = useAccount(), [acc] = useStored('supply', loadSupply), [plans] = useStored('builder', loadBuilder);
   const [saved, setS] = useStored('recruit', raw => normSettings(raw ?? { tribe: me.tribe }));
-  const s: RecruitSettings = saved.own ? { ...saved, helmInf: acc.helm.at ? acc.helm.inf : 0, helmCav: acc.helm.at ? acc.helm.cav : 0, art: acc.art, ally: acc.ally } : saved;
+  const s: RecruitSettings = saved.own ? { ...saved, helmInf: acc.helm.at ? acc.helm.inf : 0, helmCav: acc.helm.at ? acc.helm.cav : 0, art: acc.art, small: acc.small.length > 0, ally: acc.ally } : saved;
   const [pick, setPick] = useState<string | null>(null);
   const set = (p: Partial<RecruitSettings>) => setS(o => ({ ...o, ...p }));
   const setLv = (k: Place, v: number) => setS(o => ({ ...o, lv: { ...o.lv, [k]: v } }));
@@ -108,8 +108,10 @@ function Planner() {
               data={HELMETS.map(h => ({ value: String(h), label: h ? `${h}% faster` : 'None' }))} title="Hero helmet for the barracks: infantry trains 10–30% faster, depending on the helmet" />
             <Select label="Helmet (stable)" w={170} allowDeselect={false} value={String(s.helmCav)} onChange={v => set({ helmCav: +(v ?? 0) })}
               data={HELMETS.map(h => ({ value: String(h), label: h ? `${h}% faster` : 'None' }))} title="Hero helmet for the stable: cavalry trains 10–30% faster, depending on the helmet" />
-            <Select label="Trainer's Talent artifact" w={260} allowDeselect={false} value={String(s.art)} onChange={v => set({ art: +(v ?? 1) })}
-              data={ARTIFACTS.map(a => ({ value: String(a.v), label: a.label }))} title="Faster troop training: the small artifact halves training time in its village, the large one cuts it to ¾ in all villages, the unique one halves it in all villages" />
+            <Select label="Trainer's Talent, whole account" w={210} allowDeselect={false} value={String(s.art)} onChange={v => set({ art: +(v ?? 1) })}
+              data={ARTIFACTS.map(a => ({ value: String(a.v), label: a.label }))} title="Faster troop training: the large artifact cuts training time to ¾ in all villages, the unique one halves it in all villages" />
+            <Select label="Trainer's Talent, this village" w={200} allowDeselect={false} value={s.small ? '1' : '0'} onChange={v => set({ small: v === '1' })}
+              data={[{ value: '0', label: 'None' }, { value: '1', label: 'Small −50%' }]} title="The small artifact halves training time in its village. It counts instead of an account-wide one, they don't add up" />
             <Select label="Alliance recruitment" w={170} allowDeselect={false} value={String(s.ally)} onChange={v => set({ ally: +(v ?? 0) })}
               data={[0, 1, 2, 3, 4, 5].map(l => ({ value: String(l), label: l ? `Level ${l} (${2 * l}% faster)` : 'None' }))} title="The alliance's Recruitment bonus, 2% faster training per level" />
           </Group>}
