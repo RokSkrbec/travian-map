@@ -77,6 +77,7 @@
         "Tarsus",
         "Thebes",
         "Ulpiana",
+        "Vandali",
         "Venedae"
       ],
       "planned": [],
@@ -107,6 +108,7 @@
         "Numantia",
         "Olisipo",
         "Pictavium",
+        "Rusadir",
         "Rusicadae",
         "Saguntum",
         "Salona",
@@ -130,8 +132,20 @@
       "notes": ""
     }
   ],
-  "auto": "2027-01-01",
+  "auto": "2027-01-02",
   "changes": [
+    {
+      "day": "2027-01-02",
+      "region": "Rusadir",
+      "from": "",
+      "to": "NnFn"
+    },
+    {
+      "day": "2027-01-02",
+      "region": "Vandali",
+      "from": "",
+      "to": "NEFES"
+    },
     {
       "day": "2027-01-01",
       "region": "Emerita Augusta",
